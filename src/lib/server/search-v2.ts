@@ -2,9 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getSql } from "@/lib/db";
 import type { ExploreMeta, WallpaperCard } from "@/lib/types";
-import { fetchCardsByIds, fetchCategories } from "./queries";
+import { fetchCardsByIds, fetchCategories, RECENT_DOWNLOADS_SQL } from "./queries";
 import { optionalAuthMiddleware } from "./optional-auth";
-import { searchGroups } from "@/lib/search-terms";
+import { buildVocabulary, normalizeQuery, searchGroups, suggestCorrection, type Vocabulary } from "@/lib/search-terms";
 
 const PAGE_SIZE = 24;
 
@@ -61,7 +61,7 @@ function baseOrder(sort: SearchSort): string {
   if (sort === "latest") return "w.published_at desc nulls last, w.created_at desc";
   if (sort === "downloads") return "w.download_count desc, w.published_at desc nulls last";
   if (sort === "favorites") return "w.favorite_count desc, w.download_count desc";
-  return "w.download_count desc, w.favorite_count desc, w.published_at desc nulls last";
+  return "coalesce(rd.recent, 0) desc, w.download_count desc, w.favorite_count desc, w.published_at desc nulls last";
 }
 
 export const getSearchMetaV2 = createServerFn({ method: "GET" }).handler(async (): Promise<ExploreMeta> => cachedGuestRead("explore:meta", SEARCH_CACHE_TTL_MS, async () => {
@@ -76,6 +76,41 @@ export const getSearchMetaV2 = createServerFn({ method: "GET" }).handler(async (
   }
 }));
 
+/**
+ * Words the catalogue actually uses, weighted by how often: tag names on approved
+ * wallpapers, titles and category names. One query, held for an hour; only read
+ * when a search comes back empty.
+ */
+function loadVocabulary(): Promise<Vocabulary> {
+  return cachedGuestRead("explore:vocabulary", SEARCH_CACHE_TTL_MS, async () => {
+    try {
+      const sql = await getSql();
+      // Split into words in SQL: ~2,800 rows instead of ~11,000 phrases.
+      const rows = await sql.query<{ text: string; n: number | string }>(
+        `with src as (
+           select lower(t.name) as text, count(*)::int as n
+           from wallpaper_tags wt
+           join tags t on t.id = wt.tag_id
+           join wallpapers w on w.id = wt.wallpaper_id and w.status = 'approved'
+           group by lower(t.name)
+           union all
+           select lower(w.title), 1 from wallpapers w where w.status = 'approved'
+           union all
+           select lower(c.name), 50 from categories c
+         )
+         select word as text, sum(n)::int as n
+         from src, regexp_split_to_table(src.text, '[^a-z0-9]+') as word
+         where length(word) >= 3
+         group by word`,
+      );
+      return buildVocabulary(rows.map((r) => ({ text: r.text, n: Number(r.n) })));
+    } catch (error) {
+      console.error("[search-v2] vocabulary", error);
+      return new Map();
+    }
+  });
+}
+
 export const searchWallpapersV2 = createServerFn({ method: "GET" })
   .middleware([optionalAuthMiddleware])
   .validator(
@@ -88,7 +123,7 @@ export const searchWallpapersV2 = createServerFn({ method: "GET" })
       device: z.enum(["all", "phone", "tablet"]).optional(),
     }),
   )
-  .handler(async ({ context, data }): Promise<{ items: WallpaperCard[]; offset: number; hasMore: boolean; relaxed: boolean }> => {
+  .handler(async ({ context, data }): Promise<{ items: WallpaperCard[]; offset: number; hasMore: boolean; relaxed: boolean; correctedQuery?: string }> => {
     // A single character matches most of the catalogue through `like '%x%'`,
     // so it is never a useful search — and it is exactly what a crawler walking
     // ?q= URLs produces. Two characters keeps real queries like "4k" working.
@@ -96,7 +131,7 @@ export const searchWallpapersV2 = createServerFn({ method: "GET" })
     if (query && query.length < 2) {
       return { items: [], offset: data.offset ?? 0, hasMore: false, relaxed: false };
     }
-    const load = async () => {
+    const runQuery = async (q: string | undefined) => {
     try {
       const sql = await getSql();
       const params: unknown[] = [];
@@ -121,7 +156,7 @@ export const searchWallpapersV2 = createServerFn({ method: "GET" })
       if (device === "phone") where.push("w.device_type in ('phone', 'both')");
       if (device === "tablet") where.push("w.device_type in ('tablet', 'both')");
 
-      const { phrase, groups } = searchGroups(data.q ?? "");
+      const { phrase, groups } = searchGroups(q ?? "");
       let relevance = "0";
       let matchedGroupsSql = "0";
       // Materialize tags once, avoiding repeated tag-ID probes per synonym.
@@ -210,6 +245,7 @@ export const searchWallpapersV2 = createServerFn({ method: "GET" })
          from wallpapers w
          join categories c on c.id = w.category_id
          ${tagJoinSql}
+         ${sort === "trending" ? `left join ${RECENT_DOWNLOADS_SQL} rd on rd.wallpaper_id = w.id` : ""}
          where ${where.join(" and ")}
          order by ${phrase ? "relevance desc, " : ""}${baseOrder(sort)}
          limit $${limitAt} offset $${offsetAt}`,
@@ -228,8 +264,18 @@ export const searchWallpapersV2 = createServerFn({ method: "GET" })
       return { items, offset: offset + items.length, hasMore: relaxed ? false : hasMore, relaxed };
     } catch (error) {
       console.error("[search-v2]", error);
-      return { items: [], offset: data.offset ?? 0, hasMore: false, relaxed: false };
+      return { items: [] as WallpaperCard[], offset: data.offset ?? 0, hasMore: false, relaxed: false };
     }
+    };
+    const load = async () => {
+      const first = await runQuery(data.q);
+      // Zero results on the first page: retry once with typo-corrected words.
+      if (first.items.length > 0 || !query || (data.offset ?? 0) > 0) return first;
+      const fix = suggestCorrection(query, await loadVocabulary());
+      if (!fix || fix === normalizeQuery(query)) return first;
+      const second = await runQuery(fix);
+      // One page only: paging would re-run the misspelled query.
+      return second.items.length > 0 ? { ...second, hasMore: false, correctedQuery: fix } : first;
     };
     return context.userId
       ? load()

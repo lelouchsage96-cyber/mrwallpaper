@@ -86,6 +86,7 @@ function ExplorePage() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(false);
   const [showingSuggestions, setShowingSuggestions] = useState(false);
+  const [correctedQuery, setCorrectedQuery] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const busy = useRef(false);
   const zeroTracked = useRef<string | null>(null);
@@ -179,6 +180,7 @@ function ExplorePage() {
       try {
         const res = await searchWallpapersV2({ data: { q: debounced || undefined, access, sort, offset: nextOffset, categorySlug, device } });
         if (reset) setShowingSuggestions(Boolean(res.relaxed));
+        if (reset) setCorrectedQuery(res.correctedQuery ?? null);
         if (reset && debounced && res.items.length === 0) {
           const trackKey = [debounced.toLowerCase(), categorySlug ?? "", device, sort, access ?? ""].join("|");
           if (zeroTracked.current !== trackKey) {
@@ -367,7 +369,21 @@ function ExplorePage() {
           </div>
         ) : (
           <>
-            {showingSuggestions && debounced ? (
+            {correctedQuery && debounced ? (
+              <div className="mb-4 rounded-xl bg-elevated px-4 py-3">
+                <p className="text-sm font-medium text-fg">Showing results for “{correctedQuery}”</p>
+                <p className="mt-1 text-xs text-muted">
+                  Nothing matched “{debounced}”.{" "}
+                  <button
+                    type="button"
+                    className="text-fg underline underline-offset-2"
+                    onClick={() => { setQ(correctedQuery); setSearch({ q: correctedQuery, category: categorySlug, access, sort, device: "all" }); }}
+                  >
+                    Search “{correctedQuery}” instead
+                  </button>
+                </p>
+              </div>
+            ) : showingSuggestions && debounced ? (
               <div className="mb-4 rounded-xl bg-elevated px-4 py-3">
                 <p className="text-sm font-medium text-fg">Closest matches for “{debounced}”</p>
                 <p className="mt-1 text-xs text-muted">We loosened one part of your search so you still get useful results.</p>

@@ -17,8 +17,10 @@ import {
 } from "@/lib/seo";
 import { getCategoryPage, getSeoRedirect } from "@/lib/server/api";
 import { isThinCategoryPage } from "@/lib/seo-discovery";
+import { CatalogNav } from "@/components/catalog-nav";
+import { catalogHref, parseCatalogSort, type CatalogSort } from "@/lib/catalog-sort";
 
-type Search = { page?: number };
+type Search = { page?: number; sort?: CatalogSort };
 
 const PRIORITY_CATEGORY_HEADINGS: Record<string, string> = {
   motivational: "HD & 4K Motivational Wallpapers for iPhone & Android",
@@ -32,14 +34,15 @@ function categoryHeading(slug: string, name: string): string {
 export const Route = createFileRoute("/wallpapers/$slug")({
   validateSearch: (s: Record<string, unknown>): Search => ({
     page: typeof s.page === "number" && s.page > 1 ? Math.floor(s.page) : undefined,
+    sort: parseCatalogSort(s.sort),
   }),
-  loaderDeps: ({ search }) => ({ page: search.page ?? 1 }),
+  loaderDeps: ({ search }) => ({ page: search.page ?? 1, sort: search.sort }),
   loader: async ({ params, deps }) => {
     const alias = await getSeoRedirect({ data: { path: `/wallpapers/${params.slug}` } });
     if (alias?.to_path) {
       throw redirect({ href: alias.to_path, statusCode: alias.status || 301 });
     }
-    const data = await getCategoryPage({ data: { slug: params.slug, page: deps.page } });
+    const data = await getCategoryPage({ data: { slug: params.slug, page: deps.page, sort: deps.sort } });
     if (!data.category && !data.hub) throw notFound();
     return data;
   },
@@ -49,6 +52,8 @@ export const Route = createFileRoute("/wallpapers/$slug")({
   staleTime: 30_000,
   head: ({ loaderData, params, match }) => {
     const page = (match.search as Search).page ?? 1;
+    // Latest/Popular views are for browsing, not for search results.
+    const sorted = Boolean((match.search as Search).sort);
     const name = loaderData?.category?.name ?? loaderData?.hub?.name ?? params.slug;
     const pageBit = page > 1 ? ` – Page ${page}` : "";
     const editorial = CATEGORY_EDITORIAL[params.slug];
@@ -77,9 +82,9 @@ export const Route = createFileRoute("/wallpapers/$slug")({
       title: meta.title,
       description: meta.description,
       path,
-      robots: thin ? "noindex" : loaderData?.category?.robots,
-      prev: page > 1 ? (page === 2 ? categoryPath(params.slug) : `${categoryPath(params.slug)}?page=${page - 1}`) : undefined,
-      next: hasMore ? `${categoryPath(params.slug)}?page=${page + 1}` : undefined,
+      robots: thin || sorted ? "noindex" : loaderData?.category?.robots,
+      prev: !sorted && page > 1 ? (page === 2 ? categoryPath(params.slug) : `${categoryPath(params.slug)}?page=${page - 1}`) : undefined,
+      next: !sorted && hasMore ? `${categoryPath(params.slug)}?page=${page + 1}` : undefined,
       jsonLd: [
         breadcrumbJsonLd([
           { name: "Home", path: "/" },
@@ -115,6 +120,8 @@ function HubPage() {
   const search = Route.useSearch();
   const data = Route.useLoaderData();
   const page = search.page ?? 1;
+  const sort = search.sort ?? "trending";
+  const base = categoryPath(slug);
   const name = data.category?.name ?? data.hub?.name ?? slug;
   const editorial = data.category ? CATEGORY_EDITORIAL[slug] : undefined;
   const heading = categoryHeading(slug, name);
@@ -134,17 +141,27 @@ function HubPage() {
       <h1 className="mt-6 font-display text-4xl text-fg">{heading}</h1>
       {intro ? <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">{intro}</p> : null}
 
+      <CatalogNav
+        className="mt-6"
+        categories={data.categories ?? []}
+        activeSlug={slug}
+        sort={sort}
+        sortHref={(next) => catalogHref(base, { sort: next })}
+        tags={page === 1 ? data.topTags ?? [] : []}
+        tagsLabel={`Popular in ${name}`}
+      />
+
       {data.items.length === 0 ? (
         <p className="mt-10 text-sm text-muted">{t.errors.empty}</p>
       ) : (
-        <div className="mt-8">
+        <div className="mt-6">
           <WallpaperGrid items={data.items} eager={2} />
         </div>
       )}
 
       <nav className="mt-10 flex items-center gap-4 text-sm" aria-label="Pagination">
         {prev ? (
-          <a href={prev === 1 ? `/wallpapers/${slug}` : `/wallpapers/${slug}?page=${prev}`} className="text-muted hover:text-fg">
+          <a href={catalogHref(base, { sort, page: prev })} className="text-muted hover:text-fg">
             Previous
           </a>
         ) : (
@@ -152,7 +169,7 @@ function HubPage() {
         )}
         <span className="text-muted">Page {page}</span>
         {next ? (
-          <a href={`/wallpapers/${slug}?page=${next}`} className="text-muted hover:text-fg">
+          <a href={catalogHref(base, { sort, page: next })} className="text-muted hover:text-fg">
             Next
           </a>
         ) : (
