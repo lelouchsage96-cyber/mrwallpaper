@@ -315,7 +315,7 @@ function DetailsPage() {
               href={brand.support.kofi}
               target="_blank"
               rel="noreferrer"
-              aria-label="Support Mr Wallpapers on Ko-fi"
+              aria-label="Support MrWallpaper on Ko-fi"
               className="mw-support-button group relative inline-flex h-11 items-center justify-center gap-2 overflow-hidden rounded-full px-4 text-sm font-semibold text-fg transition-[transform,background-color,border-color,box-shadow] duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]"
             >
               <Coffee className="mw-support-cup relative z-10 size-4" />
@@ -492,7 +492,7 @@ function DetailsPage() {
             href={brand.support.kofi}
             target="_blank"
             rel="noreferrer"
-            aria-label="Support Mr Wallpapers on Ko-fi"
+            aria-label="Support MrWallpaper on Ko-fi"
             className="mw-support-button group relative inline-flex h-12 shrink-0 items-center justify-center gap-1.5 overflow-hidden rounded-full px-3.5 text-sm font-semibold text-fg transition-[transform,background-color,border-color,box-shadow] duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]"
           >
             <Coffee className="mw-support-cup relative z-10 size-4" />

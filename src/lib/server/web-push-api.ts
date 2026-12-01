@@ -127,7 +127,7 @@ export const sendPushTest = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { sendPushToUser } = await import("./web-push-delivery");
     const sent = await sendPushToUser(context.userId, {
-      title: "Mr Wallpapers notifications are on",
+      title: "MrWallpaper notifications are on",
       body: "You’re ready to receive new wallpapers and featured picks.",
       url: "/app/notifications",
       tag: "push-test",

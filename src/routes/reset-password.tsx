@@ -58,7 +58,7 @@ function ResetPasswordPage() {
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6 py-10">
       <MwMark className="size-12" />
       <h1 className="mt-6 font-display text-4xl text-fg">Choose a new password</h1>
-      <p className="mt-2 text-sm text-muted">Create a new password for your Mr Wallpapers account.</p>
+      <p className="mt-2 text-sm text-muted">Create a new password for your MrWallpaper account.</p>
 
       {done ? (
         <div className="mt-8 rounded-xl bg-elevated p-5">

@@ -21,7 +21,7 @@ function FaqPage() {
       <InfoPageHeader
         eyebrow="Helpful answers"
         title="Frequently asked questions"
-        description="Quick answers about downloads, devices, submissions and copyright on Mr Wallpapers."
+        description="Quick answers about downloads, devices, submissions and copyright on MrWallpaper."
         backHref="/"
       />
 

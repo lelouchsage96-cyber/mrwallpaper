@@ -20,7 +20,7 @@ function ContactPage() {
       <InfoPageHeader
         eyebrow="Contact"
         title="Contact Us"
-        description="Questions, feedback or a wallpaper issue? The fastest way to reach Mr Wallpapers is through Instagram."
+        description="Questions, feedback or a wallpaper issue? The fastest way to reach MrWallpaper is through Instagram."
         backHref="/"
       />
 

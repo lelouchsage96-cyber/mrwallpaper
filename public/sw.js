@@ -32,7 +32,7 @@ self.addEventListener("push", (event) => {
     }
   }
 
-  const title = data.title || "Mr Wallpapers";
+  const title = data.title || "MrWallpaper";
   const rawUrl = typeof data.url === "string" ? data.url : "/app";
   let targetUrl = "/app";
   try {

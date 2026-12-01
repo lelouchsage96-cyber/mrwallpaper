@@ -178,7 +178,7 @@ export type HouseCreative = {
 export const HOUSE_ADS: HouseCreative[] = [
   {
     id: "premium",
-    kicker: "Mr Wallpapers",
+    kicker: "MrWallpaper",
     title: "Go Premium",
     body: "Remove ads. Unlock every plate.",
     href: "/app/premium",

@@ -11,7 +11,7 @@ function FreshPage() {
   return (
     <WallpaperFeedPage
       title="Fresh Wallpapers"
-      description="The newest phone wallpapers added to Mr Wallpapers, with the latest uploads shown first."
+      description="The newest phone wallpapers added to MrWallpaper, with the latest uploads shown first."
       sort="latest"
       device="phone"
     />

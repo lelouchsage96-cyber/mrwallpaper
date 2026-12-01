@@ -42,7 +42,7 @@ export function seoDevicePhrase(device: DeviceType): string {
   return "Phone Wallpaper";
 }
 
-export function wallpaperSeoTitle(title: string, device: DeviceType, brand = "Mr Wallpapers"): string {
+export function wallpaperSeoTitle(title: string, device: DeviceType, brand = "MrWallpaper"): string {
   return `${title} ${seoDevicePhrase(device)} | ${brand}`;
 }
 

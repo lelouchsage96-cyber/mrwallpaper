@@ -20,7 +20,7 @@ import { discoveryCategoryOrder } from "@/lib/seo-discovery";
 import { readRecentlyViewed } from "@/lib/recently-viewed";
 import { cn } from "@/lib/utils";
 
-const APP_HOME_TITLE = "Free HD & 4K Wallpapers for Phone & Tablet | Mr Wallpapers";
+const APP_HOME_TITLE = "Free HD & 4K Wallpapers for Phone & Tablet | MrWallpaper";
 const APP_HOME_DESCRIPTION = "Download free HD and 4K wallpapers for iPhone, Android, iPad and tablets. Explore aesthetic, motivational, Bible verse, anime, dark and more wallpapers.";
 
 async function loadHomeFeed(tasteIds?: string[]): Promise<HomePayload> {

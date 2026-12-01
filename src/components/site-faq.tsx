@@ -6,8 +6,8 @@ import { cn } from "@/lib/utils";
 const items: Array<{ id: string; question: string; answer: ReactNode }> = [
   {
     id: "free",
-    question: "Are wallpapers on Mr Wallpapers free?",
-    answer: <>Yes. Published wallpapers on Mr Wallpapers are free to browse and download. There is no premium wallpaper tier.</>,
+    question: "Are wallpapers on MrWallpaper free?",
+    answer: <>Yes. Published wallpapers on MrWallpaper are free to browse and download. There is no premium wallpaper tier.</>,
   },
   {
     id: "account",
@@ -40,7 +40,7 @@ const items: Array<{ id: string; question: string; answer: ReactNode }> = [
   {
     id: "approval",
     question: "Are submitted wallpapers published automatically?",
-    answer: <>No. Every community submission stays private until it is manually reviewed and approved by Mr Wallpapers.</>,
+    answer: <>No. Every community submission stays private until it is manually reviewed and approved by MrWallpaper.</>,
   },
   {
     id: "allowed",
