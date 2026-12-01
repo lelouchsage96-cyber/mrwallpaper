@@ -12,6 +12,9 @@ on:
       - "src/routes/wallpapers.$slug.tsx"
       - "src/routes/wallpapers.index.tsx"
       - "src/lib/server/search-v2.ts"
+      - "src/lib/search-terms.ts"
+      - "src/lib/seo-discovery.ts"
+      - "src/routes/sitemap[.]xml.ts"
       - "src/routes/app/index.tsx"
       - ".github/workflows/verify-optimizations.yml"
   workflow_dispatch:
@@ -35,7 +38,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: TypeScript check
         run: npm run typecheck
-      - name: Application data and authentication tests
-        run: node --experimental-strip-types --test src/lib/app-data/app-data.test.ts src/lib/auth/gate-identity.test.ts
+      - name: Unit tests (app data, auth, SEO and search rules)
+        run: node --experimental-strip-types --test src/lib/app-data/app-data.test.ts src/lib/auth/gate-identity.test.ts src/lib/seo-discovery.test.ts src/lib/search-terms.test.ts
       - name: Production build without database migration
         run: npm run vercel-build

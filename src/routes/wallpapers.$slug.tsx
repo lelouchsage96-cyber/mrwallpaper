@@ -16,6 +16,7 @@ import {
   wallpaperPath,
 } from "@/lib/seo";
 import { getCategoryPage, getSeoRedirect } from "@/lib/server/api";
+import { isThinCategoryPage } from "@/lib/seo-discovery";
 
 type Search = { page?: number };
 
@@ -67,11 +68,16 @@ export const Route = createFileRoute("/wallpapers/$slug")({
         : loaderData?.category?.canonicalPath || categoryPath(params.slug);
     const hasMore = Boolean(loaderData?.hasMore);
     const collectionName = categoryHeading(params.slug, name);
+    // Judged from the payload already loaded: no extra query. Device hubs are
+    // never thin (they span the whole catalogue), so only real categories count.
+    const thin =
+      Boolean(loaderData?.category) &&
+      isThinCategoryPage({ page, itemCount: loaderData?.items.length ?? 0, hasMore });
     return pageHead({
       title: meta.title,
       description: meta.description,
       path,
-      robots: loaderData?.category?.robots,
+      robots: thin ? "noindex" : loaderData?.category?.robots,
       prev: page > 1 ? (page === 2 ? categoryPath(params.slug) : `${categoryPath(params.slug)}?page=${page - 1}`) : undefined,
       next: hasMore ? `${categoryPath(params.slug)}?page=${page + 1}` : undefined,
       jsonLd: [

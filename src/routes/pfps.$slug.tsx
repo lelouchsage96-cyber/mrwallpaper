@@ -15,6 +15,7 @@ import {
   pfpPath,
 } from "@/lib/seo";
 import { getPfpCategoryPage } from "@/lib/server/api";
+import { isThinCategoryPage } from "@/lib/seo-discovery";
 
 type Search = { sort?: PfpSort; page?: number };
 
@@ -54,6 +55,11 @@ export const Route = createFileRoute("/pfps/$slug")({
       description,
       path,
       noindex: sort !== "trending",
+      // Same thin-page rule as wallpaper categories: several PFP categories
+      // hold a single image. Kept reachable, but "noindex, follow".
+      robots: isThinCategoryPage({ page, itemCount: loaderData?.items.length ?? 0, hasMore: Boolean(loaderData?.hasMore) })
+        ? "noindex"
+        : undefined,
       prev:
         sort === "trending" && page > 1
           ? page === 2
