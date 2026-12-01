@@ -3,6 +3,8 @@ import { PUBLIC_DOCUMENT_CACHE } from "@/lib/cache-headers";
 import { useEffect } from "react";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { Breadcrumbs } from "@/components/breadcrumbs";
+import { BottomNav, DesktopNav } from "@/components/bottom-nav";
+import { SiteFooter } from "@/components/site-footer";
 import { WallpaperGrid } from "@/components/wallpaper-grid";
 import { CATEGORY_EDITORIAL } from "@/lib/category-content";
 import { t } from "@/lib/i18n/en";
@@ -130,10 +132,12 @@ function HubPage() {
   const prev = page > 1 ? page - 1 : null;
 
   return (
-    <main className="mx-auto max-w-7xl px-4 pb-20 pt-[calc(env(safe-area-inset-top)+1.5rem)]">
+    <>
+      <DesktopNav />
+    <main className="mx-auto max-w-7xl px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:pb-20 lg:pt-6">
       <Breadcrumbs
         items={[
-          { name: "Home", href: "/app" },
+          { name: "Home", href: "/" },
           { name: "Wallpapers", href: "/wallpapers" },
           { name },
         ]}
@@ -207,6 +211,9 @@ function HubPage() {
           </nav>
         </section>
       ) : null}
+      <SiteFooter />
     </main>
+    <BottomNav />
+    </>
   );
 }

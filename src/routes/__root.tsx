@@ -1,4 +1,6 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
+import { AppUpdatePrompt } from "@/components/app-update-prompt";
+import { NavigationProgress } from "@/components/navigation-progress";
 import { AnalyticsRouteTracker } from "@/lib/analytics";
 import { AuthProvider } from "@/lib/auth/provider";
 import { ActionToastViewport } from "@/components/action-toast";
@@ -82,7 +84,7 @@ const PWA_BOOT_SCRIPT = `
         window.location.reload();
       }
     });
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=27', { scope: '/', updateViaCache: 'none' }).catch(function(){});
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=28', { scope: '/', updateViaCache: 'none' }).catch(function(){});
   } catch (error) {}
 })();`;
 
@@ -91,7 +93,7 @@ function RootDocument() {
     <html lang="en" className="dark antialiased" suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: PWA_BOOT_SCRIPT }} /><script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} /><HeadContent /></head>
       <body className="min-h-dvh bg-bg text-fg">
-        <AuthProvider><ThemeProvider><AnalyticsRouteTracker /><Outlet /><ActionToastViewport /></ThemeProvider></AuthProvider>
+        <AuthProvider><ThemeProvider><AnalyticsRouteTracker /><NavigationProgress /><Outlet /><ActionToastViewport /><AppUpdatePrompt /></ThemeProvider></AuthProvider>
         <Scripts />
       </body>
     </html>

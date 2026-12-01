@@ -1,4 +1,4 @@
-const VERSION = "mrwallpapers-v27";
+const VERSION = "mrwallpapers-v28";
 const SHELL_CACHE = `${VERSION}-shell`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 const APP_SHELL = ["/app", "/manifest.webmanifest?v=20", "/mrwallpaper-favicon-v20.ico", "/apple-touch-icon.png?v=20", "/mrwallpaper-icon-192-v20.png", "/mrwallpaper-icon-512-v20.png"];
@@ -89,11 +89,27 @@ self.addEventListener("notificationclick", (event) => {
   })());
 });
 
+// Pages kept for offline use. Every visited wallpaper page used to be kept
+// forever; keep the most recent ones only.
+const MAX_RUNTIME_PAGES = 60;
+
+async function trimRuntimeCache(cache) {
+  try {
+    const keys = await cache.keys();
+    const pages = keys.filter((req) => !new URL(req.url).pathname.startsWith("/assets/"));
+    const excess = pages.length - MAX_RUNTIME_PAGES;
+    for (let i = 0; i < excess; i += 1) await cache.delete(pages[i]);
+  } catch {}
+}
+
 async function networkFirst(request) {
   const cache = await caches.open(RUNTIME_CACHE);
   try {
     const response = await fetch(request);
-    if (response && response.ok) await cache.put(request, response.clone());
+    if (response && response.ok) {
+      await cache.put(request, response.clone());
+      void trimRuntimeCache(cache);
+    }
     return response;
   } catch {
     return (await cache.match(request)) || (await caches.match(request)) || (request.mode === "navigate" ? await caches.match("/app") : undefined) || Response.error();

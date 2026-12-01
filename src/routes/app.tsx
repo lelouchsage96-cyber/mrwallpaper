@@ -1,6 +1,5 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { AppUpdatePrompt } from "@/components/app-update-prompt";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
 import { InstallAppPrompt } from "@/components/install-app-prompt";
 import { SiteFooter } from "@/components/site-footer";
@@ -29,7 +28,6 @@ function AppShell() {
     <div className="min-h-dvh bg-bg pt-[env(safe-area-inset-top)]">
       <DesktopNav />
       <div className="mx-auto max-w-5xl pb-24 lg:max-w-[90rem] lg:pb-12"><Outlet /><div className="px-4 lg:px-6 xl:px-8"><SiteFooter faqHref="/app/faq" /></div></div>
-      <AppUpdatePrompt />
       <InstallAppPrompt />
       <BottomNav />
     </div>

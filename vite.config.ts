@@ -118,6 +118,13 @@ export default defineConfig(({ command, isPreview }) => ({
     strictPort: true,
   },
   resolve: { tsconfigPaths: true },
+  // One id per deploy, compiled into both the browser and server bundles so an
+  // open (or installed) app can tell when a newer deploy is live. See /version.json.
+  define: {
+    __APP_BUILD__: JSON.stringify(
+      process.env.VERCEL_GIT_COMMIT_SHA || process.env.VERCEL_DEPLOYMENT_ID || "dev",
+    ),
+  },
   plugins: [
     pgliteBootstrapPlugin(),
     authPopupPlugin(),

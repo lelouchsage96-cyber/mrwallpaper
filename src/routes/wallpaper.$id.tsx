@@ -183,11 +183,27 @@ function DetailsPage() {
   }
 
   function goBack() {
+    // Only step back when the previous page was on this site. A visitor who came
+    // from Google (or a shared link) would otherwise be sent off the site; give
+    // them the wallpaper's collection instead.
     if (typeof window !== "undefined" && window.history.length > 1) {
-      window.history.back();
+      let sameOrigin = false;
+      try {
+        sameOrigin = Boolean(document.referrer) && new URL(document.referrer).origin === window.location.origin;
+      } catch {
+        sameOrigin = false;
+      }
+      const inAppHistory = (window.history.state as { __TSR_index?: number } | null)?.__TSR_index;
+      if (sameOrigin || (typeof inAppHistory === "number" && inAppHistory > 0)) {
+        window.history.back();
+        return;
+      }
+    }
+    if (wallpaper?.categorySlug) {
+      void navigate({ to: "/wallpapers/$slug", params: { slug: wallpaper.categorySlug } });
       return;
     }
-    void navigate({ to: "/app" });
+    void navigate({ to: "/wallpapers" });
   }
 
   async function share() {
