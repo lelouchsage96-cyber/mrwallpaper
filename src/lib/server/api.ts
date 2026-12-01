@@ -203,7 +203,10 @@ const notificationSeedDay = new Map<string, string>();
 
 async function ensureNotifications(
   userId: string,
-  pairs: Awaited<ReturnType<typeof fetchHomeDuos>>,
+  // The home feed has already computed the duos; take them rather than running
+  // the pairing pass a second time. Callers without them (the notifications
+  // page) fall back to computing them, which the day key keeps to once a day.
+  pairs?: Awaited<ReturnType<typeof fetchHomeDuos>>,
 ) {
   const today = recommendationDayKey();
   if (notificationSeedDay.get(userId) === today) return;
@@ -231,7 +234,7 @@ async function ensureNotifications(
     );
   }
 
-  const pair = pairs[0];
+  const pair = (pairs ?? (await fetchHomeDuos(userId)))[0];
   if (pair) {
     await sql.query(
       `insert into notifications
@@ -948,7 +951,7 @@ export const getAdContext = createServerFn({ method: "GET" })
           "ads_rewarded_ecpm",
         ]],
       );
-      return Object.fromEntries(rows.map((row) => [row.key, row.value]));
+      return Object.fromEntries(rows.map((row) => [row.key, row.value] as const));
     });
     const read = <T,>(key: string, fallback: T): T => parseJson<T>(values[key], fallback);
     const adsEnabled = read<boolean>("ads_enabled", false);
