@@ -52,7 +52,8 @@ export const Route = createFileRoute("/wallpapers/")({
         ? searchWallpapersV2({ data: { sort: apiSort, q: deps.q, offset, device: "all" } })
         : searchWallpapers({ data: { sort: apiSort, offset, device: "all" } }),
     ]);
-    const correctedQuery = "correctedQuery" in catalog ? catalog.correctedQuery : undefined;
+    const corrected = (catalog as { correctedQuery?: unknown }).correctedQuery;
+    const correctedQuery = typeof corrected === "string" ? corrected : undefined;
     return { meta, items: catalog.items, q: deps.q, sort, page, hasMore: catalog.hasMore, correctedQuery };
   },
   // Public SEO documents are rendered as guests and can be shared at the edge.
