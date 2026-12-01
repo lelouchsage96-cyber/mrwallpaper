@@ -51,6 +51,7 @@ export function SiteFooter({ faqHref = "/faq" }: { faqHref?: string }) {
             <a href={brand.legal.privacy} className={footerLinkClass}>Privacy</a>
             <a href={brand.legal.terms} className={footerLinkClass}>Terms</a>
             <a href={brand.legal.copyright} className={footerLinkClass}>Copyright</a>
+            <a href={brand.legal.guidelines} className={footerLinkClass}>Guidelines</a>
           </span>
 
           <span className="flex flex-wrap gap-x-4 gap-y-2 sm:border-l sm:border-border sm:pl-4">

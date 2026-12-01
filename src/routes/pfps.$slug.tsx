@@ -113,17 +113,16 @@ function PfpCategoryPage() {
             { name: category.name },
           ]}
         />
-
-        <div className="mt-6 max-w-3xl">
-          <p className="text-xs font-medium tracking-[0.18em] text-subtle uppercase">PFP collection</p>
-          <h1 className="mt-2 font-display text-4xl text-fg sm:text-5xl">{category.name} PFPs</h1>
-          <p className="mt-3 text-sm leading-relaxed text-muted sm:text-base">
-            Free {category.name.toLowerCase()} profile pictures in square format, ready to use across your profiles.
-          </p>
-        </div>
       </div>
 
-      <h1 className="font-display text-3xl text-fg lg:hidden">{category.name} PFPs</h1>
+      {/* One h1 for both layouts: the desktop block used to repeat it for mobile. */}
+      <div className="max-w-3xl lg:mt-6">
+        <p className="hidden text-xs font-medium tracking-[0.18em] text-subtle uppercase lg:block">PFP collection</p>
+        <h1 className="font-display text-3xl text-fg lg:mt-2 lg:text-5xl">{category.name} PFPs</h1>
+        <p className="mt-3 hidden text-sm leading-relaxed text-muted sm:text-base lg:block">
+          Free {category.name.toLowerCase()} profile pictures in square format, ready to use across your profiles.
+        </p>
+      </div>
 
       <div className="sticky top-[env(safe-area-inset-top)] z-30 -mx-4 mt-4 border-y border-border/60 bg-bg/94 px-4 py-3 backdrop-blur-xl lg:hidden">
         <form action="/pfps" method="get">

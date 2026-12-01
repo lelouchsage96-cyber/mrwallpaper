@@ -1,3 +1,4 @@
+import { brand } from "./brand.ts";
 const MAX_TAG_LENGTH = 40;
 const PREFERRED_META_DESCRIPTION_LENGTH = 170;
 const HARD_META_DESCRIPTION_LENGTH = 280;
@@ -69,7 +70,7 @@ export function buildWallpaperSeoFields(input: {
     .replace(/\bphone\s+wallpaper\s+wallpaper\b/gi, "phone wallpaper")
     .replace(/\s+/g, " ")
     .trim();
-  const brandName = input.brandName || "Mr Wallpapers";
+  const brandName = input.brandName || brand.name;
   const suffix = ` | ${brandName}`;
 
   // Keep the search title anchored to the human-visible page title (H1).
