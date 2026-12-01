@@ -225,7 +225,7 @@ export function categoryMeta(opts: {
   const pageBit = opts.page && opts.page > 1 ? ` – Page ${opts.page}` : "";
   const cleanName = normalizeMetaText(opts.name);
   const title = opts.seoTitle?.trim()
-    ? normalizeMetaText(`${opts.seoTitle}${pageBit}`)
+    ? normalizeMetaText(`${withBrandSuffix(opts.seoTitle.trim())}${pageBit}`)
     : firstTitleThatFits([
         `${cleanName} Wallpapers for iPhone, Android & iPad${pageBit} | ${brand.name}`,
         `${cleanName} Wallpapers for Phone & Tablet${pageBit} | ${brand.name}`,

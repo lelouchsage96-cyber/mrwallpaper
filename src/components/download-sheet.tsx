@@ -34,6 +34,16 @@ function getGuestDownloadId(): string {
   }
 }
 
+const OFFLINE_MESSAGE = "You’re offline. Connect to the internet and try again.";
+
+function failureMessage(): string {
+  return typeof navigator !== "undefined" && navigator.onLine === false ? OFFLINE_MESSAGE : t.download.failed;
+}
+
+function isAndroidDevice(): boolean {
+  return typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+}
+
 function wait(ms: number) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
@@ -133,7 +143,7 @@ export function DownloadSheet({
   deviceType?: DeviceType;
 }) {
   const navigate = useNavigate();
-  const [phase, setPhase] = useState<"idle" | "saving" | "ready" | "guide" | "auth" | "error">("idle");
+  const [phase, setPhase] = useState<"idle" | "saving" | "ready" | "done" | "guide" | "auth" | "error">("idle");
   const [adSessionId, setAdSessionId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [readyFile, setReadyFile] = useState<DownloadFile | null>(null);
@@ -159,7 +169,7 @@ export function DownloadSheet({
           try {
             await navigator.share({ files: [file] });
             recordDownload("ios");
-            onClose();
+            setPhase("done");
             return;
           } catch (error) {
             if (shareWasCancelled(error)) return;
@@ -170,14 +180,19 @@ export function DownloadSheet({
       await saveFiles([readyFile]);
       recordDownload(isMobileDevice() ? "mobile" : "browser");
       showActionToast("Download started");
-      onClose();
+      setPhase("done");
     } catch {
       setPhase("error");
-      setMessage(t.download.failed);
+      setMessage(failureMessage());
     }
   }
 
   async function finish(sessionId?: string, pack = false) {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      setPhase("error");
+      setMessage(OFFLINE_MESSAGE);
+      return;
+    }
     setPhase("saving");
     setMessage(null);
 
@@ -272,7 +287,7 @@ export function DownloadSheet({
       onClose();
     } catch {
       setPhase("error");
-      setMessage(t.download.failed);
+      setMessage(failureMessage());
     }
   }
 
@@ -300,7 +315,8 @@ export function DownloadSheet({
 
   const preparing = !isLive && (phase === "idle" || phase === "saving");
   const ios = isIOSDevice();
-  const showSupport = phase === "ready" || phase === "guide";
+  const android = isAndroidDevice();
+  const showSupport = phase === "ready" || phase === "done" || phase === "guide";
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
@@ -323,9 +339,42 @@ export function DownloadSheet({
         </h2>
 
         {preparing ? (
-          <div className="mt-4 py-4">
-            <p className="text-sm text-muted">Preparing your wallpaper…</p>
-            <p className="mt-1 text-xs text-subtle">Keep this open for a moment.</p>
+          <div className="mt-4 flex items-center gap-3 py-4" role="status" aria-live="polite">
+            <span
+              className="size-5 shrink-0 animate-spin rounded-full border-2 border-border border-t-fg"
+              aria-hidden="true"
+            />
+            <div>
+              <p className="text-sm text-muted">Preparing the full-quality file…</p>
+              <p className="mt-1 text-xs text-subtle">Keep this open for a moment.</p>
+            </div>
+          </div>
+        ) : phase === "done" ? (
+          <div className="mt-4 space-y-4">
+            <p className="text-sm text-fg">Saved. To set it as your wallpaper:</p>
+            <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted">
+              {ios ? (
+                <>
+                  <li>Open Photos and tap the wallpaper.</li>
+                  <li>Tap Share, then Use as Wallpaper.</li>
+                  <li>Pinch to adjust, then tap Add.</li>
+                </>
+              ) : android ? (
+                <>
+                  <li>Open Photos or Gallery and tap the wallpaper.</li>
+                  <li>Tap the ⋮ menu, then Set as wallpaper (or Use as).</li>
+                  <li>Choose Home screen, Lock screen or both.</li>
+                </>
+              ) : (
+                <>
+                  <li>Find the file in your Downloads folder.</li>
+                  <li>Open it and use your system’s Set as wallpaper option.</li>
+                </>
+              )}
+            </ol>
+            <Button className="w-full" onClick={onClose}>
+              {t.done}
+            </Button>
           </div>
         ) : phase === "guide" ? (
           <div className="mt-4 space-y-3">
@@ -413,7 +462,7 @@ export function DownloadSheet({
 
         {showSupport ? (
           <p className="mt-4 border-t border-border pt-4 text-center text-xs text-subtle">
-            Enjoying Mr Wallpapers?{" "}
+            Enjoying {brand.name}?{" "}
             <a
               href={brand.support.kofi}
               target="_blank"

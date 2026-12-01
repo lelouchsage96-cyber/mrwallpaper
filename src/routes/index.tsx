@@ -1,6 +1,8 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { PUBLIC_DOCUMENT_CACHE } from "@/lib/cache-headers";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { readRecentlyViewed } from "@/lib/recently-viewed";
+import type { WallpaperCard } from "@/lib/types";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { ArrowRight } from "lucide-react";
 import { SiteFooter } from "@/components/site-footer";
@@ -77,6 +79,12 @@ function HomePage() {
   const data = Route.useLoaderData();
   const router = useRouter();
   const { user, isPending } = useCurrentUserState();
+  // Returning visitors: what they opened last time, straight from this browser.
+  // Read after mount so the cached, shared HTML stays the same for everyone.
+  const [recent, setRecent] = useState<WallpaperCard[]>([]);
+  useEffect(() => {
+    setRecent(readRecentlyViewed().slice(0, 8));
+  }, []);
   // The CDN serves a guest HTML shell. Revalidate on login to restore the
   // account's recent wallpapers, recommendations and notification counts.
   useEffect(() => {
@@ -255,6 +263,16 @@ function HomePage() {
             </a>
           </div>
         </nav>
+      ) : null}
+
+      {recent.length > 0 ? (
+        <section className="mt-14" aria-labelledby="continue-browsing-title">
+          <div className="mb-4">
+            <p className="text-xs font-medium tracking-[0.18em] text-subtle uppercase">Welcome back</p>
+            <h2 id="continue-browsing-title" className="mt-1 font-display text-3xl text-fg">Continue browsing</h2>
+          </div>
+          <WallpaperGrid items={recent} />
+        </section>
       ) : null}
 
       {trending.length > 0 ? (
