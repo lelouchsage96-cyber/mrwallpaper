@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SEARCH_ALIASES, normalizeQuery, searchGroups } from "./search-terms.ts";
+import { buildVocabulary, editDistance, suggestCorrection } from "./search-terms.ts";
 
 test("stop words are dropped but a query of only stop words still searches", () => {
   assert.deepEqual(searchGroups("free 4k anime wallpaper").phrase, "anime");
@@ -41,4 +42,23 @@ test("aliases never contain very short substrings that match unrelated titles", 
     assert.equal(values.includes("star"), false, `${key} uses "star"`);
     assert.equal(values.includes("art"), false, `${key} uses "art"`);
   }
+});
+
+
+test("typo correction maps zero-result queries to catalogue words", () => {
+  const vocab = buildVocabulary([
+    { text: "anime", n: 120 },
+    { text: "animal", n: 40 },
+    { text: "football", n: 6 },
+    { text: "broken heart", n: 4 },
+    { text: "autumn leaves", n: 9 },
+    { text: "demon slayer", n: 3 },
+  ]);
+  assert.equal(suggestCorrection("animae", vocab), "anime");
+  assert.equal(suggestCorrection("fotball", vocab), "football");
+  assert.equal(suggestCorrection("broken heartes", vocab), "broken heart");
+  assert.equal(suggestCorrection("atumn", vocab), "autumn");
+  assert.equal(suggestCorrection("anime", vocab), null);
+  assert.equal(suggestCorrection("xyzzyq", vocab), null);
+  assert.equal(editDistance("hte", "the"), 1);
 });

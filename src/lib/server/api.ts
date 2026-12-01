@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getSql } from "@/lib/db";
+import { catalogOrder, usefulTags } from "@/lib/catalog-sort";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { optionalAuthMiddleware } from "./optional-auth";
 import { mergeMediation } from "@/lib/ads";
@@ -487,12 +488,35 @@ export const searchWallpapers = createServerFn({ method: "GET" })
 
   });
 
+/** Most-used tags in a category (3+ uses), for the subject chips on its page. */
+async function fetchCategoryTopTags(categoryId: string): Promise<string[]> {
+  try {
+    const sql = await getSql();
+    const rows = await sql.query<{ name: string }>(
+      `select lower(t.name) as name
+       from wallpaper_tags wt
+       join tags t on t.id = wt.tag_id
+       join wallpapers w on w.id = wt.wallpaper_id
+       where w.category_id = $1 and w.status = 'approved'
+       group by lower(t.name)
+       having count(*) >= 3
+       order by count(*) desc, lower(t.name) asc
+       limit 40`,
+      [categoryId],
+    );
+    return rows.map((r) => r.name);
+  } catch (error) {
+    console.error("[category] top tags", error);
+    return [];
+  }
+}
+
 export const getCategoryPage = createServerFn({ method: "GET" })
   .middleware([optionalAuthMiddleware])
   .validator(
     z.object({
       slug: z.string(),
-      sort: z.enum(["trending", "latest", "downloads", "favorites"]).optional(),
+      sort: z.enum(["trending", "latest", "popular"]).optional(),
       page: z.number().int().min(1).optional(),
       offset: z.number().int().min(0).optional(),
     }),
@@ -506,21 +530,39 @@ export const getCategoryPage = createServerFn({ method: "GET" })
     const category = cats.find((c) => c.slug === slug) ?? null;
     const hub = DEVICE_HUBS[slug];
     if (!category && !hub && slug !== "all") {
-      return { category: null, hub: null, items: [] as WallpaperCard[], hasMore: false, page, pages: 0 };
+      return {
+        category: null,
+        hub: null,
+        categories: cats,
+        sort: data.sort ?? "trending",
+        topTags: [] as string[],
+        items: [] as WallpaperCard[],
+        hasMore: false,
+        page,
+        pages: 0,
+      };
     }
     const device = hub?.device === "tablet" ? "tablet" : hub?.device === "all" ? "all" : "phone";
     // One read instead of two: the extra row answers "is there another page".
-    const rows = await fetchCardList(context.userId, {
-      order: "trending",
-      limit: PAGE_SIZE + 1,
-      offset,
-      categoryId: category?.id,
-      device,
-    });
+    const sort = data.sort ?? "trending";
+    const [rows, tagRows] = await Promise.all([
+      fetchCardList(context.userId, {
+        order: catalogOrder(sort),
+        limit: PAGE_SIZE + 1,
+        offset,
+        categoryId: category?.id,
+        device,
+      }),
+      // Subject chips for the first page of a real category; same hour-long cache.
+      category && page === 1 ? fetchCategoryTopTags(category.id) : Promise.resolve([] as string[]),
+    ]);
     const hasMore = rows.length > PAGE_SIZE;
     const items = hasMore ? rows.slice(0, PAGE_SIZE) : rows;
     return {
       category,
+      categories: cats,
+      sort,
+      topTags: category ? usefulTags(tagRows, category.name) : [],
       hub: hub
         ? { slug, name: hub.name, intro: hub.intro, title: hub.title, description: hub.description }
         : null,

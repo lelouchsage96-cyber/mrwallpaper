@@ -15,10 +15,20 @@ import {
   wallpaperPath,
 } from "@/lib/seo";
 import { getExploreMeta, searchWallpapers } from "@/lib/server/api";
+import { searchWallpapersV2 } from "@/lib/server/search-v2";
+import { CatalogNav } from "@/components/catalog-nav";
+import { CATALOG_SORTS, catalogHref, catalogOrder, parseCatalogSort, type CatalogSort } from "@/lib/catalog-sort";
 import { categoryPreview } from "@/lib/media";
 import { resolveCuratedCollections } from "@/lib/seo-discovery";
 
-type Search = { q?: string; page?: number };
+type Search = { q?: string; page?: number; sort?: CatalogSort };
+
+const DEVICE_LINKS = [
+  { href: "/wallpapers/iphone", label: "iPhone" },
+  { href: "/wallpapers/android", label: "Android" },
+  { href: "/wallpapers/ipad", label: "iPad" },
+  { href: "/wallpapers/tablet", label: "Tablet" },
+];
 
 const CATALOG_DESCRIPTION = `Browse every ${brand.name} collection — motivational, Bible verse, minimal, nature, iPhone, Android, iPad and tablet wallpapers.`;
 
@@ -26,17 +36,25 @@ export const Route = createFileRoute("/wallpapers/")({
   validateSearch: (s: Record<string, unknown>): Search => ({
     q: typeof s.q === "string" && s.q.trim() ? s.q.trim().slice(0, 80) : undefined,
     page: typeof s.page === "number" && s.page > 1 ? Math.floor(s.page) : undefined,
+    sort: parseCatalogSort(s.sort),
   }),
-  loaderDeps: ({ search }) => ({ q: search.q, page: search.page ?? 1 }),
+  loaderDeps: ({ search }) => ({ q: search.q, page: search.page ?? 1, sort: search.sort }),
   loader: async ({ deps }) => {
     const page = deps.page ?? 1;
+    const sort = deps.sort ?? "trending";
+    const order = catalogOrder(sort);
+    const apiSort = order === "fresh" ? "latest" : order;
+    const offset = (page - 1) * PAGE_SIZE;
     const [meta, catalog] = await Promise.all([
       getExploreMeta(),
-      searchWallpapers({
-        data: { sort: "trending", q: deps.q, offset: (page - 1) * PAGE_SIZE, device: "all" },
-      }),
+      // Searches use the ranked search (synonyms, typo correction); browsing uses the plain list.
+      deps.q
+        ? searchWallpapersV2({ data: { sort: apiSort, q: deps.q, offset, device: "all" } })
+        : searchWallpapers({ data: { sort: apiSort, offset, device: "all" } }),
     ]);
-    return { meta, items: catalog.items, q: deps.q, page, hasMore: catalog.hasMore };
+    const corrected = (catalog as { correctedQuery?: unknown }).correctedQuery;
+    const correctedQuery = typeof corrected === "string" ? corrected : undefined;
+    return { meta, items: catalog.items, q: deps.q, sort, page, hasMore: catalog.hasMore, correctedQuery };
   },
   // Public SEO documents are rendered as guests and can be shared at the edge.
   // Signed-in personalization is fetched separately after hydration.
@@ -49,6 +67,7 @@ export const Route = createFileRoute("/wallpapers/")({
   head: ({ loaderData }) => {
     const q = loaderData?.q;
     const page = loaderData?.page ?? 1;
+    const sorted = (loaderData?.sort ?? "trending") !== "trending";
     const pageBit = page > 1 ? ` – Page ${page}` : "";
     const path = page > 1 ? `/wallpapers?page=${page}` : "/wallpapers";
     const items = (loaderData?.items ?? []).slice(0, 16).map((w) => ({
@@ -62,8 +81,10 @@ export const Route = createFileRoute("/wallpapers/")({
       description: CATALOG_DESCRIPTION,
       path,
       noindex: Boolean(q),
-      prev: !q && page > 1 ? (page === 2 ? "/wallpapers" : `/wallpapers?page=${page - 1}`) : undefined,
-      next: !q && loaderData?.hasMore ? `/wallpapers?page=${page + 1}` : undefined,
+      // Latest/Popular: crawlable for links, not indexed; canonical stays the default view.
+      robots: sorted ? "noindex" : undefined,
+      prev: !q && !sorted && page > 1 ? (page === 2 ? "/wallpapers" : `/wallpapers?page=${page - 1}`) : undefined,
+      next: !q && !sorted && loaderData?.hasMore ? `/wallpapers?page=${page + 1}` : undefined,
       jsonLd: q
         ? [
             breadcrumbJsonLd([
@@ -98,15 +119,14 @@ function WallpapersIndex() {
   useEffect(() => {
     if (!isPending && user?.id) void router.invalidate();
   }, [router, isPending, user?.id]);
-  const { meta, items, q, page, hasMore } = Route.useLoaderData();
+  const { meta, items, q, page, hasMore, sort, correctedQuery } = Route.useLoaderData();
   const curated = resolveCuratedCollections(meta.categories ?? []);
   const prev = page > 1 ? page - 1 : null;
   const next = hasMore ? page + 1 : null;
-  const qs = q ? `q=${encodeURIComponent(q)}` : "";
   function href(p: number) {
-    const bits = [qs, p > 1 ? `page=${p}` : ""].filter(Boolean);
-    return bits.length ? `/wallpapers?${bits.join("&")}` : "/wallpapers";
+    return catalogHref("/wallpapers", { q, sort, page: p });
   }
+  const sortLabel = CATALOG_SORTS.find((option) => option.id === sort)?.label ?? "Trending";
   return (
     <main className="mx-auto max-w-7xl px-4 pb-20 pt-6">
       <Breadcrumbs items={[{ name: "Home", href: "/" }, { name: "Wallpapers" }]} />
@@ -116,29 +136,32 @@ function WallpapersIndex() {
       <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted">
         HD and 4K plates for iPhone, Android, iPad and tablets. Pick a collection, then download the original file.
       </p>
-      <nav className="mt-6 flex flex-wrap gap-2" aria-label="Collections">
-        {(meta.categories ?? []).map((c) => (
+      <CatalogNav
+        className="mt-6"
+        categories={meta.categories ?? []}
+        sort={sort}
+        sortHref={(next) => catalogHref("/wallpapers", { q, sort: next })}
+      />
+      <nav className="mt-3 flex flex-wrap gap-2" aria-label="Devices">
+        {DEVICE_LINKS.map((d) => (
           <a
-            key={c.id}
-            href={`/wallpapers/${c.slug}`}
-            className="grid h-11 place-items-center rounded-full bg-elevated px-4 text-sm text-fg"
+            key={d.href}
+            href={d.href}
+            className="grid h-9 place-items-center rounded-full border border-border px-3.5 text-sm text-muted transition-colors hover:text-fg"
           >
-            {c.name}
+            {d.label}
           </a>
         ))}
-        <a href="/wallpapers/iphone" className="grid h-11 place-items-center rounded-full bg-elevated px-4 text-sm text-fg">
-          iPhone
-        </a>
-        <a href="/wallpapers/android" className="grid h-11 place-items-center rounded-full bg-elevated px-4 text-sm text-fg">
-          Android
-        </a>
-        <a href="/wallpapers/ipad" className="grid h-11 place-items-center rounded-full bg-elevated px-4 text-sm text-fg">
-          iPad
-        </a>
-        <a href="/wallpapers/tablet" className="grid h-11 place-items-center rounded-full bg-elevated px-4 text-sm text-fg">
-          Tablet
-        </a>
       </nav>
+      {q && correctedQuery ? (
+        <p className="mt-6 rounded-xl bg-elevated px-4 py-3 text-sm text-muted">
+          Nothing matched “{q}”. Showing results for{" "}
+          <a href={catalogHref("/wallpapers", { q: correctedQuery })} className="text-fg underline underline-offset-2">
+            {correctedQuery}
+          </a>
+          .
+        </p>
+      ) : null}
       {!q && page === 1 && curated.length > 0 ? (
         <section className="mt-10" aria-labelledby="curated-collections-title">
           <h2 id="curated-collections-title" className="mb-4 font-display text-2xl text-fg">
@@ -171,8 +194,14 @@ function WallpapersIndex() {
         </section>
       ) : null}
       <section className="mt-10">
-        <h2 className="mb-4 font-display text-2xl text-fg">{q ? "Results" : "Trending"}</h2>
-        <WallpaperGrid items={items} eager={4} />
+        <h2 className="mb-4 font-display text-2xl text-fg">{q ? "Results" : sortLabel}</h2>
+        {items.length > 0 ? (
+          <WallpaperGrid items={items} eager={4} />
+        ) : (
+          <p className="text-sm text-muted">
+            Nothing found{q ? ` for “${q}”` : ""}. Try a collection above or a shorter search.
+          </p>
+        )}
       </section>
       <nav className="mt-10 flex items-center gap-4 text-sm" aria-label="Pagination">
         {prev ? (

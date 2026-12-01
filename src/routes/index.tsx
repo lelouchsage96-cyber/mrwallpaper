@@ -257,6 +257,21 @@ function HomePage() {
         </nav>
       ) : null}
 
+      {trending.length > 0 ? (
+        <section className="mt-14" aria-labelledby="trending-now-title">
+          <div className="mb-4 flex items-end justify-between gap-3">
+            <div>
+              <p className="text-xs font-medium tracking-[0.18em] text-subtle uppercase">Most downloaded this month</p>
+              <h2 id="trending-now-title" className="mt-1 font-display text-3xl text-fg">Trending now</h2>
+            </div>
+            <a href="/wallpapers" className="text-sm text-muted hover:text-fg">
+              See all trending
+            </a>
+          </div>
+          <WallpaperGrid items={trending.slice(0, 8)} />
+        </section>
+      ) : null}
+
       {fresh.length > 0 ? (
         <section className="mt-14">
           <div className="mb-4 flex items-end justify-between gap-3">
@@ -264,8 +279,8 @@ function HomePage() {
               <p className="text-xs font-medium tracking-[0.18em] text-subtle uppercase">Fresh drops</p>
               <h2 className="mt-1 font-display text-3xl text-fg">New wallpapers</h2>
             </div>
-            <a href="/wallpapers" className="text-sm text-muted hover:text-fg">
-              Browse all
+            <a href="/wallpapers?sort=latest" rel="nofollow" className="text-sm text-muted hover:text-fg">
+              See all latest
             </a>
           </div>
           <WallpaperGrid items={fresh} />

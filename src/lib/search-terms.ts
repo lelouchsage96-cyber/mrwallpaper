@@ -100,6 +100,18 @@ export const SEARCH_ALIASES: Record<string, string[]> = {
   gray: ["grey"],
   grey: ["gray"],
   burgundy: ["maroon", "wine", "red"],
+  // No desktop wallpapers exist; landscape tablet plates are the closest match.
+  laptop: ["tablet", "ipad"],
+  desktop: ["tablet", "ipad"],
+  computer: ["tablet", "ipad"],
+  pc: ["tablet", "ipad"],
+  macbook: ["tablet", "ipad"],
+  boy: ["boys", "couple"],
+  girl: ["girls", "couple"],
+  heartbreak: ["broken heart", "sad"],
+  sad: ["heartbreak", "broken heart"],
+  fall: ["autumn"],
+  autumn: ["fall"],
 };
 
 export function normalizeQuery(value: string): string {
@@ -131,4 +143,66 @@ export function searchGroups(value: string): { phrase: string; groups: string[][
   });
 
   return { phrase, groups };
+}
+
+/** Word frequencies drawn from tag names, titles and category names. */
+export type Vocabulary = Map<string, number>;
+
+export function buildVocabulary(rows: Array<{ text: string; n: number }>): Vocabulary {
+  const vocab: Vocabulary = new Map();
+  for (const row of rows) {
+    for (const word of normalizeQuery(row.text).split(" ")) {
+      if (word.length < 3 || /^\d+$/.test(word) || STOP_WORDS.has(word)) continue;
+      vocab.set(word, (vocab.get(word) ?? 0) + Math.max(1, Number(row.n) || 1));
+    }
+  }
+  return vocab;
+}
+
+/** Damerau-Levenshtein (optimal string alignment), stopping early past `max`. */
+export function editDistance(a: string, b: string, max = 2): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  const rows: number[][] = [];
+  for (let i = 0; i <= a.length; i += 1) rows.push([i]);
+  for (let j = 1; j <= b.length; j += 1) rows[0][j] = j;
+  for (let i = 1; i <= a.length; i += 1) {
+    let best = Infinity;
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let v = Math.min(rows[i - 1][j] + 1, rows[i][j - 1] + 1, rows[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, rows[i - 2][j - 2] + 1);
+      rows[i][j] = v;
+      best = Math.min(best, v);
+    }
+    if (best > max) return max + 1;
+  }
+  return rows[a.length][b.length];
+}
+
+/**
+ * "Did you mean" for a query that found nothing: swap each unknown word for the
+ * most common catalogue word within one edit (two for words of 7+ letters).
+ * Returns null when nothing changes, so callers never re-run the same search.
+ */
+export function suggestCorrection(query: string, vocab: Vocabulary): string | null {
+  const words = normalizeQuery(query).split(" ").filter(Boolean);
+  if (!words.length || vocab.size === 0) return null;
+  let changed = false;
+  const fixed = words.map((word) => {
+    if (word.length < 4 || STOP_WORDS.has(word) || vocab.has(word) || SEARCH_ALIASES[word]) return word;
+    const max = word.length >= 7 ? 2 : 1;
+    let best: { word: string; distance: number; n: number } | null = null;
+    for (const [candidate, n] of vocab) {
+      if (Math.abs(candidate.length - word.length) > max) continue;
+      const distance = editDistance(word, candidate, max);
+      if (distance > max) continue;
+      if (!best || distance < best.distance || (distance === best.distance && n > best.n)) {
+        best = { word: candidate, distance, n };
+      }
+    }
+    if (!best) return word;
+    changed = true;
+    return best.word;
+  });
+  return changed ? fixed.join(" ") : null;
 }
