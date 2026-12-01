@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { Category } from "@/lib/types";
 import { CATALOG_SORTS, type CatalogSort } from "@/lib/catalog-sort";
 import { categoryPath } from "@/lib/seo";
@@ -31,10 +32,19 @@ export function CatalogNav({
   tagsLabel?: string;
   className?: string;
 }) {
+  const collectionsRef = useRef<HTMLElement>(null);
+  // On phones the chips scroll sideways; bring the current collection into view
+  // without moving the page vertically.
+  useEffect(() => {
+    const row = collectionsRef.current;
+    const active = row?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!row || !active || row.scrollWidth <= row.clientWidth) return;
+    row.scrollLeft = Math.max(0, active.offsetLeft - (row.clientWidth - active.offsetWidth) / 2);
+  }, [activeSlug]);
   return (
     <div className={cn("space-y-4", className)}>
       {categories.length > 0 ? (
-        <nav aria-label="Wallpaper collections" className={SCROLL_ROW}>
+        <nav ref={collectionsRef} aria-label="Wallpaper collections" className={SCROLL_ROW}>
           <a
             href="/wallpapers"
             aria-current={!activeSlug ? "page" : undefined}
