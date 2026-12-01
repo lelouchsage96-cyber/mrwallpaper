@@ -14,7 +14,7 @@ on:
       - "src/lib/server/search-v2.ts"
       - "src/lib/search-terms.ts"
       - "src/lib/seo-discovery.ts"
-      - "src/routes/sitemap[.]xml.ts"
+      - "src/routes/sitemap*.ts"
       - "src/routes/app/index.tsx"
       - ".github/workflows/verify-optimizations.yml"
   workflow_dispatch:
