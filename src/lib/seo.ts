@@ -137,6 +137,16 @@ export function pfpAlt(opts: {
   return normalizeMetaText(`${opts.title} profile picture${category}`);
 }
 
+/**
+ * Stored SEO titles were generated with "| Mr Wallpapers", while every other page,
+ * og:site_name and the WebSite/Organization JSON-LD use brand.name. Mixed suffixes
+ * make it harder for Google to settle on one site name, so the stored suffix is
+ * normalized at render time instead of rewriting 1,100 database rows.
+ */
+export function withBrandSuffix(title: string): string {
+  return title.replace(/\s*\|\s*Mr\.?\s*Wallpapers?\s*$/i, ` | ${brand.name}`);
+}
+
 export function pfpMeta(opts: {
   title: string;
   categoryName: string;
@@ -148,7 +158,7 @@ export function pfpMeta(opts: {
   const cleanTitle = normalizeMetaText(opts.title).replace(/^title\s*:\s*/i, "");
   const primaryKeyword = opts.primaryKeyword ? normalizeMetaText(opts.primaryKeyword) : "";
   const title = opts.seoTitle?.trim()
-    ? normalizeMetaText(opts.seoTitle)
+    ? withBrandSuffix(normalizeMetaText(opts.seoTitle))
     : firstTitleThatFits([
         `${cleanTitle} PFP | ${brand.name}`,
         `${cleanTitle} Profile Picture | ${brand.name}`,
@@ -185,7 +195,7 @@ export function wallpaperMeta(opts: {
   const primaryKeyword = opts.primaryKeyword ? normalizeMetaText(opts.primaryKeyword) : "";
   const generated = buildWallpaperSeoFields({ title: cleanTitle, description: opts.description || "", primaryKeyword, brandName: brand.name });
   const title = opts.seoTitle?.trim()
-    ? normalizeMetaText(opts.seoTitle)
+    ? withBrandSuffix(normalizeMetaText(opts.seoTitle))
     : firstTitleThatFits([
         generated.seoTitle,
         `${cleanTitle} – ${opts.categoryName} ${device} | ${brand.name}`,
