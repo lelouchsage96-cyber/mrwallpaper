@@ -229,6 +229,13 @@ export type DownloadRequestResult =
   | {
       status: "ok";
       url: string;
+      /**
+       * The same object served straight from the image CDN, when one is
+       * configured. Tried first so full-size downloads skip the function:
+       * no Fast Origin Transfer, and no 4.5 MB response ceiling. `url` stays
+       * as the fallback for when the CDN cannot be read cross-origin.
+       */
+      cdnUrl?: string | null;
       filename: string;
       mime: string;
       isLive: boolean;

@@ -38,19 +38,33 @@ function wait(ms: number) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
-async function fetchBytes(url: string, attempts = 2): Promise<Uint8Array> {
+/**
+ * Fetch the image bytes, trying each source in turn.
+ *
+ * The first source is normally the CDN object itself, which keeps full-size
+ * downloads off the serverless function. If that origin does not allow a
+ * cross-origin read, the fetch throws and the proxied URL behind it still
+ * works, so nothing breaks while R2 CORS is being set up.
+ */
+async function fetchBytes(sources: string | Array<string | null | undefined>, attempts = 2): Promise<Uint8Array> {
+  const urls = (Array.isArray(sources) ? sources : [sources]).filter(
+    (value): value is string => typeof value === "string" && value.length > 0,
+  );
+  if (urls.length === 0) throw new Error("fetch:no-source");
   let lastError: unknown = new Error("fetch");
 
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
-    try {
-      // Authorization and tracking happen before this fetch. Versioned image
-      // bytes can safely reuse the browser/CDN cache, including on retries.
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`fetch:${res.status}`);
-      return new Uint8Array(await res.arrayBuffer());
-    } catch (error) {
-      lastError = error;
-      if (attempt + 1 < attempts) await wait(350);
+  for (const url of urls) {
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+      try {
+        // Authorization and tracking happen before this fetch. Versioned image
+        // bytes can safely reuse the browser/CDN cache, including on retries.
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`fetch:${res.status}`);
+        return new Uint8Array(await res.arrayBuffer());
+      } catch (error) {
+        lastError = error;
+        if (attempt + 1 < attempts) await wait(350);
+      }
     }
   }
 
@@ -209,7 +223,7 @@ export function DownloadSheet({
 
       if (res.isLive && res.stillUrl && res.stillFilename) {
         const [video, still] = await Promise.all([
-          fetchBytes(res.url, 2),
+          fetchBytes([res.cdnUrl, res.url], 2),
           fetchBytes(res.stillUrl, 2),
         ]);
         const id = liveAssetId();
@@ -238,7 +252,7 @@ export function DownloadSheet({
         return;
       }
 
-      const bytes = await fetchBytes(res.url, 2);
+      const bytes = await fetchBytes([res.cdnUrl, res.url], 2);
       const file: DownloadFile = {
         data: bytes,
         filename: res.filename,

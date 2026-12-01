@@ -1,4 +1,5 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { PRIVATE_DOCUMENT_CACHE, PUBLIC_DOCUMENT_CACHE } from "@/lib/cache-headers";
 import { useEffect } from "react";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { Breadcrumbs } from "@/components/breadcrumbs";
@@ -36,8 +37,10 @@ export const Route = createFileRoute("/wallpapers/")({
   },
   // Public SEO documents are rendered as guests and can be shared at the edge.
   // Signed-in personalization is fetched separately after hydration.
-  headers: () => ({
-    "Cache-Control": "public, max-age=0, s-maxage=300, stale-while-revalidate=1200",
+  headers: ({ loaderData }) => ({
+    // Search results are noindex and unbounded in number; keep them out of the
+    // shared cache and let only the plain catalogue be held at the edge.
+    "Cache-Control": loaderData?.q ? PRIVATE_DOCUMENT_CACHE : PUBLIC_DOCUMENT_CACHE,
   }),
   staleTime: 15_000,
   head: ({ loaderData }) => {

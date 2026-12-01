@@ -1,4 +1,5 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { PUBLIC_DOCUMENT_CACHE } from "@/lib/cache-headers";
 import { useEffect } from "react";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { ArrowRight } from "lucide-react";
@@ -49,9 +50,7 @@ export const Route = createFileRoute("/")({
   loader: () => getHomeFeed(),
   // Public SEO documents are rendered as guests and can be shared at the edge.
   // Signed-in personalization is fetched separately after hydration.
-  headers: () => ({
-    "Cache-Control": "public, max-age=0, s-maxage=300, stale-while-revalidate=1200",
-  }),
+  headers: () => ({ "Cache-Control": PUBLIC_DOCUMENT_CACHE }),
   staleTime: 30_000,
   head: ({ loaderData }) =>
     pageHead({

@@ -18,13 +18,16 @@ import { dirname, join } from "node:path";
 import pg from "pg";
 import { pendingMigrations } from "./migration-plan.mjs";
 
-const databaseUrl = process.env.DATABASE_URL?.trim()?.replace(
+// Migrations run DDL, so they want the direct endpoint rather than the
+// transaction pooler the request path uses. Set DIRECT_URL to the unpooled
+// connection string; without it this falls back to DATABASE_URL as before.
+const databaseUrl = (process.env.DIRECT_URL?.trim() || process.env.DATABASE_URL?.trim())?.replace(
   /([?&]sslmode=)(prefer|require|verify-ca)(?=(&|$))/i,
   "$1verify-full",
 );
 if (!databaseUrl) {
   console.log(
-    "[migrate] DATABASE_URL not set — skipping (the PGLite fallback migrates itself).",
+    "[migrate] DIRECT_URL/DATABASE_URL not set — skipping (the PGLite fallback migrates itself).",
   );
   process.exit(0);
 }

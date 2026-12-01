@@ -55,7 +55,9 @@ const colorChips = [
 
 function fallbackTerms(value: string): string[] {
   return [...new Set(value.toLowerCase().replace(/[^a-z0-9]+/g, " ").split(" ").map((term) => term.trim()).filter((term) => term.length >= 2 && !SEARCH_FILLER.has(term)))]
-    .sort((a, b) => b.length - a.length).slice(0, 3);
+    // Two fallback terms, not three: this fires in parallel after a search
+    // that already came back empty, so each extra term is another cold query.
+    .sort((a, b) => b.length - a.length).slice(0, 2);
 }
 
 export const Route = createFileRoute("/app/explore")({
@@ -114,7 +116,9 @@ function ExplorePage() {
   }, []);
 
   useEffect(() => {
-    const id = window.setTimeout(() => setDebounced(q.trim()), 250);
+    // 250 ms fired a server search on nearly every keystroke pause. Typing a
+    // six-letter word could run half a dozen searches; this runs one or two.
+    const id = window.setTimeout(() => setDebounced(q.trim()), 450);
     return () => window.clearTimeout(id);
   }, [q]);
 
