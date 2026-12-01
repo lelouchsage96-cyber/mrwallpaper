@@ -2,6 +2,7 @@ import { getSql } from "@/lib/db";
 import { parseDeviceType, deviceWhere, type DeviceFilter } from "@/lib/device";
 import { asCardThumb, isLiveFormat, resolveThumb, resolvePreview } from "@/lib/media";
 import { wallpaperAlt } from "@/lib/seo";
+import { MIN_INDEXABLE_CATEGORY_SIZE } from "@/lib/seo-discovery";
 import { daySeed, mergeHomeDuos, parseDuoSlug, suggestCompanion, suggestDuos } from "@/lib/duos";
 import type {
   Category,
@@ -1097,11 +1098,11 @@ export async function fetchSitemapEntries(): Promise<{
     id: string;
     updated_at: string;
     title: string;
-    thumbnail_url: string | null;
+    preview_url: string | null;
   };
   const wallpaperSql = `select w.id, w.slug, w.title, w.updated_at,
             (select a.path from wallpaper_assets a
-              where a.wallpaper_id = w.id and a.kind = 'thumbnail' limit 1) as thumbnail_url
+              where a.wallpaper_id = w.id and a.kind = 'preview' limit 1) as preview_url
      from wallpapers w
      where w.status = 'approved'
        and (w.format is null or w.format not in ('mp4', 'mov', 'webm'))
@@ -1112,7 +1113,7 @@ export async function fetchSitemapEntries(): Promise<{
     sql.query<PlateRow>(
       `select w.id, w.slug, w.title, w.updated_at,
               (select a.path from wallpaper_assets a
-                where a.wallpaper_id = w.id and a.kind = 'thumbnail' limit 1) as thumbnail_url
+                where a.wallpaper_id = w.id and a.kind = 'preview' limit 1) as preview_url
        from wallpapers w
        where w.status = 'approved' and (w.robots is null or w.robots = 'index')
          and (w.format is null or w.format not in ('mp4', 'mov', 'webm'))
@@ -1127,7 +1128,14 @@ export async function fetchSitemapEntries(): Promise<{
       : await tryRows<PlateRow>("sitemap.wallpapers.basic", () => sql.query<PlateRow>(wallpaperSql));
   const categories = await tryRows<{ slug: string }>("sitemap.categories", () =>
     sql.query<{ slug: string }>(
-      `select slug from categories where is_visible = true and (robots is null or robots = 'index')`,
+      // Thin categories render "noindex, follow" (see seo-discovery.ts), so
+      // listing them here would send Search Console contradictory signals.
+      `select c.slug from categories c
+       where c.is_visible = true and (c.robots is null or c.robots = 'index')
+         and (select count(*) from wallpapers w
+              where w.category_id = c.id and w.status = 'approved'
+                and ${STILL_ONLY} and ${WALLPAPER_ONLY}) >= $1`,
+      [MIN_INDEXABLE_CATEGORY_SIZE],
     ),
   );
   const collections = await tryRows<{ slug: string }>("sitemap.collections", () =>
@@ -1143,7 +1151,9 @@ export async function fetchSitemapEntries(): Promise<{
     wallpapers: plates.map((w) => ({
       slug: w.slug || w.id,
       updated: w.updated_at,
-      image: resolveThumb(w.id, w.thumbnail_url, w.slug),
+      // The full preview the page itself shows (og:image, ImageObject), not
+      // the ~360px grid thumbnail: image search should index the real plate.
+      image: resolvePreview(w.id, w.preview_url, w.slug),
       title: w.title,
     })),
     categories:
@@ -1168,12 +1178,14 @@ export async function fetchPfpSitemapEntries(): Promise<{
     slug: string | null;
     updated_at: string;
     title: string;
-    thumbnail_url: string | null;
+    preview_url: string | null;
+    category_slug: string | null;
   };
   const rows = await sql.query<Row>(
     `select w.id, w.slug, w.title, w.updated_at,
+            (select c.slug from categories c where c.id = w.category_id) as category_slug,
             (select a.path from wallpaper_assets a
-             where a.wallpaper_id = w.id and a.kind = 'thumbnail' limit 1) as thumbnail_url
+             where a.wallpaper_id = w.id and a.kind = 'preview' limit 1) as preview_url
      from wallpapers w
      where w.status = 'approved'
        and (w.robots is null or w.robots = 'index')
@@ -1183,15 +1195,23 @@ export async function fetchPfpSitemapEntries(): Promise<{
      limit 5000`,
   );
   const categories = await fetchPfpCategories();
+  // Count PFPs per category from the rows already loaded: thin categories
+  // render "noindex, follow" (seo-discovery.ts) and stay out of the sitemap.
+  const pfpCountByCategory = new Map<string, number>();
+  for (const row of rows) {
+    if (!row.category_slug) continue;
+    pfpCountByCategory.set(row.category_slug, (pfpCountByCategory.get(row.category_slug) ?? 0) + 1);
+  }
   return {
     pfps: rows.map((row) => ({
       slug: row.slug || row.id,
       updated: row.updated_at,
-      image: resolveThumb(row.id, row.thumbnail_url, row.slug),
+      image: resolvePreview(row.id, row.preview_url, row.slug),
       title: row.title,
     })),
     categories: categories
       .filter((category) => category.robots !== "noindex")
+      .filter((category) => (pfpCountByCategory.get(category.slug) ?? 0) >= MIN_INDEXABLE_CATEGORY_SIZE)
       .map((category) => ({ slug: category.slug })),
   };
 }

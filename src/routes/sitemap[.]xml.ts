@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { absUrl, categoryPath, pfpCategoryPath, pfpPath, wallpaperPath } from "@/lib/seo";
 import { getPfpSitemapData, getSitemapData } from "@/lib/server/api";
+import { SITEMAP_DEVICE_HUB_PATHS, SITEMAP_STATIC_PATHS } from "@/lib/seo-discovery";
 
 function esc(value: string) {
   return [...value]
@@ -37,14 +38,6 @@ export const Route = createFileRoute("/sitemap.xml")({
           { path: "/wallpapers", priority: "0.9" },
           { path: "/pfps", priority: "0.9" },
         ];
-        const staticPages = [
-          "/about",
-          "/contact",
-          "/legal/privacy",
-          "/legal/terms",
-          "/legal/copyright",
-          "/legal/guidelines",
-        ];
         const seen = new Set<string>();
         const add = (path: string, extra = "") => {
           const canonical = absUrl(path);
@@ -58,7 +51,11 @@ export const Route = createFileRoute("/sitemap.xml")({
           ...primaryPages.map((p) =>
             add(p.path, `<changefreq>daily</changefreq><priority>${p.priority}</priority>`),
           ),
-          ...staticPages.map((p) => add(p, "<changefreq>weekly</changefreq><priority>0.5</priority>")),
+          ...SITEMAP_STATIC_PATHS.map((p) => add(p, "<changefreq>monthly</changefreq><priority>0.3</priority>")),
+          // Device hubs have no database row, so nothing else would list them.
+          ...SITEMAP_DEVICE_HUB_PATHS.map((p) =>
+            add(p, "<changefreq>daily</changefreq><priority>0.8</priority>"),
+          ),
           ...data.categories.map((c) =>
             add(categoryPath(c.slug), "<changefreq>daily</changefreq><priority>0.8</priority>"),
           ),

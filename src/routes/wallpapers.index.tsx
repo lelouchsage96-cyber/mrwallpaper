@@ -7,6 +7,7 @@ import { WallpaperGrid } from "@/components/wallpaper-grid";
 import { brand } from "@/lib/brand";
 import {
   breadcrumbJsonLd,
+  categoryPath,
   collectionPageJsonLd,
   itemListJsonLd,
   pageHead,
@@ -14,6 +15,8 @@ import {
   wallpaperPath,
 } from "@/lib/seo";
 import { getExploreMeta, searchWallpapers } from "@/lib/server/api";
+import { categoryPreview } from "@/lib/media";
+import { resolveCuratedCollections } from "@/lib/seo-discovery";
 
 type Search = { q?: string; page?: number };
 
@@ -96,6 +99,7 @@ function WallpapersIndex() {
     if (!isPending && user?.id) void router.invalidate();
   }, [router, isPending, user?.id]);
   const { meta, items, q, page, hasMore } = Route.useLoaderData();
+  const curated = resolveCuratedCollections(meta.categories ?? []);
   const prev = page > 1 ? page - 1 : null;
   const next = hasMore ? page + 1 : null;
   const qs = q ? `q=${encodeURIComponent(q)}` : "";
@@ -135,6 +139,37 @@ function WallpapersIndex() {
           Tablet
         </a>
       </nav>
+      {!q && page === 1 && curated.length > 0 ? (
+        <section className="mt-10" aria-labelledby="curated-collections-title">
+          <h2 id="curated-collections-title" className="mb-4 font-display text-2xl text-fg">
+            Curated collections
+          </h2>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            {curated.map(({ category, label, blurb }) => (
+              <a
+                key={category.slug}
+                href={categoryPath(category.slug)}
+                className="group relative overflow-hidden rounded-lg bg-elevated ring-1 ring-border"
+              >
+                <div className="aspect-[4/5] overflow-hidden">
+                  <img
+                    src={category.coverUrl || categoryPreview(category.slug)}
+                    alt={`${label} wallpaper collection`}
+                    loading="lazy"
+                    decoding="async"
+                    className="size-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
+                  />
+                </div>
+                <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/10 to-transparent" aria-hidden="true" />
+                <div className="absolute inset-x-0 bottom-0 p-3">
+                  <h3 className="font-display text-xl text-on-photo">{label}</h3>
+                  <p className="mt-0.5 line-clamp-2 text-xs text-on-photo-muted">{blurb}</p>
+                </div>
+              </a>
+            ))}
+          </div>
+        </section>
+      ) : null}
       <section className="mt-10">
         <h2 className="mb-4 font-display text-2xl text-fg">{q ? "Results" : "Trending"}</h2>
         <WallpaperGrid items={items} eager={4} />

@@ -16,6 +16,7 @@ import { readLocalTaste } from "@/lib/taste";
 import type { HomePayload, WallpaperCard as Card } from "@/lib/types";
 import { categoryPreview, categoryPreviewFallback } from "@/lib/media";
 import { pageHead } from "@/lib/seo";
+import { discoveryCategoryOrder } from "@/lib/seo-discovery";
 import { readRecentlyViewed } from "@/lib/recently-viewed";
 import { cn } from "@/lib/utils";
 
@@ -196,12 +197,13 @@ function HomePage() {
           <section>
             <SectionHeader title={t.home.categories} />
             <div className="flex gap-3 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] lg:grid lg:grid-cols-4 lg:gap-4 lg:overflow-visible lg:pb-0 [&::-webkit-scrollbar]:hidden">
-              {data.categories.slice(0, 8).map((category) => {
+              {/* Curated collections lead the strip, then the remaining categories. */}
+              {discoveryCategoryOrder(data.categories, 8).map(({ category, label }) => {
                 const preview = category.coverUrl || categoryThumbs.get(category.id) || categoryPreview(category.slug);
                 return (
                   <Link key={category.id} to="/wallpapers/$slug" params={{ slug: category.slug }} className="group relative h-28 w-36 shrink-0 overflow-hidden rounded-[16px] bg-elevated lg:h-36 lg:w-auto lg:rounded-[20px]">
-                    <LazyImage src={preview} alt={`${category.name} wallpaper preview`} fallback={categoryPreviewFallback(category.slug)} className="size-full object-cover transition-transform duration-300 lg:group-hover:scale-[1.03]" />
-                    <span className="absolute inset-x-0 bottom-0 bg-bg/55 px-2.5 py-2 text-sm font-medium text-fg backdrop-blur-sm lg:px-4 lg:py-3 lg:text-base">{category.name}</span>
+                    <LazyImage src={preview} alt={`${label} wallpaper preview`} fallback={categoryPreviewFallback(category.slug)} className="size-full object-cover transition-transform duration-300 lg:group-hover:scale-[1.03]" />
+                    <span className="absolute inset-x-0 bottom-0 bg-bg/55 px-2.5 py-2 text-sm font-medium text-fg backdrop-blur-sm lg:px-4 lg:py-3 lg:text-base">{label}</span>
                   </Link>
                 );
               })}

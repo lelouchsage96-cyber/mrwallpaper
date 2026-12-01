@@ -273,7 +273,10 @@ function DetailsPage() {
         <div className="pt-6 lg:pt-4">
           <h1 className="font-display text-3xl text-fg lg:text-4xl">{wallpaper.title}</h1>
           <p className="mt-1 text-sm text-muted">
-            <a href={`/app/explore?category=${encodeURIComponent(wallpaper.categorySlug)}`} className="hover:text-fg">
+            {/* The category landing page is server-rendered and indexable; the
+                in-app Explore filter is client-only and blocked in robots.txt,
+                so linking there passed nothing to the category. */}
+            <a href={categoryPath(wallpaper.categorySlug)} className="hover:text-fg">
               {wallpaper.categoryName}
             </a>
             {wallpaper.creatorSlug && wallpaper.creatorName ? (
@@ -410,8 +413,8 @@ function DetailsPage() {
         <section className="mt-10 px-4 lg:mt-16 lg:px-6">
           <div className="mb-4 flex items-end justify-between gap-3 border-t border-border pt-8">
             <h2 className="font-display text-xl text-fg lg:text-2xl">More like this</h2>
-            <a href={`/app/explore?category=${encodeURIComponent(wallpaper.categorySlug)}`} className="text-sm text-muted hover:text-fg">
-              View category
+            <a href={categoryPath(wallpaper.categorySlug)} className="text-sm text-muted hover:text-fg">
+              More {wallpaper.categoryName} wallpapers
             </a>
           </div>
           <WallpaperGrid items={related} eager={2} />

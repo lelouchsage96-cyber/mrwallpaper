@@ -4,6 +4,7 @@ import { getSql } from "@/lib/db";
 import type { ExploreMeta, WallpaperCard } from "@/lib/types";
 import { fetchCardsByIds, fetchCategories } from "./queries";
 import { optionalAuthMiddleware } from "./optional-auth";
+import { searchGroups } from "@/lib/search-terms";
 
 const PAGE_SIZE = 24;
 
@@ -53,117 +54,8 @@ const POPULAR_SEARCHES = [
   "dark",
 ];
 
-const STOP_WORDS = new Set([
-  "wallpaper",
-  "wallpapers",
-  "background",
-  "backgrounds",
-  "download",
-  "free",
-  "4k",
-  "hd",
-  "uhd",
-  "a",
-  "an",
-  "the",
-  "for",
-  "of",
-  "to",
-  "my",
-  "your",
-  "with",
-  "and",
-]);
-
-const SEARCH_ALIASES: Record<string, string[]> = {
-  motivation: ["motivational", "inspiration", "inspirational"],
-  motivational: ["motivation", "inspiration", "inspirational"],
-  inspiration: ["inspirational", "motivation", "motivational"],
-  inspirational: ["inspiration", "motivation", "motivational"],
-  bible: ["biblical", "scripture", "christian", "verse"],
-  biblical: ["bible", "scripture", "christian", "verse"],
-  scripture: ["bible", "biblical", "christian", "verse"],
-  christian: ["bible", "biblical", "scripture", "verse"],
-  amoled: ["oled"],
-  oled: ["amoled"],
-  car: ["cars", "automotive", "vehicle"],
-  cars: ["car", "automotive", "vehicle"],
-  automotive: ["car", "cars", "vehicle"],
-  vehicle: ["car", "cars", "automotive"],
-  city: ["urban"],
-  urban: ["city"],
-  nature: ["landscape", "scenery"],
-  landscape: ["nature", "scenery"],
-  scenery: ["nature", "landscape"],
-  anime: ["manga"],
-  manga: ["anime"],
-  islam: ["islamic", "muslim", "quran"],
-  islamic: ["islam", "muslim", "quran"],
-  muslim: ["islam", "islamic", "quran"],
-  quran: ["islam", "islamic", "muslim"],
-  football: ["soccer"],
-  soccer: ["football"],
-  iphone: ["phone", "mobile"],
-  android: ["phone", "mobile"],
-  mobile: ["phone", "iphone", "android"],
-  phone: ["mobile", "iphone", "android"],
-  ipad: ["tablet"],
-  tablet: ["ipad"],
-  minimal: ["minimalist", "clean", "simple"],
-  minimalist: ["minimal", "clean", "simple"],
-  cute: ["kawaii", "adorable", "sweet"],
-  kawaii: ["cute", "adorable"],
-  bow: ["ribbon", "bows"],
-  ribbon: ["bow", "bows"],
-  flower: ["flowers", "floral", "blossom"],
-  flowers: ["flower", "floral", "blossom"],
-  floral: ["flower", "flowers", "blossom"],
-  faith: ["christian", "bible", "scripture", "jesus"],
-  jesus: ["christian", "faith", "bible"],
-  discipline: ["motivation", "motivational", "focus"],
-  study: ["focus", "productivity", "motivation"],
-  calm: ["peaceful", "soft", "serene"],
-  peaceful: ["calm", "serene", "soft"],
-  space: ["cosmic", "galaxy", "stars"],
-  galaxy: ["space", "cosmic", "stars"],
-  gray: ["grey"],
-  grey: ["gray"],
-  burgundy: ["maroon", "wine", "red"],
-};
-
 type SearchSort = "latest" | "trending" | "downloads" | "favorites";
 type SearchDevice = "all" | "phone" | "tablet";
-
-function normalizeQuery(value: string): string {
-  return value
-    .toLocaleLowerCase()
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9%+]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function searchGroups(value: string): { phrase: string; groups: string[][] } {
-  const normalized = normalizeQuery(value);
-  if (!normalized) return { phrase: "", groups: [] };
-
-  const rawTokens = normalized.split(" ").filter(Boolean);
-  const usefulTokens = rawTokens.filter((token) => !STOP_WORDS.has(token));
-  const tokens = (usefulTokens.length > 0 ? usefulTokens : rawTokens).slice(0, 6);
-  const phrase = tokens.join(" ");
-
-  const groups = tokens.map((token) => {
-    const values = new Set<string>([token, ...(SEARCH_ALIASES[token] ?? [])]);
-    if (token.length > 3) {
-      if (token.endsWith("s")) values.add(token.slice(0, -1));
-      else values.add(`${token}s`);
-    }
-    return [...values];
-  });
-
-  return { phrase, groups };
-}
 
 function baseOrder(sort: SearchSort): string {
   if (sort === "latest") return "w.published_at desc nulls last, w.created_at desc";
