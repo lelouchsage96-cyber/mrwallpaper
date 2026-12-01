@@ -10,7 +10,7 @@ import { buildWallpaperSeoFields, normalizeTag } from "@/lib/wallpaper-seo";
 import { SHA256 } from "@/lib/hash";
 import { MAX_ORIGINAL_BYTES } from "@/lib/upload-limit";
 import { sha256Buffer } from "./dupes";
-import { persistPlateMedia, removeMediaFiles, removePlateMediaExcept } from "./storage";
+import { isOwnInboxKey, persistPlateMedia, removeMediaFiles, removePlateMediaExcept } from "./storage";
 
 const MAX_TAGS = 18;
 const MAX_PREVIEW = MAX_ORIGINAL_BYTES;
@@ -286,7 +286,9 @@ export const replaceOpsWallpaperImage = createServerFn({ method: "POST" })
     }
 
     const attemptId = editFormString(data, "attemptId").slice(0, 40) || "unknown";
-    const originalKey = editFormString(data, "originalKey");
+    const rawOriginalKey = editFormString(data, "originalKey");
+    // Only this admin's own staged upload may replace a published plate.
+    const originalKey = isOwnInboxKey(rawOriginalKey, context.userId) ? rawOriginalKey : "";
     const preview = await editFormBuffer(data, "preview", MAX_PREVIEW);
     const thumb = await editFormBuffer(data, "thumb", MAX_THUMB);
     if (!originalKey || !preview || !thumb) {
