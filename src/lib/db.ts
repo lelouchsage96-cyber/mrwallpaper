@@ -17,7 +17,36 @@ export function normalizeDatabaseUrl(value: string | undefined): string | undefi
   );
 }
 
-const databaseUrl = normalizeDatabaseUrl(rawDatabaseUrl);
+/**
+ * Runtime connections must use Neon's transaction pooler. A serverless function
+ * opens a fresh socket on every cold start, and a direct endpoint turns each one
+ * into a separate Postgres backend — which keeps the compute awake longer and
+ * burns Free-plan compute hours. The pooled host multiplexes them instead.
+ *
+ * Migrations still need the direct endpoint (see scripts/migrate.mjs); only the
+ * request path is rewritten here.
+ */
+export function normalizeRuntimeDatabaseUrl(value: string | undefined): string | undefined {
+  const normalized = normalizeDatabaseUrl(value);
+  if (!normalized) return undefined;
+  try {
+    const url = new URL(normalized);
+    const labels = url.hostname.split(".");
+    if (
+      url.hostname.endsWith(".neon.tech") &&
+      labels[0]?.startsWith("ep-") &&
+      !labels[0].endsWith("-pooler")
+    ) {
+      labels[0] = `${labels[0]}-pooler`;
+      url.hostname = labels.join(".");
+    }
+    return url.toString();
+  } catch {
+    return normalized;
+  }
+}
+
+const databaseUrl = normalizeRuntimeDatabaseUrl(rawDatabaseUrl);
 
 /**
  * Active backend: real **Neon** when `DATABASE_URL` is set (deployed / configured

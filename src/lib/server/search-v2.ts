@@ -15,6 +15,9 @@ const cacheGlobal = globalThis as typeof globalThis & {
 const guestCache = cacheGlobal.__mrwallpaperExploreCache__ ??=
   new Map<string, GuestCacheEntry>();
 
+/** Guest search results are public and change only when the catalogue does. */
+const SEARCH_CACHE_TTL_MS = 3_600_000;
+
 function cachedGuestRead<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<T> {
   const now = Date.now();
   const hit = guestCache.get(key);
@@ -169,7 +172,7 @@ function baseOrder(sort: SearchSort): string {
   return "w.download_count desc, w.favorite_count desc, w.published_at desc nulls last";
 }
 
-export const getSearchMetaV2 = createServerFn({ method: "GET" }).handler(async (): Promise<ExploreMeta> => cachedGuestRead("explore:meta", 300_000, async () => {
+export const getSearchMetaV2 = createServerFn({ method: "GET" }).handler(async (): Promise<ExploreMeta> => cachedGuestRead("explore:meta", SEARCH_CACHE_TTL_MS, async () => {
   try {
     return {
       categories: await fetchCategories(),
@@ -194,6 +197,13 @@ export const searchWallpapersV2 = createServerFn({ method: "GET" })
     }),
   )
   .handler(async ({ context, data }): Promise<{ items: WallpaperCard[]; offset: number; hasMore: boolean; relaxed: boolean }> => {
+    // A single character matches most of the catalogue through `like '%x%'`,
+    // so it is never a useful search — and it is exactly what a crawler walking
+    // ?q= URLs produces. Two characters keeps real queries like "4k" working.
+    const query = data.q?.trim();
+    if (query && query.length < 2) {
+      return { items: [], offset: data.offset ?? 0, hasMore: false, relaxed: false };
+    }
     const load = async () => {
     try {
       const sql = await getSql();
@@ -331,5 +341,5 @@ export const searchWallpapersV2 = createServerFn({ method: "GET" })
     };
     return context.userId
       ? load()
-      : cachedGuestRead(`explore:search:${JSON.stringify(data)}`, 300_000, load);
+      : cachedGuestRead(`explore:search:${JSON.stringify(data)}`, SEARCH_CACHE_TTL_MS, load);
   });

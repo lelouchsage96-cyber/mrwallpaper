@@ -9,7 +9,7 @@ import { inferDeviceType, parseDeviceType, type DeviceType } from "@/lib/device"
 import { fetchCardsByIds, fetchCategories, fetchCreators, marketplaceEnabled, premiumEnabled } from "./queries";
 import { suggestDuos, daySeed } from "@/lib/duos";
 import { findDuplicate, sha256Buffer } from "./dupes";
-import { persistPlateMedia, removePlateMedia } from "./storage";
+import { isOwnInboxKey, persistPlateMedia, removePlateMedia } from "./storage";
 import { MAX_ORIGINAL_BYTES } from "@/lib/upload-limit";
 import { uniqueWallpaperSlug } from "./queries";
 import { slugify } from "@/lib/seo";
@@ -497,7 +497,8 @@ export const uploadStudioPlate = createServerFn({ method: "POST" })
     const cats = await fetchCategories();
     if (!cats.some((c) => c.id === categoryId)) return { ok: false as const, error: "category" };
 
-    const originalKey = formString(data, "originalKey");
+    const rawOriginalKey = formString(data, "originalKey");
+    const originalKey = isOwnInboxKey(rawOriginalKey, context.userId) ? rawOriginalKey : "";
     const original = originalKey ? Buffer.alloc(0) : ((await formBuffer(data, "original", MAX_ORIGINAL)) ?? Buffer.alloc(0));
     const preview = await formBuffer(data, "preview", MAX_PREVIEW);
     const thumb = await formBuffer(data, "thumb", MAX_THUMB);
@@ -636,7 +637,8 @@ export const updateStudioPlate = createServerFn({ method: "POST" })
     );
     if (!existing[0]) return { ok: false as const, error: "piece" };
 
-    const originalKey = formString(data, "originalKey");
+    const rawOriginalKey = formString(data, "originalKey");
+    const originalKey = isOwnInboxKey(rawOriginalKey, context.userId) ? rawOriginalKey : "";
     const original = originalKey ? Buffer.alloc(0) : ((await formBuffer(data, "original", MAX_ORIGINAL)) ?? Buffer.alloc(0));
     const preview = await formBuffer(data, "preview", MAX_PREVIEW);
     const thumb = await formBuffer(data, "thumb", MAX_THUMB);

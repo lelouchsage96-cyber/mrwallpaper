@@ -8,7 +8,7 @@ import { slugify } from "@/lib/seo";
 import type { Category } from "@/lib/types";
 import { sha256Buffer } from "./dupes";
 import { fetchCategories, uniqueWallpaperSlug } from "./queries";
-import { persistPlateMedia } from "./storage";
+import { isOwnInboxKey, persistPlateMedia } from "./storage";
 import { MAX_ORIGINAL_BYTES } from "@/lib/upload-limit";
 import { buildWallpaperSeoFields, normalizeTag, trimAtWord } from "@/lib/wallpaper-seo";
 import { buildWallpaperSeoCatalogContext, buildWallpaperSeoDeveloperPrompt, MRWALLPAPER_AI_CONTEXT_VERSION } from "@/lib/mrwallpaper-ai";
@@ -605,7 +605,12 @@ export const uploadCommunityWallpaperSubmission = createServerFn({ method: "POST
     }
 
     const originalKey = formString(data, "originalKey");
-    if (!originalKey) return { ok: false as const, error: "image" as const };
+    // The browser sends back the key it was given by /api/studio-original.
+    // Accept it only when it is this member's own staged upload, so a crafted
+    // key cannot claim another member's file or an already published one.
+    if (!originalKey || !isOwnInboxKey(originalKey, context.userId)) {
+      return { ok: false as const, error: "image" as const };
+    }
     const preview = await formBuffer(data, "preview", MAX_PREVIEW);
     const thumb = await formBuffer(data, "thumb", MAX_THUMB);
     if (!preview || !thumb) return { ok: false as const, error: "image" as const };
@@ -727,7 +732,9 @@ export const uploadOpsWallpaper = createServerFn({ method: "POST" })
     if (!cats.some((c) => c.id === categoryId)) return { ok: false as const, error: "category" };
 
     const originalKey = formString(data, "originalKey");
-    if (!originalKey) return { ok: false as const, error: "image" };
+    if (!originalKey || !isOwnInboxKey(originalKey, context.userId)) {
+      return { ok: false as const, error: "image" };
+    }
     const preview = await formBuffer(data, "preview", MAX_PREVIEW);
     const thumb = await formBuffer(data, "thumb", MAX_THUMB);
     if (!preview || !thumb) return { ok: false as const, error: "image" };

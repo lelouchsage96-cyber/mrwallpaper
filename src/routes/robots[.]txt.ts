@@ -20,6 +20,20 @@ Disallow: /downloads
 Disallow: /notifications
 Disallow: /submit
 
+# Filter and search URLs are unbounded, noindex and uncacheable, and a crawler
+# walking them reaches the database on every request. Paginated catalogue URLs
+# (?page=n) stay crawlable: they are canonical and cached.
+Disallow: /*?q=
+Disallow: /*&q=
+Disallow: /*?sort=
+Disallow: /*&sort=
+Disallow: /*?category=
+Disallow: /*&category=
+Disallow: /*?device=
+Disallow: /*&device=
+Disallow: /*?access=
+Disallow: /*&access=
+
 Sitemap: ${SITE_URL}/sitemap.xml
 `;
 

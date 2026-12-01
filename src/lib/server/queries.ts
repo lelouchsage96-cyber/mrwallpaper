@@ -340,6 +340,15 @@ export async function fetchSimilarCards(
     similarity_score: number | string;
   };
 
+  // Narrow to wallpapers that can actually score, then do the text work only
+  // over those. The previous shape aggregated every tag in the catalog
+  // (`tag_text as materialized`) and evaluated up to 12 LIKE patterns against
+  // every approved wallpaper on every detail view — around 187 ms a call, and
+  // 84% of all recorded query time on the site.
+  //
+  // Trade-off: a wallpaper in a different category that shares no tag and no
+  // collection can no longer qualify on title text alone. Tag overlap is the
+  // dominant signal (wallpapers carry ~13 tags each), so results barely move.
   const rows = await sql.query<SimilarRow>(
     `with source_collections as (
        select collection_id
@@ -359,12 +368,26 @@ export async function fetchSimilarCards(
        where lower(t.name) = any($3::text[])
        group by wt.wallpaper_id
      ),
-     -- Aggregate tag text once, rather than joining tags for every
-     -- candidate wallpaper and each individual similarity term.
-     tag_text as materialized (
+     candidates as (
+       select w.id
+       from wallpapers w
+       where w.status = 'approved'
+         and ${STILL_ONLY}
+         and ${WALLPAPER_ONLY}
+         and w.id <> $1
+         and ${deviceSql}
+         and (
+           w.category_id = $2
+           or exists (select 1 from tag_matches tm where tm.wallpaper_id = w.id)
+           or exists (select 1 from collection_matches cm where cm.wallpaper_id = w.id)
+           or ($5 <> '' and lower(coalesce(w.primary_keyword, '')) = $5)
+         )
+     ),
+     candidate_tags as (
        select wt.wallpaper_id, array_agg(lower(t.name)) as names
        from wallpaper_tags wt
        join tags t on t.id = wt.tag_id
+       where wt.wallpaper_id in (select id from candidates)
        group by wt.wallpaper_id
      ),
      similarity_base as (
@@ -389,18 +412,14 @@ export async function fetchSimilarCards(
                 when $5 <> '' and lower(coalesce(w.primary_keyword, '')) = $5 then 1
                 else 0
               end as keyword_match
-       from wallpapers w
+       from candidates ca
+       join wallpapers w on w.id = ca.id
        join categories c on c.id = w.category_id
        left join tag_matches tm on tm.wallpaper_id = w.id
        left join collection_matches cm on cm.wallpaper_id = w.id
-       left join tag_text tx on tx.wallpaper_id = w.id
-       where w.status = 'approved'
-         and ${STILL_ONLY}
-         and ${WALLPAPER_ONLY}
-         and w.id <> $1
-         and ${deviceSql}
+       left join candidate_tags tx on tx.wallpaper_id = w.id
      ),
-     candidates as (
+     scored as (
        select similarity_base.*,
               (
                 case when same_category then 35 else 0 end
@@ -410,14 +429,9 @@ export async function fetchSimilarCards(
                 + keyword_match * 22
               )::int as similarity_score
        from similarity_base
-       where same_category
-          or shared_tags > 0
-          or shared_collections > 0
-          or text_hits > 0
-          or keyword_match > 0
      )
      select *
-     from candidates
+     from scored
      order by similarity_score desc,
               shared_tags desc,
               shared_collections desc,
@@ -662,23 +676,29 @@ export async function fetchCategories(): Promise<Category[]> {
     canonicalPath: r.canonical_path ?? null,
     robots: r.robots === "noindex" ? "noindex" : "index",
   });
-  const full = await tryRows<CatRow>("categories", () =>
-    sql.query<CatRow>(
+  // An empty result is an answer, not a failure: only fall back to the reduced
+  // column set when the first query actually throws (a column this deployment
+  // has not migrated yet). The old shape ran both queries every time.
+  try {
+    const full = await sql.query<CatRow>(
       `select id, slug, name, description,
               coalesce(cover_url, (
                 select a.path
                 from wallpapers w
                 join wallpaper_assets a on a.wallpaper_id = w.id and a.kind = 'thumbnail'
-                where w.category_id = categories.id and w.status = 'approved' and ${STILL_ONLY}
+                where w.category_id = categories.id and w.status = 'approved'
+                  and ${STILL_ONLY} and ${WALLPAPER_ONLY}
                 order by w.download_count desc, w.published_at desc nulls last
                 limit 1
               )) as cover_url,
               sort_order, is_featured,
               intro, seo_title, seo_description, canonical_path, robots
        from categories where is_visible = true order by sort_order asc, name asc`,
-    ),
-  );
-  if (full.length) return full.map(map);
+    );
+    return full.map(map);
+  } catch (err) {
+    console.error("[db] categories", err);
+  }
   return (
     await tryRows<CatRow>("categories.basic", () =>
       sql.query<CatRow>(
@@ -741,13 +761,17 @@ export async function fetchCollections(): Promise<Collection[]> {
   const select = `select id, slug, name, description, cover_url,
             (select count(*)::int from collection_wallpapers cw where cw.collection_id = collections.id) as wallpaper_count
      from collections where is_visible = true`;
-  const rows = await tryRows<ColRow>("collections", () =>
-    sql.query<ColRow>(`${select} order by sort_order asc, name asc`),
-  );
-  const list =
-    rows.length > 0
-      ? rows
-      : await tryRows<ColRow>("collections.basic", () => sql.query<ColRow>(`${select} order by name asc`));
+  let list: ColRow[];
+  try {
+    list = await sql.query<ColRow>(`${select} order by sort_order asc, name asc`);
+  } catch (err) {
+    // Only a failing sort column should send us to the unsorted query. An
+    // empty collections table is a legitimate answer.
+    console.error("[db] collections", err);
+    list = await tryRows<ColRow>("collections.basic", () =>
+      sql.query<ColRow>(`${select} order by name asc`),
+    );
+  }
   return list.map((r) => ({
     id: r.id,
     slug: r.slug,
@@ -1187,6 +1211,16 @@ export async function readSeoSettings(): Promise<{ gaId: string; gscVerification
   }
 }
 
+/**
+ * `/media/<name>` -> CDN target, for the redirect branch only.
+ *
+ * Every miss on a pretty media URL used to cost a database read, and a cold
+ * grid asks for a couple of dozen of them at once. Only redirects are held:
+ * caching the byte-serving branch would pin images in function memory.
+ */
+const plateRedirectCache = new Map<string, { expiresAt: number; redirect: string }>();
+const PLATE_REDIRECT_TTL_MS = 3_600_000;
+
 export async function loadPublicPlate(filename: string): Promise<{
   redirect?: string;
   bytes?: Buffer;
@@ -1197,6 +1231,11 @@ export async function loadPublicPlate(filename: string): Promise<{
   if (!hit) return null;
   const slug = hit[1];
   const kind = hit[2] === "thumb" ? "thumbnail" : "preview";
+
+  const cached = plateRedirectCache.get(filename);
+  if (cached && cached.expiresAt > Date.now()) return { redirect: cached.redirect };
+  if (cached) plateRedirectCache.delete(filename);
+
   const sql = await getSql();
   const rows = await sql.query<{ id: string; path: string | null }>(
     `select w.id, a.path
@@ -1208,22 +1247,23 @@ export async function loadPublicPlate(filename: string): Promise<{
   );
   const row = rows[0];
   if (!row) return null;
+  const remember = (redirect: string) => {
+    if (plateRedirectCache.size > 2_000) plateRedirectCache.clear();
+    plateRedirectCache.set(filename, { expiresAt: Date.now() + PLATE_REDIRECT_TTL_MS, redirect });
+    return { redirect };
+  };
+
   const path = row.path;
-  if (!path) {
-    return {
-      redirect: kind === "thumbnail" ? `/wallpapers/thumbs/${row.id}.webp` : `/wallpapers/${row.id}.jpg`,
-    };
-  }
-  if (path.startsWith("/wallpapers/")) {
-    return {
-      redirect: kind === "thumbnail" ? `/wallpapers/thumbs/${row.id}.webp` : `/wallpapers/${row.id}.jpg`,
-    };
+  if (!path || path.startsWith("/wallpapers/")) {
+    return remember(
+      kind === "thumbnail" ? `/wallpapers/thumbs/${row.id}.webp` : `/wallpapers/${row.id}.jpg`,
+    );
   }
   // Approved public CDN images must be served by the image CDN itself.
   // Fetching their bytes into Vercel here consumes Fast Origin Transfer on
   // every CDN miss, even though R2 already exposes the same image publicly.
   // Retain the pretty URL as a cacheable redirect for SEO and stable links.
-  if (path.startsWith("https://")) return { redirect: path };
+  if (path.startsWith("https://")) return remember(path);
 
   // Older database-backed media has no public R2 URL; keep its existing path.
   const id = path.startsWith("/api/media/") ? path.slice("/api/media/".length) : path;

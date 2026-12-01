@@ -135,27 +135,22 @@ function cachedPublicRead<T>(key: string, ttlMs: number, load: () => Promise<T>)
   return value;
 }
 
-const PREMIUM_PLANS: PremiumPlan[] = [];
+/**
+ * Public catalog reads only change when the catalog changes, which happens when
+ * an admin publishes — not on a visitor's request. Hold them for an hour in the
+ * instance, matching the `s-maxage` on the routes that render them, so a crawler
+ * sweeping thousands of URLs cannot keep waking Postgres.
+ *
+ * Failures are never stored: `cachedPublicRead` drops a rejected entry, so an
+ * outage cannot be cached for an hour.
+ */
+const PUBLIC_READ_TTL_MS = 3_600_000;
 
-const emptyHome = (): HomePayload => ({
-  wotd: null,
-  trending: [],
-  fresh: [],
-  recommended: [],
-  editors: [],
-  premium: [],
-  live: [],
-  recent: [],
-  tablet: [],
-  categories: [],
-  collections: [],
-  pairs: [],
-  creators: [],
-  unreadCount: 0,
-  hasTaste: false,
-  notificationsOn: true,
-  marketplaceOn: false,
-});
+/** Admin settings and feature flags: long enough to stop per-request reads,
+ * short enough that a change in /ops shows up without a redeploy. */
+const SETTINGS_TTL_MS = 300_000;
+
+const PREMIUM_PLANS: PremiumPlan[] = [];
 
 async function isPremiumUser(userId: string | null): Promise<boolean> {
   void userId;
@@ -163,6 +158,10 @@ async function isPremiumUser(userId: string | null): Promise<boolean> {
 }
 
 async function readFlags(): Promise<FeatureFlags> {
+  return cachedPublicRead("feature-flags", SETTINGS_TTL_MS, loadFlags);
+}
+
+async function loadFlags(): Promise<FeatureFlags> {
   const sql = await getSql();
   const raw = (
     await sql.query<{ value: unknown }>(`select value from app_settings where key = 'feature_flags' limit 1`)
@@ -184,22 +183,36 @@ async function readFlags(): Promise<FeatureFlags> {
 }
 
 async function setting<T>(key: string, fallback: T): Promise<T> {
-  const sql = await getSql();
-  const raw = (await sql.query<{ value: unknown }>(`select value from app_settings where key = $1 limit 1`, [key]))[0]
-    ?.value;
+  const raw = await cachedPublicRead(`setting:${key}`, SETTINGS_TTL_MS, async () => {
+    const sql = await getSql();
+    const rows = await sql.query<{ value: unknown }>(
+      `select value from app_settings where key = $1 limit 1`,
+      [key],
+    );
+    return rows[0]?.value ?? null;
+  });
   return parseJson<T>(raw, fallback);
 }
 
-async function recordView(userId: string | null, wallpaperId: string) {
-  if (!userId) return;
-  const sql = await getSql();
-  await sql.query(
-    `insert into wallpaper_views (id, user_id, wallpaper_id) values ($1, $2, $3)`,
-    [crypto.randomUUID(), userId, wallpaperId],
-  );
-}
+/**
+ * Day key -> user, so the seeding pass runs at most once per user per day on a
+ * warm instance. Both inserts below are deduped by `notifications_user_dedupe_idx`
+ * anyway; it is the reads around them that were repeating on every home load.
+ */
+const notificationSeedDay = new Map<string, string>();
 
-async function ensureNotifications(userId: string) {
+async function ensureNotifications(
+  userId: string,
+  // The home feed has already computed the duos; take them rather than running
+  // the pairing pass a second time. Callers without them (the notifications
+  // page) fall back to computing them, which the day key keeps to once a day.
+  pairs?: Awaited<ReturnType<typeof fetchHomeDuos>>,
+) {
+  const today = recommendationDayKey();
+  if (notificationSeedDay.get(userId) === today) return;
+  if (notificationSeedDay.size > 500) notificationSeedDay.clear();
+  notificationSeedDay.set(userId, today);
+
   const sql = await getSql();
   const flags = await readFlags();
   if (!flags.notifications_enabled) return;
@@ -221,8 +234,7 @@ async function ensureNotifications(userId: string) {
     );
   }
 
-  const pairs = await fetchHomeDuos(userId);
-  const pair = pairs[0];
+  const pair = (pairs ?? (await fetchHomeDuos(userId)))[0];
   if (pair) {
     await sql.query(
       `insert into notifications
@@ -245,8 +257,7 @@ export const getHomeFeed = createServerFn({ method: "GET" })
   .middleware([optionalAuthMiddleware])
   .validator(z.object({ tasteIds: z.array(z.string()).optional() }).optional())
   .handler(async ({ context, data }): Promise<HomePayload> => {
-    const run = async () => {
-    try {
+    const run = async (): Promise<HomePayload> => {
     const userId = context.userId;
     let tasteIds = data?.tasteIds ?? [];
     const none: WallpaperCard[] = [];
@@ -254,9 +265,13 @@ export const getHomeFeed = createServerFn({ method: "GET" })
     const creators: HomePayload["creators"] = [];
     const [categories, collections, trendingRaw, freshRaw, tabletRaw, editorIds] =
       await Promise.all([
-        settle("categories", fetchCategories(), []),
+        // Categories and trending carry the page. If they fail, the database is
+        // in trouble and this must throw: a hollow but "successful" payload
+        // would be stored for an hour here and at the CDN, and crawlers would
+        // index an empty site. The optional strips below still degrade quietly.
+        fetchCategories(),
         settle("collections", fetchCollections(), []),
-        settle("trending", fetchCardList(userId, { order: "trending", limit: 24, device: "phone" }), none),
+        fetchCardList(userId, { order: "trending", limit: 24, device: "phone" }),
         settle("fresh", fetchCardList(userId, { order: "fresh", limit: 12, device: "phone" }), none),
         settle("tablet", fetchCardList(userId, { order: "fresh", limit: 6, device: "tablet" }), none),
         settle("editors", fetchFeaturedIds("editors_choice"), []),
@@ -310,44 +325,33 @@ export const getHomeFeed = createServerFn({ method: "GET" })
     if (userId) {
       try {
         const sql = await getSql();
-        await ensureNotifications(userId);
-        const pref = await sql.query<{ notifications_on: boolean | number }>(
-          `select notifications_on from profiles where user_id = $1`,
+        await ensureNotifications(userId, pairs);
+        // One round-trip for the three account counters this strip needs.
+        const [account] = await sql.query<{
+          notifications_on: boolean | number | null;
+          unread: number;
+          tastes: number;
+        }>(
+          `select
+             (select p.notifications_on from profiles p where p.user_id = $1) as notifications_on,
+             (select count(*)::int from notifications n
+               where n.user_id = $1 and n.read_at is null) as unread,
+             (select count(*)::int from user_tastes t where t.user_id = $1) as tastes`,
           [userId],
         );
-        if (pref[0]) notificationsOn = pref[0].notifications_on === true || pref[0].notifications_on === 1;
-        const unread = await sql.query<{ n: number }>(
-          `select count(*)::int as n from notifications where user_id = $1 and read_at is null`,
-          [userId],
-        );
-        unreadCount = Number(unread[0]?.n) || 0;
-        const saved = await sql.query<{ n: number }>(
-          `select count(*)::int as n from user_tastes where user_id = $1`,
-          [userId],
-        );
-        hasTaste = (saved[0]?.n ?? 0) >= 3;
+        if (account?.notifications_on !== null && account?.notifications_on !== undefined) {
+          notificationsOn = account.notifications_on === true || account.notifications_on === 1;
+        }
+        unreadCount = Number(account?.unread) || 0;
+        hasTaste = (Number(account?.tastes) || 0) >= 3;
       } catch (err) {
         console.error("[home] account", err);
       }
     }
 
-    let recent: WallpaperCard[] = [];
-    if (userId) {
-      try {
-        const sql = await getSql();
-        const views = await sql.query<{ wallpaper_id: string }>(
-          `select wallpaper_id from wallpaper_views
-           where user_id = $1 order by viewed_at desc limit 12`,
-          [userId],
-        );
-        recent = await fetchCardsByIds(
-          [...new Set(views.map((v) => v.wallpaper_id))],
-          userId,
-        );
-      } catch (err) {
-        console.error("[home] recent", err);
-      }
-    }
+    // Recently viewed is kept in the browser (src/lib/recently-viewed.ts), so
+    // reading a wallpaper's detail page no longer writes a row to Postgres.
+    const recent: WallpaperCard[] = [];
 
     return {
       wotd: wotdCard,
@@ -368,18 +372,14 @@ export const getHomeFeed = createServerFn({ method: "GET" })
       notificationsOn,
       marketplaceOn: marketOn,
     };
-    } catch (err) {
-      console.error("[home] feed", err);
-      return emptyHome();
-    }
     };
-    return context.userId ? run() : cachedPublicRead(`home:${JSON.stringify(data ?? {})}`, 120_000, run);
+    return context.userId ? run() : cachedPublicRead(`home:${JSON.stringify(data ?? {})}`, PUBLIC_READ_TTL_MS, run);
 
   });
 
 export const getAppConfig = createServerFn({ method: "GET" }).handler(
   async (): Promise<AppConfig> =>
-    cachedPublicRead("app-config", 300_000, async () => {
+    cachedPublicRead("app-config", SETTINGS_TTL_MS, async () => {
       // Premium is disabled, so this payload is fully public. Read all config in
       // one round-trip instead of waking Postgres for each individual setting.
       const sql = await getSql();
@@ -432,19 +432,20 @@ export const getAppConfig = createServerFn({ method: "GET" }).handler(
     }),
 );
 
-export const getExploreMeta = createServerFn({ method: "GET" }).handler(async (): Promise<ExploreMeta> => cachedPublicRead("explore-meta", 300_000, async () => {
-  try {
-    const categories = await fetchCategories();
-    const popularRows = await settle(
-      "explore.tags",
-      getSql().then((sql) => sql.query<{ name: string }>(`select name from tags order by name asc limit 8`)),
-      [],
-    );
-    return { categories, popular: popularRows.map((r) => r.name) };
-  } catch (err) {
-    console.error("[explore] meta", err);
-    return { categories: [], popular: [] };
-  }
+export const getExploreMeta = createServerFn({ method: "GET" }).handler(async (): Promise<ExploreMeta> => cachedPublicRead("explore-meta", PUBLIC_READ_TTL_MS, async () => {
+  const categories = await fetchCategories();
+  const popularRows = await settle(
+    "explore.tags",
+    getSql().then((sql) =>
+      sql.query<{ name: string }>(
+        // Alphabetical, not popular. Ordering by use would need a count over
+        // wallpaper_tags; left as-is until that index lands.
+        `select name from tags order by name asc limit 8`,
+      ),
+    ),
+    [],
+  );
+  return { categories, popular: popularRows.map((r) => r.name) };
 }));
 
 export const searchWallpapers = createServerFn({ method: "GET" })
@@ -461,7 +462,6 @@ export const searchWallpapers = createServerFn({ method: "GET" })
   )
   .handler(async ({ context, data }) => {
     const run = async () => {
-    try {
     const cats = await fetchCategories();
     const categoryId = data.categorySlug ? cats.find((c) => c.slug === data.categorySlug)?.id : undefined;
     const order =
@@ -482,12 +482,8 @@ export const searchWallpapers = createServerFn({ method: "GET" })
       device: data.device ?? "phone",
     });
     return { items, offset: (data.offset ?? 0) + items.length, hasMore: items.length === 24 };
-    } catch (err) {
-      console.error("[search]", err);
-      return { items: [] as WallpaperCard[], offset: data.offset ?? 0, hasMore: false };
-    }
     };
-    return context.userId ? run() : cachedPublicRead(`search:${JSON.stringify(data)}`, 120_000, run);
+    return context.userId ? run() : cachedPublicRead(`search:${JSON.stringify(data)}`, PUBLIC_READ_TTL_MS, run);
 
   });
 
@@ -503,7 +499,6 @@ export const getCategoryPage = createServerFn({ method: "GET" })
   )
   .handler(async ({ context, data }) => {
     const run = async () => {
-    try {
     const page = data.page ?? (data.offset ? Math.floor(data.offset / PAGE_SIZE) + 1 : 1);
     const offset = (page - 1) * PAGE_SIZE;
     const slug = data.slug === "bible-verses" ? "bible-verse" : data.slug;
@@ -514,20 +509,16 @@ export const getCategoryPage = createServerFn({ method: "GET" })
       return { category: null, hub: null, items: [] as WallpaperCard[], hasMore: false, page, pages: 0 };
     }
     const device = hub?.device === "tablet" ? "tablet" : hub?.device === "all" ? "all" : "phone";
-    const items = await fetchCardList(context.userId, {
+    // One read instead of two: the extra row answers "is there another page".
+    const rows = await fetchCardList(context.userId, {
       order: "trending",
-      limit: PAGE_SIZE,
+      limit: PAGE_SIZE + 1,
       offset,
       categoryId: category?.id,
       device,
     });
-    const extra = await fetchCardList(context.userId, {
-      order: "trending",
-      limit: 1,
-      offset: offset + PAGE_SIZE,
-      categoryId: category?.id,
-      device,
-    });
+    const hasMore = rows.length > PAGE_SIZE;
+    const items = hasMore ? rows.slice(0, PAGE_SIZE) : rows;
     return {
       category,
       hub: hub
@@ -535,15 +526,11 @@ export const getCategoryPage = createServerFn({ method: "GET" })
         : null,
       items,
       page,
-      hasMore: extra.length > 0,
-      pages: extra.length > 0 ? page + 1 : page,
+      hasMore,
+      pages: hasMore ? page + 1 : page,
     };
-    } catch (err) {
-      console.error("[category]", err);
-      return { category: null, hub: null, items: [] as WallpaperCard[], hasMore: false, page: 1, pages: 0 };
-    }
     };
-    return context.userId ? run() : cachedPublicRead(`category:${JSON.stringify(data)}`, 120_000, run);
+    return context.userId ? run() : cachedPublicRead(`category:${JSON.stringify(data)}`, PUBLIC_READ_TTL_MS, run);
 
   });
 
@@ -552,7 +539,6 @@ export const getCollectionPage = createServerFn({ method: "GET" })
   .validator(z.object({ slug: z.string() }))
   .handler(async ({ context, data }) => {
     const run = async () => {
-    try {
       const collections = await fetchCollections();
       const collection = collections.find((c) => c.slug === data.slug) ?? null;
       if (!collection) return { collection: null, items: [] as WallpaperCard[] };
@@ -567,12 +553,8 @@ export const getCollectionPage = createServerFn({ method: "GET" })
         context.userId,
       );
       return { collection, items };
-    } catch (err) {
-      console.error("[collection]", err);
-      return { collection: null, items: [] as WallpaperCard[] };
-    }
     };
-    return context.userId ? run() : cachedPublicRead(`collection:${data.slug}`, 300_000, run);
+    return context.userId ? run() : cachedPublicRead(`collection:${data.slug}`, PUBLIC_READ_TTL_MS, run);
 
   });
 
@@ -580,8 +562,9 @@ export const getWallpaper = createServerFn({ method: "GET" })
   .middleware([optionalAuthMiddleware])
   .validator(z.object({ id: z.string() }))
   .handler(async ({ context, data }) => {
+    // No try/catch: "missing" must mean the row is absent, not that the read
+    // failed. A caught failure here used to render a 404 the CDN would cache.
     const run = async () => {
-    try {
     const ref = await lookupWallpaperRef(data.id);
     if (!ref) return { wallpaper: null, related: [] as WallpaperCard[], pair: null, status: "missing" as const };
     if (ref.status === "removed" || ref.status === "rejected") {
@@ -590,7 +573,6 @@ export const getWallpaper = createServerFn({ method: "GET" })
     const canonical = ref.slug || ref.id;
     const detail = await fetchDetail(ref.id, context.userId);
     if (!detail) return { wallpaper: null, related: [] as WallpaperCard[], pair: null, status: "missing" as const };
-    void recordView(context.userId, ref.id).catch(() => undefined);
     const related = await fetchSimilarCards(context.userId, detail, 8);
     const pair = await fetchPairForWallpaper(ref.id, context.userId, detail, related);
     return {
@@ -600,12 +582,8 @@ export const getWallpaper = createServerFn({ method: "GET" })
       status: "ok" as const,
       canonicalSlug: canonical,
     };
-    } catch (err) {
-      console.error("[wallpaper]", err);
-      return { wallpaper: null, related: [] as WallpaperCard[], pair: null, status: "missing" as const };
-    }
     };
-    return context.userId ? run() : cachedPublicRead(`wallpaper:${data.id}`, 300_000, run);
+    return context.userId ? run() : cachedPublicRead(`wallpaper:${data.id}`, PUBLIC_READ_TTL_MS, run);
 
   });
 
@@ -632,26 +610,22 @@ export const getPfpIndex = createServerFn({ method: "GET" })
     const sort: PfpSort = data?.sort ?? "trending";
     const offset = (page - 1) * PAGE_SIZE;
     const run = async () => {
-      const categories = await fetchPfpCategories();
-      const [items, extra] = await Promise.all([
+      const [categories, rows] = await Promise.all([
+        fetchPfpCategories(),
         fetchPfpCardList(context.userId, {
           order: pfpOrder(sort),
-          limit: PAGE_SIZE,
+          limit: PAGE_SIZE + 1,
           offset,
           search: data?.q,
         }),
-        fetchPfpCardList(context.userId, {
-          order: pfpOrder(sort),
-          limit: 1,
-          offset: offset + PAGE_SIZE,
-          search: data?.q,
-        }),
       ]);
-      return { categories, items, page, q: data?.q, sort, hasMore: extra.length > 0 };
+      const hasMore = rows.length > PAGE_SIZE;
+      const items = hasMore ? rows.slice(0, PAGE_SIZE) : rows;
+      return { categories, items, page, q: data?.q, sort, hasMore };
     };
     return context.userId
       ? run()
-      : cachedPublicRead(`pfps:index:${JSON.stringify(data ?? {})}`, 120_000, run);
+      : cachedPublicRead(`pfps:index:${JSON.stringify(data ?? {})}`, PUBLIC_READ_TTL_MS, run);
   });
 
 export const getPfpCategoryPage = createServerFn({ method: "GET" })
@@ -671,25 +645,19 @@ export const getPfpCategoryPage = createServerFn({ method: "GET" })
       const categories = await fetchPfpCategories();
       const category = categories.find((item) => item.slug === data.slug) ?? null;
       if (!category) return { category: null, categories, items: [] as WallpaperCard[], page, sort, hasMore: false };
-      const [items, extra] = await Promise.all([
-        fetchPfpCardList(context.userId, {
-          order: pfpOrder(sort),
-          limit: PAGE_SIZE,
-          offset,
-          categoryId: category.id,
-        }),
-        fetchPfpCardList(context.userId, {
-          order: pfpOrder(sort),
-          limit: 1,
-          offset: offset + PAGE_SIZE,
-          categoryId: category.id,
-        }),
-      ]);
-      return { category, categories, items, page, sort, hasMore: extra.length > 0 };
+      const rows = await fetchPfpCardList(context.userId, {
+        order: pfpOrder(sort),
+        limit: PAGE_SIZE + 1,
+        offset,
+        categoryId: category.id,
+      });
+      const hasMore = rows.length > PAGE_SIZE;
+      const items = hasMore ? rows.slice(0, PAGE_SIZE) : rows;
+      return { category, categories, items, page, sort, hasMore };
     };
     return context.userId
       ? run()
-      : cachedPublicRead(`pfps:category:${data.slug}:${page}:${sort}`, 120_000, run);
+      : cachedPublicRead(`pfps:category:${data.slug}:${page}:${sort}`, PUBLIC_READ_TTL_MS, run);
   });
 
 export const getPfp = createServerFn({ method: "GET" })
@@ -714,27 +682,20 @@ export const getPfp = createServerFn({ method: "GET" })
     };
     return context.userId
       ? run()
-      : cachedPublicRead(`pfp:${data.id}`, 300_000, run);
+      : cachedPublicRead(`pfp:${data.id}`, PUBLIC_READ_TTL_MS, run);
   });
 
 export const getPfpSitemapData = createServerFn({ method: "GET" }).handler(async () =>
-  cachedPublicRead("pfp-sitemap", 600_000, fetchPfpSitemapEntries),
+  cachedPublicRead("pfp-sitemap", PUBLIC_READ_TTL_MS, fetchPfpSitemapEntries),
 );
 
-export const getPublicSeo = createServerFn({ method: "GET" }).handler(async () => cachedPublicRead("public-seo", 600_000, readSeoSettings));
+export const getPublicSeo = createServerFn({ method: "GET" }).handler(async () => cachedPublicRead("public-seo", PUBLIC_READ_TTL_MS, readSeoSettings));
 
-export const getSitemapData = createServerFn({ method: "GET" }).handler(async () => cachedPublicRead("sitemap", 600_000, async () => {
-  try {
-    return await fetchSitemapEntries();
-  } catch (err) {
-    console.error("[sitemap]", err);
-    return { wallpapers: [], categories: [], collections: [], creators: [], pairs: [] };
-  }
-}));
+export const getSitemapData = createServerFn({ method: "GET" }).handler(async () => cachedPublicRead("sitemap", PUBLIC_READ_TTL_MS, fetchSitemapEntries));
 
 export const getSeoRedirect = createServerFn({ method: "GET" })
   .validator(z.object({ path: z.string() }))
-  .handler(async ({ data }) => cachedPublicRead(`seo-redirect:${data.path}`, 600_000, () => fetchSeoRedirect(data.path)));
+  .handler(async ({ data }) => cachedPublicRead(`seo-redirect:${data.path}`, PUBLIC_READ_TTL_MS, () => fetchSeoRedirect(data.path)));
 
 export const toggleFavorite = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
@@ -871,12 +832,28 @@ export const requestDownload = createServerFn({ method: "POST" })
       if ((recent[0]?.n ?? 0) >= 3) return { status: "needs_auth" };
     }
 
-    const assets = await sql.query<{ path: string; mime: string }>(
-      `select path, mime from wallpaper_assets
-       where wallpaper_id = $1 and kind = 'original' limit 1`,
+    const assets = await sql.query<{ path: string; mime: string; storage: string | null; storage_key: string | null }>(
+      `select a.path, a.mime, m.storage, m.storage_key
+       from wallpaper_assets a
+       left join media_files m
+         on a.path like '/api/media/%'
+        and m.id = substring(a.path from 12)
+       where a.wallpaper_id = $1 and a.kind = 'original'
+       limit 1`,
       [data.wallpaperId],
     );
     const url = resolveOriginal(data.wallpaperId, assets[0]?.path);
+    // Prefer the object on the CDN. The browser falls back to `url` when it
+    // cannot read the CDN response (R2 CORS not yet allowing this origin).
+    let cdnUrl: string | null = null;
+    if (assets[0]?.storage === "r2" && assets[0].storage_key) {
+      try {
+        const { r2Config, r2PublicUrlFor } = await import("./r2");
+        cdnUrl = r2PublicUrlFor(assets[0].storage_key, await r2Config());
+      } catch (err) {
+        console.error("[download] cdn url", err);
+      }
+    }
     const ext = downloadExt(detail.format);
     const downloadName =
       detail.title
@@ -913,6 +890,7 @@ export const requestDownload = createServerFn({ method: "POST" })
     return {
       status: "ok",
       url: `${url}${url.includes("?") ? "&" : "?"}dl=1`,
+      cdnUrl,
       filename: `${downloadName}.${ext}`,
       mime: assets[0]?.mime || "image/jpeg",
       isLive: detail.isLive,
@@ -956,20 +934,39 @@ export const recordAdEvent = createServerFn({ method: "POST" })
 export const getAdContext = createServerFn({ method: "GET" })
   .middleware([optionalAuthMiddleware])
   .handler(async ({ context }): Promise<AdContext> => {
-    const adsEnabled = await setting<boolean>("ads_enabled", false);
+    // Was eight sequential single-row reads. Ads are off, so this payload has
+    // no per-user part beyond `isPremium`; read the whole set in one go.
+    const values = await cachedPublicRead("ad-context", SETTINGS_TTL_MS, async () => {
+      const sql = await getSql();
+      const rows = await sql.query<{ key: string; value: unknown }>(
+        `select key, value from app_settings where key = any($1::text[])`,
+        [[
+          "ads_enabled",
+          "ad_mediation",
+          "adsense_client",
+          "adsense_banner_slot",
+          "adsense_feed_slot",
+          "adsense_anchor_slot",
+          "ads_display_ecpm",
+          "ads_rewarded_ecpm",
+        ]],
+      );
+      return Object.fromEntries(rows.map((row) => [row.key, row.value] as const));
+    });
+    const read = <T,>(key: string, fallback: T): T => parseJson<T>(values[key], fallback);
+    const adsEnabled = read<boolean>("ads_enabled", false);
     const premium = await isPremiumUser(context.userId);
-    const networks = mergeMediation(await setting("ad_mediation", []));
     return {
       showAds: adsEnabled && !premium,
       adsEnabled,
       isPremium: premium,
-      adsenseClient: await setting<string>("adsense_client", ""),
-      adsenseBannerSlot: await setting<string>("adsense_banner_slot", ""),
-      adsenseFeedSlot: await setting<string>("adsense_feed_slot", ""),
-      adsenseAnchorSlot: await setting<string>("adsense_anchor_slot", ""),
-      displayEcpm: await setting<number>("ads_display_ecpm", 4.5),
-      rewardedEcpm: await setting<number>("ads_rewarded_ecpm", 14),
-      networks,
+      adsenseClient: read<string>("adsense_client", ""),
+      adsenseBannerSlot: read<string>("adsense_banner_slot", ""),
+      adsenseFeedSlot: read<string>("adsense_feed_slot", ""),
+      adsenseAnchorSlot: read<string>("adsense_anchor_slot", ""),
+      displayEcpm: read<number>("ads_display_ecpm", 4.5),
+      rewardedEcpm: read<number>("ads_rewarded_ecpm", 14),
+      networks: mergeMediation(read("ad_mediation", [])),
     };
   });
 
@@ -1158,6 +1155,6 @@ export const getPairPage = createServerFn({ method: "GET" })
       return { pair: null };
     }
     };
-    return context.userId ? run() : cachedPublicRead(`pair:${data.slug}`, 300_000, run);
+    return context.userId ? run() : cachedPublicRead(`pair:${data.slug}`, PUBLIC_READ_TTL_MS, run);
 
   });

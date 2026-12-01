@@ -67,6 +67,36 @@ async function insertPointer(
   );
 }
 
+/**
+ * Staged originals are owner-scoped: the uploader's id is part of the key, so
+ * a later submission can prove the staged file is its own. Better Auth ids are
+ * already URL-safe; normalize anyway so the key shape stays predictable and
+ * safe to embed in a pattern.
+ */
+export function inboxOwnerToken(userId: string): string {
+  return userId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+}
+
+/**
+ * True when `key` names a staged original that `userId` uploaded.
+ *
+ * Call sites that accept an `originalKey` from the browser MUST check this
+ * before handing it to `persistPlateMedia` — otherwise any signed-in user can
+ * claim another member's staged upload, or point at a published media row.
+ */
+export function isOwnInboxKey(key: string | null | undefined, userId: string): boolean {
+  if (!key) return false;
+  const owner = inboxOwnerToken(userId);
+  if (!owner) return false;
+  if (key.startsWith("originals/")) {
+    return new RegExp(`^originals/inbox/${owner}-[a-f0-9]{8,32}\\.(?:jpe?g|png|webp)$`).test(key);
+  }
+  if (key.startsWith("media:")) {
+    return new RegExp(`^media:inbox-${owner}-[a-f0-9]{8,32}$`).test(key);
+  }
+  return false;
+}
+
 export async function storeStudioOriginal(opts: {
   userId: string;
   bytes: Buffer;
@@ -76,13 +106,15 @@ export async function storeStudioOriginal(opts: {
   if (opts.bytes.length > MAX_ORIGINAL_BYTES) throw new Error("size");
   const stamp = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
   const ext = opts.ext.replace(/^\./, "") || "jpg";
-  const key = `originals/inbox/${opts.userId}-${stamp}.${ext}`;
+  const owner = inboxOwnerToken(opts.userId);
+  if (!owner) throw new Error("owner");
+  const key = `originals/inbox/${owner}-${stamp}.${ext}`;
   if (await r2Configured()) {
     await r2Put(key, opts.bytes, opts.mime);
     return { key, bytes: opts.bytes.length };
   }
   const sql = await getSql();
-  const id = `inbox-${stamp}`;
+  const id = `inbox-${owner}-${stamp}`;
   await insertPointer(sql, id, opts.mime, opts.bytes.length, 0, 0, opts.bytes, "db", null);
   return { key: `media:${id}`, bytes: opts.bytes.length };
 }
@@ -108,7 +140,12 @@ export async function storeStudioPart(opts: {
   if (opts.count < 1 || opts.count > 8 || opts.index < 0 || opts.index >= opts.count) {
     throw new Error("chunk");
   }
-  const id = `${opts.userId}:${opts.uploadId}`;
+  // The upload id arrives in a request header. Constrain it before it becomes
+  // part of an object key, so a caller cannot write outside its own tmp prefix.
+  const owner = inboxOwnerToken(opts.userId);
+  const uploadId = opts.uploadId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+  if (!owner || !uploadId) throw new Error("chunk");
+  const id = `${owner}:${uploadId}`;
   if (await r2Configured()) {
     await r2Put(`tmp/${id}/${opts.index}`, opts.bytes, "application/octet-stream");
     if (opts.index < opts.count - 1) return { pending: true };
@@ -161,8 +198,21 @@ export async function persistPlateMedia(
   const previewId = `${opts.wallpaperId}-prev-${stamp}`;
   const thumbId = `${opts.wallpaperId}-thumb-${stamp}`;
   const ext = opts.format === "png" ? "png" : opts.format === "webp" ? "webp" : "jpg";
-  const inboxKey = opts.originalKey?.startsWith("originals/") ? opts.originalKey : null;
-  const mediaKey = opts.originalKey?.startsWith("media:") ? opts.originalKey.slice(6) : null;
+  // Only a staged inbox upload may be adopted. Without these guards a caller
+  // could pass `originals/<another plate>.jpg` and claim someone else's file,
+  // or `media:<a published media id>` — which the rename below would steal,
+  // breaking the download of whatever wallpaper owned that row.
+  const inboxKey =
+    opts.originalKey && /^originals\/inbox\/[A-Za-z0-9_-]{1,64}-[a-f0-9]{8,32}\.(?:jpe?g|png|webp)$/.test(opts.originalKey)
+      ? opts.originalKey
+      : null;
+  const rawMediaKey = opts.originalKey?.startsWith("media:") ? opts.originalKey.slice(6) : null;
+  const mediaKey = rawMediaKey && /^inbox-[A-Za-z0-9_-]{1,96}$/.test(rawMediaKey) ? rawMediaKey : null;
+  if (opts.originalKey && !inboxKey && !mediaKey) {
+    // Refuse rather than fall through to the "no staged upload" path, which
+    // would publish an empty original for callers that send bytes separately.
+    throw new Error("original-key");
+  }
   const originalKey = inboxKey ?? `originals/${opts.wallpaperId}-${stamp}.${ext}`;
   const previewKey = `previews/${opts.wallpaperId}-${stamp}.jpg`;
   const thumbKey = `thumbs/${opts.wallpaperId}-${stamp}.jpg`;

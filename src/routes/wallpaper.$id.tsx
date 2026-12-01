@@ -1,4 +1,5 @@
 import { createFileRoute, notFound, redirect, useNavigate } from "@tanstack/react-router";
+import { PUBLIC_DOCUMENT_CACHE } from "@/lib/cache-headers";
 import { ChevronDown, ChevronLeft, Coffee, Download, Flag, Share2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { trackEvent } from "@/lib/analytics";
@@ -24,7 +25,7 @@ import {
   wallpaperMeta,
   wallpaperPath,
 } from "@/lib/seo";
-import { getPremiumStatus, getSeoRedirect, getWallpaper, submitReport } from "@/lib/server/api";
+import { getSeoRedirect, getWallpaper, submitReport } from "@/lib/server/api";
 import { formatBytes, formatCount } from "@/lib/utils";
 import { rememberRecentlyViewed } from "@/lib/recently-viewed";
 
@@ -59,9 +60,7 @@ export const Route = createFileRoute("/wallpaper/$id")({
   },
   // Public SEO documents are rendered as guests and can be shared at the edge.
   // Signed-in personalization is fetched separately after hydration.
-  headers: () => ({
-    "Cache-Control": "public, max-age=0, s-maxage=300, stale-while-revalidate=1200",
-  }),
+  headers: () => ({ "Cache-Control": PUBLIC_DOCUMENT_CACHE }),
   staleTime: 30_000,
   head: ({ loaderData }) => {
     const w = loaderData?.wallpaper;
@@ -112,7 +111,7 @@ function DetailsPage() {
   const [related, setRelated] = useState(initial.related);
   const [pair, setPair] = useState(initial.pair);
   const [downloadOpen, setDownloadOpen] = useState(false);
-  const [isPremium, setIsPremium] = useState(false);
+  const isPremium = false;
   const [reportOpen, setReportOpen] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [viewerQueue, setViewerQueue] = useState<Array<{ id: string; slug: string }>>([]);
@@ -128,7 +127,8 @@ function DetailsPage() {
     setMode(
       initial.pair && initial.wallpaper && initial.pair.home.id === initial.wallpaper.id ? "home" : "lock",
     );
-    void getPremiumStatus().then((s) => setIsPremium(s.isPremium));
+    // Premium was removed, so this always resolved to false — one server
+    // round-trip per wallpaper view for a constant.
   }, [id, initial]);
 
   useEffect(() => {

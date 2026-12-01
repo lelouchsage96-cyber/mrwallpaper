@@ -19,8 +19,12 @@ function isPublicCatalogDocumentRequest(): boolean {
     pathname === "/" ||
     pathname === "/wallpapers" ||
     pathname === "/wallpapers/" ||
+    pathname === "/pfps" ||
+    pathname === "/pfps/" ||
     /^\/wallpaper\/[^/]+\/?$/.test(pathname) ||
-    /^\/wallpapers\/[^/]+\/?$/.test(pathname)
+    /^\/wallpapers\/[^/]+\/?$/.test(pathname) ||
+    /^\/pfp\/[^/]+\/?$/.test(pathname) ||
+    /^\/pfps\/[^/]+\/?$/.test(pathname)
   );
 }
 
