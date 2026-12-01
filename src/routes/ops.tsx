@@ -160,7 +160,7 @@ function OpsShell() {
           <div className="flex items-center justify-between gap-3 px-4 py-3">
             <div className="flex min-w-0 items-center gap-2.5">
               <MwMark className="size-8 shrink-0" />
-              <p className="truncate font-display text-xl text-fg">Mr Wallpapers Admin</p>
+              <p className="truncate font-display text-xl text-fg">MrWallpaper Admin</p>
             </div>
             <Link to="/app" className="shrink-0 text-sm text-muted hover:text-fg">
               {t.ops.backToApp}

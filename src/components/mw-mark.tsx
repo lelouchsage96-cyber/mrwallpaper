@@ -7,7 +7,7 @@ export function MwMark({ className }: { className?: string }) {
       fill="none"
       className={cn("text-fg", className)}
       role="img"
-      aria-label="Mr Wallpapers"
+      aria-label="MrWallpaper"
     >
       <rect
         x="2"

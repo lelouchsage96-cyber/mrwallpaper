@@ -86,7 +86,7 @@ export function PwaInstallPrompt() {
             <Share2 className="size-5" />
           </span>
           <div>
-            <p className="font-medium text-fg">Add Mr Wallpapers to iPhone</p>
+            <p className="font-medium text-fg">Add MrWallpaper to iPhone</p>
             <p className="mt-1 text-sm leading-5 text-muted">
               In Safari: tap Share → Add to Home Screen → turn on Open as Web App → tap Add.
             </p>
@@ -111,7 +111,7 @@ export function PwaInstallPrompt() {
           <Download className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-medium text-fg">Install Mr Wallpapers</p>
+          <p className="font-medium text-fg">Install MrWallpaper</p>
           <p className="mt-0.5 text-sm text-muted">Use it like an app from your device.</p>
         </div>
       </div>

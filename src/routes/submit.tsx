@@ -27,7 +27,7 @@ import {
 import type { Category } from "@/lib/types";
 
 export const Route = createFileRoute("/submit")({
-  head: () => noindexHead("Submit a Wallpaper | Mr Wallpapers", "/submit"),
+  head: () => noindexHead("Submit a Wallpaper | MrWallpaper", "/submit"),
   component: SubmitWallpaperPage,
 });
 
@@ -288,7 +288,7 @@ function SubmitWallpaperPage() {
       }
 
       resetForm();
-      setMessage("Submitted successfully. It will stay private until Mr Wallpapers approves it.");
+      setMessage("Submitted successfully. It will stay private until MrWallpaper approves it.");
       const mine = await listMyWallpaperSubmissions();
       setSubmissions(mine.items);
     } catch {
@@ -316,7 +316,7 @@ function SubmitWallpaperPage() {
         <p className="text-xs font-medium tracking-[0.2em] text-muted uppercase">Community</p>
         <h1 className="mt-2 font-display text-4xl text-fg sm:text-5xl">Submit a wallpaper</h1>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">
-          Help Mr Wallpapers grow. Every approved community wallpaper is published free for
+          Help MrWallpaper grow. Every approved community wallpaper is published free for
           everyone, and every submission is reviewed manually before it can appear on the site.
         </p>
 
@@ -339,7 +339,7 @@ function SubmitWallpaperPage() {
             <CheckCircle2 className="size-5 text-fg" />
             <p className="mt-3 text-sm font-medium text-fg">Manually approved</p>
             <p className="mt-1 text-xs leading-relaxed text-muted">
-              Nothing goes live automatically. Mr Wallpapers reviews each submission first.
+              Nothing goes live automatically. MrWallpaper reviews each submission first.
             </p>
           </div>
         </div>
@@ -525,7 +525,7 @@ function SubmitWallpaperPage() {
                 />
                 <span className="text-sm leading-relaxed text-muted">
                   I created this image or I have permission to share and distribute it. I understand
-                  that, if approved, it will be available as a free wallpaper on Mr Wallpapers.{" "}
+                  that, if approved, it will be available as a free wallpaper on MrWallpaper.{" "}
                   <Link to="/legal/$slug" params={{ slug: "guidelines" }} className="font-medium text-fg underline underline-offset-2">
                     Submission guidelines
                   </Link>
@@ -549,7 +549,7 @@ function SubmitWallpaperPage() {
               <div>
                 <h2 className="font-display text-2xl text-fg">Your submissions</h2>
                 <p className="mt-1 text-sm text-muted">
-                  Approved wallpapers become part of the free Mr Wallpapers catalog.
+                  Approved wallpapers become part of the free MrWallpaper catalog.
                 </p>
               </div>
 

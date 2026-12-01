@@ -5,5 +5,5 @@ export const Route = createFileRoute("/$")({
   beforeLoad: () => {
     throw notFound();
   },
-  head: () => noindexHead("Page not found | Mr Wallpapers"),
+  head: () => noindexHead("Page not found | MrWallpaper"),
 });

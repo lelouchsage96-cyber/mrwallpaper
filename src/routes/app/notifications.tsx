@@ -110,7 +110,7 @@ function NotificationsPage() {
 
     if (isIosDevice() && !isInstalledWebApp()) {
       setNeedsIosInstall(true);
-      setPushMessage("On iPhone and iPad, add Mr Wallpapers to your Home Screen first, then open the installed app and enable notifications here.");
+      setPushMessage("On iPhone and iPad, add MrWallpaper to your Home Screen first, then open the installed app and enable notifications here.");
       return;
     }
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
@@ -246,7 +246,7 @@ function NotificationsPage() {
               <p className="font-medium text-fg">Device notifications</p>
               <p className="mt-1 text-sm leading-5 text-muted">
                 {pushSubscribed
-                  ? "Enabled on this device. You can receive alerts even when Mr Wallpapers is closed."
+                  ? "Enabled on this device. You can receive alerts even when MrWallpaper is closed."
                   : "Get Wallpaper of the Day, new collections, and new wallpapers from categories you follow."}
               </p>
             </div>
@@ -259,7 +259,7 @@ function NotificationsPage() {
                 iPhone / iPad
               </p>
               <p className="mt-1 text-xs leading-5 text-muted">
-                Add Mr Wallpapers to your Home Screen, open the installed web app, then return here and tap Enable.
+                Add MrWallpaper to your Home Screen, open the installed web app, then return here and tap Enable.
               </p>
             </div>
           ) : null}
@@ -292,7 +292,7 @@ function NotificationsPage() {
           ) : null}
           {pushPermission === "denied" ? (
             <p className="mt-3 text-xs text-muted">
-              Permission is blocked. Re-enable notifications for Mr Wallpapers in your browser or device settings.
+              Permission is blocked. Re-enable notifications for MrWallpaper in your browser or device settings.
             </p>
           ) : null}
           {pushMessage ? <p className="mt-3 text-xs text-muted">{pushMessage}</p> : null}

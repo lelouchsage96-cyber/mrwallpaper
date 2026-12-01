@@ -85,7 +85,7 @@ function OpsOverviewPage() {
     <div className="space-y-8 mw-enter">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-medium tracking-widest text-subtle uppercase">Mr Wallpapers Admin</p>
+          <p className="text-xs font-medium tracking-widest text-subtle uppercase">MrWallpaper Admin</p>
           <h1 className="mt-1 font-display text-4xl text-fg">Dashboard</h1>
           <p className="mt-2 max-w-xl text-sm text-muted">
             Content, submissions, performance, and site operations in one place.

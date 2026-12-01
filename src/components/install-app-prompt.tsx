@@ -160,19 +160,19 @@ export function InstallAppPrompt() {
   if (mode === "native") {
     return (
       <aside
-        aria-label="Install Mr Wallpapers"
+        aria-label="Install MrWallpaper"
         className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-1/2 z-50 w-[calc(100%-1.25rem)] max-w-sm -translate-x-1/2 rounded-[24px] border border-border bg-elevated/98 px-4 py-3 shadow-2xl backdrop-blur-xl md:bottom-6 md:left-auto md:right-6 md:translate-x-0"
       >
         <div className="flex items-center gap-3">
           <img
             src="/icon-192.png"
-            alt="Mr Wallpapers app icon"
+            alt="MrWallpaper app icon"
             width={56}
             height={56}
             className="size-14 shrink-0 rounded-[14px] bg-bg object-cover shadow-[var(--shadow-border)]"
           />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[17px] font-medium leading-tight text-fg">Install Mr Wallpapers</p>
+            <p className="truncate text-[17px] font-medium leading-tight text-fg">Install MrWallpaper</p>
             <p className="mt-1 text-sm text-muted">Open it like an app from your device.</p>
           </div>
           <button
@@ -198,7 +198,7 @@ export function InstallAppPrompt() {
   if (mode === "brave-manual") {
     return (
       <aside
-        aria-label="Install Mr Wallpapers"
+        aria-label="Install MrWallpaper"
         className="fixed bottom-6 right-6 z-50 w-[calc(100%-2rem)] max-w-sm rounded-[20px] border border-border bg-elevated/98 p-4 shadow-2xl backdrop-blur-xl"
       >
         <button
@@ -215,7 +215,7 @@ export function InstallAppPrompt() {
               <Download className="size-5" />
             </div>
             <div>
-              <p className="font-medium text-fg">Install Mr Wallpapers</p>
+              <p className="font-medium text-fg">Install MrWallpaper</p>
               <p className="text-xs text-muted">Brave can install this site as an app.</p>
             </div>
           </div>
@@ -233,7 +233,7 @@ export function InstallAppPrompt() {
 
   return (
     <aside
-      aria-label="Install Mr Wallpapers"
+      aria-label="Install MrWallpaper"
       className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 rounded-[20px] border border-border bg-elevated/95 p-4 shadow-2xl backdrop-blur-xl md:bottom-6"
     >
       <button
@@ -251,7 +251,7 @@ export function InstallAppPrompt() {
             {isIOS || isInAppIOS ? <Share2 className="size-5" /> : <Download className="size-5" />}
           </div>
           <div>
-            <p className="font-medium text-fg">Install Mr Wallpapers</p>
+            <p className="font-medium text-fg">Install MrWallpaper</p>
             <p className="text-xs text-muted">Faster access from your Home Screen.</p>
           </div>
         </div>
