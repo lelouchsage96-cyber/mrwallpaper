@@ -18,7 +18,30 @@ function useActivePath() {
   return useRouterState({ select: (s) => s.location.pathname });
 }
 
+/**
+ * The public, indexable pages (/, /wallpapers…, /wallpaper/…) and the in-app
+ * screens (/app…) are two views of the same catalogue. Off /app, Home and Explore
+ * stay on the public pages, so a visitor isn't switched into a second interface;
+ * inside the installed app they keep pointing at /app.
+ */
+function isPublicPath(pathname: string) {
+  return !(pathname === "/app" || pathname.startsWith("/app/"));
+}
+
+function hrefFor(pathname: string, item: (typeof items)[number]) {
+  if (!isPublicPath(pathname)) return item.to;
+  if (item.to === "/app") return "/" as const;
+  if (item.to === "/app/explore") return "/wallpapers" as const;
+  return item.to;
+}
+
 function isActivePath(pathname: string, item: (typeof items)[number]) {
+  if (isPublicPath(pathname)) {
+    if (item.to === "/app") return pathname === "/";
+    if (item.to === "/app/explore") {
+      return pathname === "/wallpapers" || pathname.startsWith("/wallpapers/") || pathname.startsWith("/wallpaper/");
+    }
+  }
   if (item.to === "/pfps") {
     return pathname === "/pfps" || pathname.startsWith("/pfps/") || pathname.startsWith("/pfp/");
   }
@@ -45,7 +68,7 @@ export function DesktopNav() {
       className="mw-glass mw-glass-nav sticky top-0 z-40 hidden lg:block"
     >
       <div className="mx-auto flex h-16 max-w-[90rem] items-center gap-6 px-6 xl:px-8">
-        <Link to="/app" activeOptions={{ exact: true }} className="shrink-0 font-display text-2xl text-fg">
+        <Link to={isPublicPath(pathname) ? "/" : "/app"} activeOptions={{ exact: true }} className="shrink-0 font-display text-2xl text-fg">
           {brand.name}
         </Link>
         <div className="mx-auto min-w-0 max-w-2xl flex-1">
@@ -58,7 +81,7 @@ export function DesktopNav() {
             return (
               <li key={item.to}>
                 <Link
-                  to={item.to}
+                  to={hrefFor(pathname, item)}
                   activeOptions={{ exact: "exact" in item && item.exact }}
                   aria-current={active ? "page" : undefined}
                   className={cn(
@@ -166,7 +189,7 @@ export function BottomNav() {
           return (
             <li key={item.to}>
               <Link
-                to={item.to}
+                to={hrefFor(pathname, item)}
                 activeOptions={{ exact: "exact" in item && item.exact }}
                 aria-current={active ? "page" : undefined}
                 className="flex min-h-12 flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
