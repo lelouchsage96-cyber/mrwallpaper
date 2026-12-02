@@ -21,29 +21,25 @@ function useActivePath() {
 /**
  * /app is the site's home. Home (and the logo) always open it, from every page.
  *
- * Explore differs by context: inside the app it opens /app/explore; on the
- * public, indexable pages (/wallpapers…, /wallpaper/…, /pfps…, /banners…) it
- * opens the public /wallpapers catalogue, so search engines keep a crawlable
- * path through the catalogue.
+ * Explore opens /app/explore everywhere, except on the public wallpaper
+ * catalogue pages (/wallpapers…, /wallpaper/…), where it stays inside the
+ * public /wallpapers catalogue so search engines keep a crawlable path through
+ * it. PFP and banner pages are not wallpaper catalogue pages, so Explore there
+ * opens the real Explore page rather than the collections index.
  */
-function isPublicPath(pathname: string) {
-  return !(pathname === "/app" || pathname.startsWith("/app/"));
+function isWallpaperCatalogPath(pathname: string) {
+  return pathname === "/wallpapers" || pathname.startsWith("/wallpapers/") || pathname.startsWith("/wallpaper/");
 }
 
 function hrefFor(pathname: string, item: (typeof items)[number]) {
   if (item.to === "/app") return HOME_PATH;
-  if (!isPublicPath(pathname)) return item.to;
-  if (item.to === "/app/explore") return "/wallpapers" as const;
+  if (item.to === "/app/explore" && isWallpaperCatalogPath(pathname)) return "/wallpapers" as const;
   return item.to;
 }
 
 function isActivePath(pathname: string, item: (typeof items)[number]) {
   if (item.to === "/app") return pathname === HOME_PATH;
-  if (isPublicPath(pathname)) {
-    if (item.to === "/app/explore") {
-      return pathname === "/wallpapers" || pathname.startsWith("/wallpapers/") || pathname.startsWith("/wallpaper/");
-    }
-  }
+  if (item.to === "/app/explore" && isWallpaperCatalogPath(pathname)) return true;
   if (item.to === "/pfps") {
     return pathname === "/pfps" || pathname.startsWith("/pfps/") || pathname.startsWith("/pfp/");
   }
