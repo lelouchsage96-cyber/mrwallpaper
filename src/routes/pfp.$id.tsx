@@ -318,10 +318,10 @@ function PfpDetailPage() {
             target="_blank"
             rel="noreferrer"
             aria-label="Support MrWallpaper on Ko-fi"
-            className="mw-support-button group relative inline-flex h-12 shrink-0 items-center justify-center gap-1.5 overflow-hidden rounded-full px-3.5 text-sm font-semibold text-fg transition-[transform,background-color,border-color,box-shadow] duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]"
+            title="Support on Ko-fi"
+          className="mw-support-button group relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-full text-fg transition-[transform,background-color,border-color,box-shadow] duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]"
           >
-            <Coffee className="mw-support-cup relative z-10 size-4" />
-            <span className="relative z-10">Support</span>
+            <Coffee className="mw-support-cup relative z-10 size-5" />
           </a>
           <Button className="h-12 min-w-0 flex-1 rounded-full" onClick={() => setDownloadOpen(true)}>
             <Download className="size-4" />

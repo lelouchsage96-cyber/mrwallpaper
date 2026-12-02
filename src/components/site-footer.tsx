@@ -29,7 +29,8 @@ function PinterestIcon({ className = "size-5" }: { className?: string }) {
 const socialClass =
   "grid size-10 place-items-center rounded-full text-muted transition-colors hover:bg-elevated hover:text-fg";
 
-const footerLinkClass = "transition-colors hover:text-fg";
+// 44px-tall rows so links are easy to hit with a thumb (were ~20px).
+const footerLinkClass = "inline-flex min-h-11 items-center transition-colors hover:text-fg";
 
 export function SiteFooter({ faqHref = "/faq" }: { faqHref?: string }) {
   return (
@@ -39,22 +40,22 @@ export function SiteFooter({ faqHref = "/faq" }: { faqHref?: string }) {
 
         <nav
           aria-label="Footer"
-          className="flex flex-1 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-0 lg:justify-center"
+          className="flex flex-1 flex-col gap-0 sm:flex-row sm:flex-wrap sm:items-center sm:gap-0 lg:justify-center"
         >
-          <span className="flex flex-wrap gap-x-4 gap-y-2 sm:pr-4">
+          <span className="flex flex-wrap gap-x-5 gap-y-0 sm:pr-4">
             <a href="/about" className={footerLinkClass}>About</a>
             <a href="/contact" className={footerLinkClass}>Contact</a>
             <a href={faqHref} className={footerLinkClass}>FAQ</a>
           </span>
 
-          <span className="flex flex-wrap gap-x-4 gap-y-2 sm:border-l sm:border-border sm:px-4">
+          <span className="flex flex-wrap gap-x-5 gap-y-0 sm:border-l sm:border-border sm:px-4">
             <a href={brand.legal.privacy} className={footerLinkClass}>Privacy</a>
             <a href={brand.legal.terms} className={footerLinkClass}>Terms</a>
             <a href={brand.legal.copyright} className={footerLinkClass}>Copyright</a>
             <a href={brand.legal.guidelines} className={footerLinkClass}>Guidelines</a>
           </span>
 
-          <span className="flex flex-wrap gap-x-4 gap-y-2 sm:border-l sm:border-border sm:pl-4">
+          <span className="flex flex-wrap gap-x-5 gap-y-0 sm:border-l sm:border-border sm:pl-4">
             <a
               href={brand.support.kofi}
               target="_blank"
@@ -69,7 +70,7 @@ export function SiteFooter({ faqHref = "/faq" }: { faqHref?: string }) {
               rel="noreferrer"
               aria-label="Shop Cases & Merch on Fourthwall (opens in a new tab)"
               onClick={() => trackEvent("shop_click", { source: "footer_fourthwall" })}
-              className="font-medium text-fg/90 transition-colors hover:text-fg"
+              className="inline-flex min-h-11 items-center font-medium text-fg/90 transition-colors hover:text-fg"
             >
               Shop Cases & Merch ↗
             </a>

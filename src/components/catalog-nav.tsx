@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 const SCROLL_ROW =
   "-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0";
 
-const CHIP = "grid h-10 shrink-0 place-items-center rounded-full px-4 text-sm transition-colors";
+const CHIP = "grid h-11 shrink-0 place-items-center rounded-full px-4 text-sm transition-colors lg:h-9 lg:px-3.5";
 
 /**
  * Browsing controls shared by the public catalogue and category pages:
@@ -68,46 +68,51 @@ export function CatalogNav({
         </nav>
       ) : null}
 
-      <nav aria-label="Sort wallpapers" className="flex items-center gap-1 rounded-full bg-elevated p-1 sm:inline-flex">
-        {CATALOG_SORTS.map((option) => {
-          const active = option.id === sort;
-          return (
-            <a
-              key={option.id}
-              href={sortHref(option.id)}
-              title={option.hint}
-              aria-current={active ? "page" : undefined}
-              rel={option.id === "trending" ? undefined : "nofollow"}
-              className={cn(
-                "grid h-9 flex-1 place-items-center rounded-full px-4 text-sm transition-colors sm:flex-none",
-                active ? "bg-fg text-bg" : "text-muted hover:text-fg",
-              )}
-            >
-              {option.label}
-            </a>
-          );
-        })}
-      </nav>
-
-      {tags.length > 0 ? (
-        <div>
-          {tagsLabel ? (
-            <p className="mb-2 text-xs font-medium tracking-[0.18em] text-subtle uppercase">{tagsLabel}</p>
-          ) : null}
-          <div className={SCROLL_ROW}>
-            {tags.map((tag) => (
+      {/* Desktop: sort switch and subject chips share one line, so the grid starts higher. */}
+      <div className="space-y-4 lg:flex lg:items-center lg:gap-4 lg:space-y-0">
+        <nav aria-label="Sort wallpapers" className="flex shrink-0 items-center gap-1 rounded-full bg-elevated p-1 sm:inline-flex">
+          {CATALOG_SORTS.map((option) => {
+            const active = option.id === sort;
+            return (
               <a
-                key={tag}
-                href={`/wallpapers?q=${encodeURIComponent(tag)}`}
-                rel="nofollow"
-                className="grid h-9 shrink-0 place-items-center rounded-full border border-border px-3.5 text-sm text-muted transition-colors hover:text-fg"
+                key={option.id}
+                href={sortHref(option.id)}
+                title={option.hint}
+                aria-current={active ? "page" : undefined}
+                rel={option.id === "trending" ? undefined : "nofollow"}
+                className={cn(
+                  "grid h-10 flex-1 place-items-center rounded-full px-4 text-sm transition-colors sm:flex-none lg:h-8",
+                  active ? "bg-fg text-bg" : "text-muted hover:text-fg",
+                )}
               >
-                {tag}
+                {option.label}
               </a>
-            ))}
+            );
+          })}
+        </nav>
+
+        {tags.length > 0 ? (
+          <div className="min-w-0 lg:flex lg:flex-1 lg:items-center lg:gap-3">
+            {tagsLabel ? (
+              <p className="mb-2 shrink-0 text-xs font-medium tracking-[0.18em] text-subtle uppercase lg:mb-0">
+                {tagsLabel}
+              </p>
+            ) : null}
+            <div className={cn(SCROLL_ROW, "lg:min-w-0 lg:flex-nowrap lg:overflow-hidden lg:pb-0")}>
+              {tags.map((tag) => (
+                <a
+                  key={tag}
+                  href={`/wallpapers?q=${encodeURIComponent(tag)}`}
+                  rel="nofollow"
+                  className="grid h-10 shrink-0 place-items-center rounded-full border border-border px-3.5 text-sm text-muted transition-colors hover:text-fg lg:h-8"
+                >
+                  {tag}
+                </a>
+              ))}
+            </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
     </div>
   );
 }
