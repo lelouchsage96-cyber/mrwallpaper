@@ -307,7 +307,7 @@ export type OpsWallpaperRow = {
   downloadCount: number;
   favoriteCount: number;
   deviceType: DeviceType;
-  contentType: "wallpaper" | "pfp";
+  contentType: "wallpaper" | "pfp" | "banner";
   seoTitle: string;
   seoDescription: string;
   altText: string;

@@ -48,10 +48,18 @@ export function buildWallpaperSeoDeveloperPrompt(input: {
   catalogContext?: string;
   regenerate?: boolean;
   variationIndex?: number;
-  contentType?: "wallpaper" | "pfp";
+  contentType?: "wallpaper" | "pfp" | "banner";
 }) {
   const contentTypeRules =
-    input.contentType === "pfp"
+    input.contentType === "banner"
+      ? [
+          "CONTENT TYPE",
+          "- This image is published as a TikTok profile banner: a wide image shown behind the profile photo, username and bio, or split into three pinned posts.",
+          "- Write titles, descriptions, tags and primary keywords for TikTok banner search intent (for example \"dark anime TikTok banner\").",
+          "- Use the words TikTok banner or profile banner naturally; do not call it a phone wallpaper, lock screen, home screen or PFP.",
+          "- Do not use 4K as a selling point.",
+        ].join("\n")
+      : input.contentType === "pfp"
       ? [
           "CONTENT TYPE",
           "- This image is being published as a profile picture (PFP), not as a wallpaper.",
@@ -72,8 +80,8 @@ export function buildWallpaperSeoDeveloperPrompt(input: {
     "- Category: choose exactly one supplied category ID.",
     "- If a central Bible reference, quote, person or named subject is clearly visible and important to search intent, keep it consistent across title and primary keyword.",
     "- Avoid filler such as visible unless it improves clarity.",
-    input.contentType === "pfp"
-      ? "- Do not use 4K as a PFP selling point; focus on the subject, mood and profile-picture search intent."
+    input.contentType === "pfp" || input.contentType === "banner"
+      ? "- Do not use 4K as a selling point; focus on the subject, mood and the search intent of this content type."
       : input.supports4k
         ? "- You may mention 4K only when it is useful and accurate."
         : "- Never claim or imply 4K for this image.",

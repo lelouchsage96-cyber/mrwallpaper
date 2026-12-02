@@ -7,7 +7,7 @@ import { sniffImage } from "@/lib/media";
 import { slugify } from "@/lib/seo";
 import type { Category } from "@/lib/types";
 import { sha256Buffer } from "./dupes";
-import { fetchCategories, uniqueWallpaperSlug } from "./queries";
+import { fetchCategories, uniqueWallpaperSlug, WALLPAPER_ONLY_SQL } from "./queries";
 import { isOwnInboxKey, persistPlateMedia } from "./storage";
 import { MAX_ORIGINAL_BYTES } from "@/lib/upload-limit";
 import { buildWallpaperSeoFields, normalizeTag, trimAtWord } from "@/lib/wallpaper-seo";
@@ -29,7 +29,18 @@ export type GeneratedWallpaperSeo = {
 };
 
 export type SeoField = "all" | "title" | "description" | "tags" | "altText" | "primaryKeyword";
-export type CatalogContentType = "wallpaper" | "pfp";
+export type CatalogContentType = "wallpaper" | "pfp" | "banner";
+
+function parseContentType(value: unknown): CatalogContentType {
+  return value === "pfp" || value === "banner" ? value : "wallpaper";
+}
+
+/** SQL filter that keeps each kind's duplicate and SEO checks within its own kind. */
+function contentTypeSql(contentType: CatalogContentType): string {
+  if (contentType === "pfp") return "w.canonical_path like '/pfp/%'";
+  if (contentType === "banner") return "w.canonical_path like '/banner/%'";
+  return WALLPAPER_ONLY_SQL;
+}
 
 export type SeoConflict = { kind: "keyword" | "title"; message: string; wallpaperId: string };
 
@@ -88,7 +99,7 @@ function formDevice(form: FormData, width: number, height: number): DeviceType {
 }
 
 function formContentType(form: FormData): CatalogContentType {
-  return formString(form, "contentType") === "pfp" ? "pfp" : "wallpaper";
+  return parseContentType(formString(form, "contentType"));
 }
 
 function aspectLabel(w: number, h: number): string {
@@ -336,14 +347,12 @@ export const generateWallpaperSeo = createServerFn({ method: "POST" })
     const categoryOptions = categories.map((category) => `${category.id}: ${category.name}`).join("\n");
     const supports4k = Math.max(data.width, data.height) >= 3840 && Math.min(data.width, data.height) >= 2160;
     const field = data.field || "all";
-    const contentType: CatalogContentType = data.contentType === "pfp" ? "pfp" : "wallpaper";
+    const contentType: CatalogContentType = parseContentType(data.contentType);
     const catalogRows = await sql.query<{ title: string; primary_keyword: string | null }>(
       `select w.title, w.primary_keyword
        from wallpapers w
        where w.status = 'approved'
-         and ${contentType === "pfp"
-           ? "w.canonical_path like '/pfp/%'"
-           : "(w.canonical_path is null or w.canonical_path not like '/pfp/%')"}
+         and ${contentTypeSql(contentType)}
        order by w.published_at desc nulls last
        limit 120`,
     );
@@ -360,7 +369,7 @@ export const generateWallpaperSeo = createServerFn({ method: "POST" })
       variationIndex,
       contentType,
     });
-    const userText = `Content type: ${contentType === "pfp" ? "profile picture (PFP)" : "wallpaper"}.\nResolution: ${data.width} × ${data.height}.\nDevice: ${data.deviceType || "unknown"}\n${data.regenerate ? "The current requested field value below was rejected. Treat it as an example to avoid repeating, not as the desired answer.\n" : ""}Title: ${data.title?.trim() || ""}\nDescription: ${data.description?.trim() || ""}\nTags: ${data.tags?.trim() || ""}\nAlt text: ${data.altText?.trim() || ""}\nPrimary keyword: ${data.primaryKeyword?.trim() || ""}\nCategory ID: ${data.categoryId || ""}\n\nAllowed categories:\n${categoryOptions}`;
+    const userText = `Content type: ${contentType === "pfp" ? "profile picture (PFP)" : contentType === "banner" ? "TikTok profile banner (wide)" : "wallpaper"}.\nResolution: ${data.width} × ${data.height}.\nDevice: ${data.deviceType || "unknown"}\n${data.regenerate ? "The current requested field value below was rejected. Treat it as an example to avoid repeating, not as the desired answer.\n" : ""}Title: ${data.title?.trim() || ""}\nDescription: ${data.description?.trim() || ""}\nTags: ${data.tags?.trim() || ""}\nAlt text: ${data.altText?.trim() || ""}\nPrimary keyword: ${data.primaryKeyword?.trim() || ""}\nCategory ID: ${data.categoryId || ""}\n\nAllowed categories:\n${categoryOptions}`;
 
     try {
       let modelCall = await requestWallpaperSeoCandidate({
@@ -501,14 +510,12 @@ export const checkWallpaperSeoConflicts = createServerFn({ method: "POST" })
   }) => input)
   .handler(async ({ context, data }): Promise<{ conflicts: SeoConflict[] }> => {
     const sql = await requireAdmin(context.userId);
-    const contentType: CatalogContentType = data.contentType === "pfp" ? "pfp" : "wallpaper";
+    const contentType: CatalogContentType = parseContentType(data.contentType);
     const rows = await sql.query<{ id: string; title: string; primary_keyword: string | null }>(
       `select w.id, w.title, w.primary_keyword
        from wallpapers w
        where ($1 = '' or w.id <> $1)
-         and ${contentType === "pfp"
-           ? "w.canonical_path like '/pfp/%'"
-           : "(w.canonical_path is null or w.canonical_path not like '/pfp/%')"}`,
+         and ${contentTypeSql(contentType)}`,
       [data.excludeWallpaperId || ""],
     );
     const conflicts: SeoConflict[] = [];
@@ -755,6 +762,10 @@ export const uploadOpsWallpaper = createServerFn({ method: "POST" })
         return { ok: false as const, error: "pfp_shape" as const };
       }
     }
+    // Banners are wide images (TikTok profile background / 3-post split).
+    if (contentType === "banner" && width / height < 1.4) {
+      return { ok: false as const, error: "banner_shape" as const };
+    }
 
     const fileSha = formHex(data, "fileSha256") ?? sha256Buffer(preview);
     const sourceSha = formHex(data, "sourceSha256") ?? fileSha;
@@ -794,7 +805,7 @@ export const uploadOpsWallpaper = createServerFn({ method: "POST" })
       [
         wallpaperId, title, description, categoryId, width, height, originalBytes,
         format, aspectLabel(width, height), formDevice(data, width, height), fileSha,
-        sourceSha, slug, contentType === "pfp" ? `/pfp/${slug}` : null,
+        sourceSha, slug, contentType === "pfp" ? `/pfp/${slug}` : contentType === "banner" ? `/banner/${slug}` : null,
         altText, seo.primaryKeyword, seo.seoTitle, seo.seoDescription,
       ],
     );

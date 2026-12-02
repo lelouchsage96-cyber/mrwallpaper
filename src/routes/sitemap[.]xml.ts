@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { absUrl, categoryPath, pfpCategoryPath, pfpPath, wallpaperPath } from "@/lib/seo";
-import { getPfpSitemapData, getSitemapData } from "@/lib/server/api";
+import { absUrl, bannerCategoryPath, bannerPath, categoryPath, pfpCategoryPath, pfpPath, wallpaperPath } from "@/lib/seo";
+import { MIN_INDEXABLE_CATEGORY_SIZE } from "@/lib/seo-discovery";
+import { getBannerSitemapData, getPfpSitemapData, getSitemapData } from "@/lib/server/api";
 import { SITEMAP_DEVICE_HUB_PATHS, SITEMAP_STATIC_PATHS } from "@/lib/seo-discovery";
 
 function esc(value: string) {
@@ -29,10 +30,15 @@ export const Route = createFileRoute("/sitemap.xml")({
   server: {
     handlers: {
       GET: async () => {
-        const [data, pfpData] = await Promise.all([
+        const [data, pfpData, bannerRaw] = await Promise.all([
           getSitemapData(),
           getPfpSitemapData().catch(() => ({ pfps: [], categories: [] })),
+          getBannerSitemapData().catch(() => ({ pfps: [], categories: [] })),
         ]);
+        // The banners section stays out of the sitemap (and noindex) until it
+        // has enough banners to be worth a visit; see routes/banners.index.tsx.
+        const bannerData =
+          bannerRaw.pfps.length >= MIN_INDEXABLE_CATEGORY_SIZE ? bannerRaw : { pfps: [], categories: [] };
         const primaryPages = [
           { path: "/", priority: "1.0" },
           { path: "/wallpapers", priority: "0.9" },
@@ -62,6 +68,10 @@ export const Route = createFileRoute("/sitemap.xml")({
           ...pfpData.categories.map((c) =>
             add(pfpCategoryPath(c.slug), "<changefreq>daily</changefreq><priority>0.8</priority>"),
           ),
+          ...(bannerData.pfps.length > 0 ? [add("/banners", "<changefreq>daily</changefreq><priority>0.8</priority>")] : []),
+          ...bannerData.categories.map((c) =>
+            add(bannerCategoryPath(c.slug), "<changefreq>daily</changefreq><priority>0.7</priority>"),
+          ),
           ...data.collections.map((c) =>
             add(`/collection/${c.slug}`, "<changefreq>weekly</changefreq><priority>0.7</priority>"),
           ),
@@ -84,6 +94,15 @@ export const Route = createFileRoute("/sitemap.xml")({
             return add(
               pfpPath(pfp.slug),
               `${safeLastmod(pfp.updated)}<changefreq>weekly</changefreq><priority>0.8</priority>${image}`,
+            );
+          }),
+          ...bannerData.pfps.map((banner) => {
+            const image = banner.image
+              ? `<image:image><image:loc>${esc(absUrl(banner.image))}</image:loc></image:image>`
+              : "";
+            return add(
+              bannerPath(banner.slug),
+              `${safeLastmod(banner.updated)}<changefreq>weekly</changefreq><priority>0.7</priority>${image}`,
             );
           }),
           `</urlset>`,

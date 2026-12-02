@@ -61,8 +61,11 @@ import { Route as OpsUsersRouteImport } from './routes/ops/users'
 import { Route as OpsWallpapersRouteImport } from './routes/ops/wallpapers'
 import { Route as PairSlugRouteImport } from './routes/pair.$slug'
 import { Route as PfpIdRouteImport } from './routes/pfp.$id'
+import { Route as BannerIdRouteImport } from './routes/banner.$id'
 import { Route as PfpsIndexRouteImport } from './routes/pfps.index'
+import { Route as BannersIndexRouteImport } from './routes/banners.index'
 import { Route as PfpsSlugRouteImport } from './routes/pfps.$slug'
+import { Route as BannersSlugRouteImport } from './routes/banners.$slug'
 import { Route as StudioIndexRouteImport } from './routes/studio/index'
 import { Route as StudioApplyRouteImport } from './routes/studio/apply'
 import { Route as StudioSubmitRouteImport } from './routes/studio/submit'
@@ -333,14 +336,29 @@ const PfpIdRoute = PfpIdRouteImport.update({
   path: '/pfp/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BannerIdRoute = BannerIdRouteImport.update({
+  id: '/banner/$id',
+  path: '/banner/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PfpsIndexRoute = PfpsIndexRouteImport.update({
   id: '/pfps/',
   path: '/pfps/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BannersIndexRoute = BannersIndexRouteImport.update({
+  id: '/banners/',
+  path: '/banners/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PfpsSlugRoute = PfpsSlugRouteImport.update({
   id: '/pfps/$slug',
   path: '/pfps/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BannersSlugRoute = BannersSlugRouteImport.update({
+  id: '/banners/$slug',
+  path: '/banners/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StudioIndexRoute = StudioIndexRouteImport.update({
@@ -440,7 +458,9 @@ export interface FileRoutesByFullPath {
   '/ops/wallpapers': typeof OpsWallpapersRoute
   '/pair/$slug': typeof PairSlugRoute
   '/pfp/$id': typeof PfpIdRoute
+  '/banner/$id': typeof BannerIdRoute
   '/pfps/$slug': typeof PfpsSlugRoute
+  '/banners/$slug': typeof BannersSlugRoute
   '/studio/apply': typeof StudioApplyRoute
   '/studio/submit': typeof StudioSubmitRoute
   '/wallpaper/$id': typeof WallpaperIdRoute
@@ -448,6 +468,7 @@ export interface FileRoutesByFullPath {
   '/app/': typeof AppIndexRoute
   '/ops/': typeof OpsIndexRoute
   '/pfps/': typeof PfpsIndexRoute
+  '/banners/': typeof BannersIndexRoute
   '/studio/': typeof StudioIndexRoute
   '/wallpapers/': typeof WallpapersIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -502,7 +523,9 @@ export interface FileRoutesByTo {
   '/ops/wallpapers': typeof OpsWallpapersRoute
   '/pair/$slug': typeof PairSlugRoute
   '/pfp/$id': typeof PfpIdRoute
+  '/banner/$id': typeof BannerIdRoute
   '/pfps/$slug': typeof PfpsSlugRoute
+  '/banners/$slug': typeof BannersSlugRoute
   '/studio/apply': typeof StudioApplyRoute
   '/studio/submit': typeof StudioSubmitRoute
   '/wallpaper/$id': typeof WallpaperIdRoute
@@ -510,6 +533,7 @@ export interface FileRoutesByTo {
   '/app': typeof AppIndexRoute
   '/ops': typeof OpsIndexRoute
   '/pfps': typeof PfpsIndexRoute
+  '/banners': typeof BannersIndexRoute
   '/studio': typeof StudioIndexRoute
   '/wallpapers': typeof WallpapersIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -568,7 +592,9 @@ export interface FileRoutesById {
   '/ops/wallpapers': typeof OpsWallpapersRoute
   '/pair/$slug': typeof PairSlugRoute
   '/pfp/$id': typeof PfpIdRoute
+  '/banner/$id': typeof BannerIdRoute
   '/pfps/$slug': typeof PfpsSlugRoute
+  '/banners/$slug': typeof BannersSlugRoute
   '/studio/apply': typeof StudioApplyRoute
   '/studio/submit': typeof StudioSubmitRoute
   '/wallpaper/$id': typeof WallpaperIdRoute
@@ -576,6 +602,7 @@ export interface FileRoutesById {
   '/app/': typeof AppIndexRoute
   '/ops/': typeof OpsIndexRoute
   '/pfps/': typeof PfpsIndexRoute
+  '/banners/': typeof BannersIndexRoute
   '/studio/': typeof StudioIndexRoute
   '/wallpapers/': typeof WallpapersIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -635,7 +662,9 @@ export interface FileRouteTypes {
     | '/ops/wallpapers'
     | '/pair/$slug'
     | '/pfp/$id'
+    | '/banner/$id'
     | '/pfps/$slug'
+    | '/banners/$slug'
     | '/studio/apply'
     | '/studio/submit'
     | '/wallpaper/$id'
@@ -643,6 +672,7 @@ export interface FileRouteTypes {
     | '/app/'
     | '/ops/'
     | '/pfps/'
+    | '/banners/'
     | '/studio/'
     | '/wallpapers/'
     | '/api/auth/$'
@@ -697,7 +727,9 @@ export interface FileRouteTypes {
     | '/ops/wallpapers'
     | '/pair/$slug'
     | '/pfp/$id'
+    | '/banner/$id'
     | '/pfps/$slug'
+    | '/banners/$slug'
     | '/studio/apply'
     | '/studio/submit'
     | '/wallpaper/$id'
@@ -705,6 +737,7 @@ export interface FileRouteTypes {
     | '/app'
     | '/ops'
     | '/pfps'
+    | '/banners'
     | '/studio'
     | '/wallpapers'
     | '/api/auth/$'
@@ -762,7 +795,9 @@ export interface FileRouteTypes {
     | '/ops/wallpapers'
     | '/pair/$slug'
     | '/pfp/$id'
+    | '/banner/$id'
     | '/pfps/$slug'
+    | '/banners/$slug'
     | '/studio/apply'
     | '/studio/submit'
     | '/wallpaper/$id'
@@ -770,6 +805,7 @@ export interface FileRouteTypes {
     | '/app/'
     | '/ops/'
     | '/pfps/'
+    | '/banners/'
     | '/studio/'
     | '/wallpapers/'
     | '/api/auth/$'
@@ -806,10 +842,13 @@ export interface RootRouteChildren {
   MediaSplatRoute: typeof MediaSplatRoute
   PairSlugRoute: typeof PairSlugRoute
   PfpIdRoute: typeof PfpIdRoute
+  BannerIdRoute: typeof BannerIdRoute
   PfpsSlugRoute: typeof PfpsSlugRoute
+  BannersSlugRoute: typeof BannersSlugRoute
   WallpaperIdRoute: typeof WallpaperIdRoute
   WallpapersSlugRoute: typeof WallpapersSlugRoute
   PfpsIndexRoute: typeof PfpsIndexRoute
+  BannersIndexRoute: typeof BannersIndexRoute
   WallpapersIndexRoute: typeof WallpapersIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiMediaIdRoute: typeof ApiMediaIdRoute
@@ -1181,6 +1220,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PfpIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/banner/$id': {
+      id: '/banner/$id'
+      path: '/banner/$id'
+      fullPath: '/banner/$id'
+      preLoaderRoute: typeof BannerIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pfps/': {
       id: '/pfps/'
       path: '/pfps'
@@ -1188,11 +1234,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PfpsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/banners/': {
+      id: '/banners/'
+      path: '/banners'
+      fullPath: '/banners/'
+      preLoaderRoute: typeof BannersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pfps/$slug': {
       id: '/pfps/$slug'
       path: '/pfps/$slug'
       fullPath: '/pfps/$slug'
       preLoaderRoute: typeof PfpsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/banners/$slug': {
+      id: '/banners/$slug'
+      path: '/banners/$slug'
+      fullPath: '/banners/$slug'
+      preLoaderRoute: typeof BannersSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/studio/': {
@@ -1371,10 +1431,13 @@ const rootRouteChildren: RootRouteChildren = {
   MediaSplatRoute: MediaSplatRoute,
   PairSlugRoute: PairSlugRoute,
   PfpIdRoute: PfpIdRoute,
+  BannerIdRoute: BannerIdRoute,
   PfpsSlugRoute: PfpsSlugRoute,
+  BannersSlugRoute: BannersSlugRoute,
   WallpaperIdRoute: WallpaperIdRoute,
   WallpapersSlugRoute: WallpapersSlugRoute,
   PfpsIndexRoute: PfpsIndexRoute,
+  BannersIndexRoute: BannersIndexRoute,
   WallpapersIndexRoute: WallpapersIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiMediaIdRoute: ApiMediaIdRoute,

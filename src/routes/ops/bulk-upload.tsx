@@ -28,6 +28,18 @@ export const Route = createFileRoute("/ops/bulk-upload")({ component: OpsBulkUpl
 
 const MAX_BATCH = 20;
 
+/** PFPs must be square and banners wide; wallpapers take any shape. */
+function shapeProblem(contentType: CatalogContentType, width: number, height: number): string | null {
+  const ratio = width / height;
+  if (contentType === "pfp" && (ratio < 0.98 || ratio > 1.02)) {
+    return "PFPs should be square (1:1). Choose a square image or change the content type.";
+  }
+  if (contentType === "banner" && ratio < 1.4) {
+    return "Banners should be wide (about 27:16, e.g. 3240 × 1920). Choose a wide image or change the content type.";
+  }
+  return null;
+}
+
 type Encoded = Awaited<ReturnType<typeof encodePlate>>;
 type ItemStatus = "processing" | "ready" | "seo" | "publishing" | "published" | "error";
 
@@ -165,13 +177,11 @@ function OpsBulkUploadPage() {
             batchDevice === "auto"
               ? inferDeviceType(encoded.plate.width, encoded.plate.height)
               : batchDevice,
-          ...(batchContentType === "pfp" &&
-          (encoded.plate.width / encoded.plate.height < 0.98 ||
-            encoded.plate.width / encoded.plate.height > 1.02)
+          ...(shapeProblem(batchContentType, encoded.plate.width, encoded.plate.height)
             ? {
                 status: "error" as const,
                 selected: false,
-                message: "PFPs should be square (1:1). Choose a square image or mark this item as Wallpaper.",
+                message: shapeProblem(batchContentType, encoded.plate.width, encoded.plate.height),
               }
             : {}),
         });
@@ -328,6 +338,8 @@ function OpsBulkUploadPage() {
               ? "This image is already in the catalog."
               : result.error === "pfp_shape"
                 ? "PFPs should be square (1:1)."
+                : result.error === "banner_shape"
+                ? "Banners should be wide (about 27:16)."
                 : "Upload failed. Review this item and try again.",
         });
         return false;
@@ -384,17 +396,17 @@ function OpsBulkUploadPage() {
     setItems((current) =>
       current.map((item) => {
         if (!item.selected || item.status === "published") return item;
-        if (batchContentType === "pfp" && item.encoded?.ok) {
-          const ratio = item.encoded.plate.width / item.encoded.plate.height;
-          if (ratio < 0.98 || ratio > 1.02) {
-            return {
-              ...item,
-              contentType: "pfp" as const,
-              status: "error" as const,
-              selected: false,
-              message: "PFPs should be square (1:1). Choose a square image or mark this item as Wallpaper.",
-            };
-          }
+        const problem = item.encoded?.ok
+          ? shapeProblem(batchContentType, item.encoded.plate.width, item.encoded.plate.height)
+          : null;
+        if (problem) {
+          return {
+            ...item,
+            contentType: batchContentType,
+            status: "error" as const,
+            selected: false,
+            message: problem,
+          };
         }
         return {
           ...item,
@@ -433,7 +445,7 @@ function OpsBulkUploadPage() {
           <p className="text-xs font-medium tracking-widest text-subtle uppercase">Admin</p>
           <h1 className="mt-1 font-display text-4xl text-fg">Bulk upload</h1>
           <p className="mt-2 max-w-2xl text-sm text-muted">
-            Prepare, review and publish up to {MAX_BATCH} wallpapers or PFPs in one batch. Nothing publishes
+            Prepare, review and publish up to {MAX_BATCH} wallpapers, PFPs or TikTok banners in one batch. Nothing publishes
             until you choose Publish selected.
           </p>
         </div>
@@ -499,6 +511,7 @@ function OpsBulkUploadPage() {
                 >
                   <option value="wallpaper">Wallpaper</option>
                   <option value="pfp">PFP / profile picture</option>
+                  <option value="banner">TikTok banner</option>
                 </select>
               </label>
 
@@ -604,7 +617,13 @@ function OpsBulkUploadPage() {
                           <img
                             src={plate.previewDataUrl}
                             alt=""
-                            className={item.contentType === "pfp" ? "aspect-square w-full object-cover" : "aspect-[9/16] w-full object-cover"}
+                            className={
+                              item.contentType === "pfp"
+                                ? "aspect-square w-full object-cover"
+                                : item.contentType === "banner"
+                                  ? "aspect-[27/16] w-full object-cover"
+                                  : "aspect-[9/16] w-full object-cover"
+                            }
                           />
                         ) : (
                           <div className="grid aspect-[9/16] place-items-center text-xs text-subtle">
@@ -647,7 +666,13 @@ function OpsBulkUploadPage() {
                         <div className="flex items-center gap-2">
                           {item.slug ? (
                             <a
-                              href={item.contentType === "pfp" ? `/pfp/${item.slug}` : `/wallpaper/${item.slug}`}
+                              href={
+                                item.contentType === "pfp"
+                                  ? `/pfp/${item.slug}`
+                                  : item.contentType === "banner"
+                                    ? `/banner/${item.slug}`
+                                    : `/wallpaper/${item.slug}`
+                              }
                               className="text-xs text-muted hover:text-fg"
                             >
                               View
@@ -716,17 +741,17 @@ function OpsBulkUploadPage() {
                             disabled={item.status === "published"}
                             onChange={(event) => {
                               const contentType = event.target.value as CatalogContentType;
-                              if (contentType === "pfp" && item.encoded?.ok) {
-                                const ratio = item.encoded.plate.width / item.encoded.plate.height;
-                                if (ratio < 0.98 || ratio > 1.02) {
-                                  updateItem(item.id, {
-                                    contentType,
-                                    status: "error",
-                                    selected: false,
-                                    message: "PFPs should be square (1:1).",
-                                  });
-                                  return;
-                                }
+                              const problem = item.encoded?.ok
+                                ? shapeProblem(contentType, item.encoded.plate.width, item.encoded.plate.height)
+                                : null;
+                              if (problem) {
+                                updateItem(item.id, {
+                                  contentType,
+                                  status: "error",
+                                  selected: false,
+                                  message: problem,
+                                });
+                                return;
                               }
                               updateItem(item.id, {
                                 contentType,
@@ -738,6 +763,7 @@ function OpsBulkUploadPage() {
                           >
                             <option value="wallpaper">Wallpaper</option>
                             <option value="pfp">PFP / profile picture</option>
+                  <option value="banner">TikTok banner</option>
                           </select>
                         </label>
 
@@ -868,7 +894,7 @@ function OpsBulkUploadPage() {
         </>
       ) : (
         <div className="rounded-2xl bg-elevated p-6 text-sm text-muted">
-          Add a batch to begin. Choose Wallpaper or PFP before generating SEO or publishing.
+          Add a batch to begin. Choose Wallpaper, PFP or TikTok banner before generating SEO or publishing.
         </div>
       )}
     </div>
