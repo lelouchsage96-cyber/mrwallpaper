@@ -186,10 +186,10 @@ export const HOUSE_ADS: HouseCreative[] = [
   },
   {
     id: "studio",
-    kicker: "Studio",
-    title: "Publish plates",
-    body: "Creators keep 80% of download share.",
-    href: "/studio",
+    kicker: "Submit",
+    title: "Share your wallpapers",
+    body: "Send us your best work for the catalogue.",
+    href: "/submit",
     tone: "from-[#32281f] via-[#1c1814] to-[#0e0c0a]",
   },
 ];

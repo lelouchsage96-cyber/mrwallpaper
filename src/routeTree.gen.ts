@@ -21,11 +21,11 @@ import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as OpsRouteImport } from './routes/ops'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
-import { Route as VersionDotjsonRouteImport } from './routes/version[.]json'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as StudioRouteImport } from './routes/studio'
 import { Route as SubmitRouteImport } from './routes/submit'
+import { Route as VersionDotjsonRouteImport } from './routes/version[.]json'
 import { Route as WallioRouteImport } from './routes/wallio'
 import { Route as ApiAnalyticsRouteImport } from './routes/api/analytics'
 import { Route as ApiOpsOriginalRouteImport } from './routes/api/ops-original'
@@ -44,6 +44,9 @@ import { Route as AppSettingsRouteImport } from './routes/app/settings'
 import { Route as AppTabletRouteImport } from './routes/app/tablet'
 import { Route as AppTasteRouteImport } from './routes/app/taste'
 import { Route as AppTrendingRouteImport } from './routes/app/trending'
+import { Route as BannerIdRouteImport } from './routes/banner.$id'
+import { Route as BannersIndexRouteImport } from './routes/banners.index'
+import { Route as BannersSlugRouteImport } from './routes/banners.$slug'
 import { Route as CategorySlugRouteImport } from './routes/category.$slug'
 import { Route as CollectionSlugRouteImport } from './routes/collection.$slug'
 import { Route as CreatorSlugRouteImport } from './routes/creator.$slug'
@@ -61,14 +64,8 @@ import { Route as OpsUsersRouteImport } from './routes/ops/users'
 import { Route as OpsWallpapersRouteImport } from './routes/ops/wallpapers'
 import { Route as PairSlugRouteImport } from './routes/pair.$slug'
 import { Route as PfpIdRouteImport } from './routes/pfp.$id'
-import { Route as BannerIdRouteImport } from './routes/banner.$id'
 import { Route as PfpsIndexRouteImport } from './routes/pfps.index'
-import { Route as BannersIndexRouteImport } from './routes/banners.index'
 import { Route as PfpsSlugRouteImport } from './routes/pfps.$slug'
-import { Route as BannersSlugRouteImport } from './routes/banners.$slug'
-import { Route as StudioIndexRouteImport } from './routes/studio/index'
-import { Route as StudioApplyRouteImport } from './routes/studio/apply'
-import { Route as StudioSubmitRouteImport } from './routes/studio/submit'
 import { Route as WallpaperIdRouteImport } from './routes/wallpaper.$id'
 import { Route as WallpapersIndexRouteImport } from './routes/wallpapers.index'
 import { Route as WallpapersSlugRouteImport } from './routes/wallpapers.$slug'
@@ -136,11 +133,6 @@ const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
   path: '/robots.txt',
   getParentRoute: () => rootRouteImport,
 } as any)
-const VersionDotjsonRoute = VersionDotjsonRouteImport.update({
-  id: '/version.json',
-  path: '/version.json',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -159,6 +151,11 @@ const StudioRoute = StudioRouteImport.update({
 const SubmitRoute = SubmitRouteImport.update({
   id: '/submit',
   path: '/submit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VersionDotjsonRoute = VersionDotjsonRouteImport.update({
+  id: '/version.json',
+  path: '/version.json',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WallioRoute = WallioRouteImport.update({
@@ -251,6 +248,21 @@ const AppTrendingRoute = AppTrendingRouteImport.update({
   path: '/trending',
   getParentRoute: () => AppRoute,
 } as any)
+const BannerIdRoute = BannerIdRouteImport.update({
+  id: '/banner/$id',
+  path: '/banner/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BannersIndexRoute = BannersIndexRouteImport.update({
+  id: '/banners/',
+  path: '/banners/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BannersSlugRoute = BannersSlugRouteImport.update({
+  id: '/banners/$slug',
+  path: '/banners/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CategorySlugRoute = CategorySlugRouteImport.update({
   id: '/category/$slug',
   path: '/category/$slug',
@@ -336,45 +348,15 @@ const PfpIdRoute = PfpIdRouteImport.update({
   path: '/pfp/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BannerIdRoute = BannerIdRouteImport.update({
-  id: '/banner/$id',
-  path: '/banner/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const PfpsIndexRoute = PfpsIndexRouteImport.update({
   id: '/pfps/',
   path: '/pfps/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BannersIndexRoute = BannersIndexRouteImport.update({
-  id: '/banners/',
-  path: '/banners/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PfpsSlugRoute = PfpsSlugRouteImport.update({
   id: '/pfps/$slug',
   path: '/pfps/$slug',
   getParentRoute: () => rootRouteImport,
-} as any)
-const BannersSlugRoute = BannersSlugRouteImport.update({
-  id: '/banners/$slug',
-  path: '/banners/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const StudioIndexRoute = StudioIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => StudioRoute,
-} as any)
-const StudioApplyRoute = StudioApplyRouteImport.update({
-  id: '/apply',
-  path: '/apply',
-  getParentRoute: () => StudioRoute,
-} as any)
-const StudioSubmitRoute = StudioSubmitRouteImport.update({
-  id: '/submit',
-  path: '/submit',
-  getParentRoute: () => StudioRoute,
 } as any)
 const WallpaperIdRoute = WallpaperIdRouteImport.update({
   id: '/wallpaper/$id',
@@ -420,11 +402,11 @@ export interface FileRoutesByFullPath {
   '/ops': typeof OpsRouteWithChildren
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
-  '/version.json': typeof VersionDotjsonRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/studio': typeof StudioRouteWithChildren
+  '/studio': typeof StudioRoute
   '/submit': typeof SubmitRoute
+  '/version.json': typeof VersionDotjsonRoute
   '/wallio': typeof WallioRoute
   '/api/analytics': typeof ApiAnalyticsRoute
   '/api/ops-original': typeof ApiOpsOriginalRoute
@@ -442,6 +424,8 @@ export interface FileRoutesByFullPath {
   '/app/tablet': typeof AppTabletRoute
   '/app/taste': typeof AppTasteRoute
   '/app/trending': typeof AppTrendingRoute
+  '/banner/$id': typeof BannerIdRoute
+  '/banners/$slug': typeof BannersSlugRoute
   '/category/$slug': typeof CategorySlugRoute
   '/collection/$slug': typeof CollectionSlugRoute
   '/creator/$slug': typeof CreatorSlugRoute
@@ -458,18 +442,13 @@ export interface FileRoutesByFullPath {
   '/ops/wallpapers': typeof OpsWallpapersRoute
   '/pair/$slug': typeof PairSlugRoute
   '/pfp/$id': typeof PfpIdRoute
-  '/banner/$id': typeof BannerIdRoute
   '/pfps/$slug': typeof PfpsSlugRoute
-  '/banners/$slug': typeof BannersSlugRoute
-  '/studio/apply': typeof StudioApplyRoute
-  '/studio/submit': typeof StudioSubmitRoute
   '/wallpaper/$id': typeof WallpaperIdRoute
   '/wallpapers/$slug': typeof WallpapersSlugRoute
   '/app/': typeof AppIndexRoute
+  '/banners/': typeof BannersIndexRoute
   '/ops/': typeof OpsIndexRoute
   '/pfps/': typeof PfpsIndexRoute
-  '/banners/': typeof BannersIndexRoute
-  '/studio/': typeof StudioIndexRoute
   '/wallpapers/': typeof WallpapersIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/media/$id': typeof ApiMediaIdRoute
@@ -486,10 +465,11 @@ export interface FileRoutesByTo {
   '/onboarding': typeof OnboardingRoute
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
-  '/version.json': typeof VersionDotjsonRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/studio': typeof StudioRoute
   '/submit': typeof SubmitRoute
+  '/version.json': typeof VersionDotjsonRoute
   '/wallio': typeof WallioRoute
   '/api/analytics': typeof ApiAnalyticsRoute
   '/api/ops-original': typeof ApiOpsOriginalRoute
@@ -507,6 +487,8 @@ export interface FileRoutesByTo {
   '/app/tablet': typeof AppTabletRoute
   '/app/taste': typeof AppTasteRoute
   '/app/trending': typeof AppTrendingRoute
+  '/banner/$id': typeof BannerIdRoute
+  '/banners/$slug': typeof BannersSlugRoute
   '/category/$slug': typeof CategorySlugRoute
   '/collection/$slug': typeof CollectionSlugRoute
   '/creator/$slug': typeof CreatorSlugRoute
@@ -523,18 +505,13 @@ export interface FileRoutesByTo {
   '/ops/wallpapers': typeof OpsWallpapersRoute
   '/pair/$slug': typeof PairSlugRoute
   '/pfp/$id': typeof PfpIdRoute
-  '/banner/$id': typeof BannerIdRoute
   '/pfps/$slug': typeof PfpsSlugRoute
-  '/banners/$slug': typeof BannersSlugRoute
-  '/studio/apply': typeof StudioApplyRoute
-  '/studio/submit': typeof StudioSubmitRoute
   '/wallpaper/$id': typeof WallpaperIdRoute
   '/wallpapers/$slug': typeof WallpapersSlugRoute
   '/app': typeof AppIndexRoute
+  '/banners': typeof BannersIndexRoute
   '/ops': typeof OpsIndexRoute
   '/pfps': typeof PfpsIndexRoute
-  '/banners': typeof BannersIndexRoute
-  '/studio': typeof StudioIndexRoute
   '/wallpapers': typeof WallpapersIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/media/$id': typeof ApiMediaIdRoute
@@ -554,11 +531,11 @@ export interface FileRoutesById {
   '/ops': typeof OpsRouteWithChildren
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
-  '/version.json': typeof VersionDotjsonRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/studio': typeof StudioRouteWithChildren
+  '/studio': typeof StudioRoute
   '/submit': typeof SubmitRoute
+  '/version.json': typeof VersionDotjsonRoute
   '/wallio': typeof WallioRoute
   '/api/analytics': typeof ApiAnalyticsRoute
   '/api/ops-original': typeof ApiOpsOriginalRoute
@@ -576,6 +553,8 @@ export interface FileRoutesById {
   '/app/tablet': typeof AppTabletRoute
   '/app/taste': typeof AppTasteRoute
   '/app/trending': typeof AppTrendingRoute
+  '/banner/$id': typeof BannerIdRoute
+  '/banners/$slug': typeof BannersSlugRoute
   '/category/$slug': typeof CategorySlugRoute
   '/collection/$slug': typeof CollectionSlugRoute
   '/creator/$slug': typeof CreatorSlugRoute
@@ -592,18 +571,13 @@ export interface FileRoutesById {
   '/ops/wallpapers': typeof OpsWallpapersRoute
   '/pair/$slug': typeof PairSlugRoute
   '/pfp/$id': typeof PfpIdRoute
-  '/banner/$id': typeof BannerIdRoute
   '/pfps/$slug': typeof PfpsSlugRoute
-  '/banners/$slug': typeof BannersSlugRoute
-  '/studio/apply': typeof StudioApplyRoute
-  '/studio/submit': typeof StudioSubmitRoute
   '/wallpaper/$id': typeof WallpaperIdRoute
   '/wallpapers/$slug': typeof WallpapersSlugRoute
   '/app/': typeof AppIndexRoute
+  '/banners/': typeof BannersIndexRoute
   '/ops/': typeof OpsIndexRoute
   '/pfps/': typeof PfpsIndexRoute
-  '/banners/': typeof BannersIndexRoute
-  '/studio/': typeof StudioIndexRoute
   '/wallpapers/': typeof WallpapersIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/media/$id': typeof ApiMediaIdRoute
@@ -624,11 +598,11 @@ export interface FileRouteTypes {
     | '/ops'
     | '/reset-password'
     | '/robots.txt'
-    | '/version.json'
     | '/settings'
     | '/sitemap.xml'
     | '/studio'
     | '/submit'
+    | '/version.json'
     | '/wallio'
     | '/api/analytics'
     | '/api/ops-original'
@@ -646,6 +620,8 @@ export interface FileRouteTypes {
     | '/app/tablet'
     | '/app/taste'
     | '/app/trending'
+    | '/banner/$id'
+    | '/banners/$slug'
     | '/category/$slug'
     | '/collection/$slug'
     | '/creator/$slug'
@@ -662,18 +638,13 @@ export interface FileRouteTypes {
     | '/ops/wallpapers'
     | '/pair/$slug'
     | '/pfp/$id'
-    | '/banner/$id'
     | '/pfps/$slug'
-    | '/banners/$slug'
-    | '/studio/apply'
-    | '/studio/submit'
     | '/wallpaper/$id'
     | '/wallpapers/$slug'
     | '/app/'
+    | '/banners/'
     | '/ops/'
     | '/pfps/'
-    | '/banners/'
-    | '/studio/'
     | '/wallpapers/'
     | '/api/auth/$'
     | '/api/media/$id'
@@ -690,10 +661,11 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/reset-password'
     | '/robots.txt'
-    | '/version.json'
     | '/settings'
     | '/sitemap.xml'
+    | '/studio'
     | '/submit'
+    | '/version.json'
     | '/wallio'
     | '/api/analytics'
     | '/api/ops-original'
@@ -711,6 +683,8 @@ export interface FileRouteTypes {
     | '/app/tablet'
     | '/app/taste'
     | '/app/trending'
+    | '/banner/$id'
+    | '/banners/$slug'
     | '/category/$slug'
     | '/collection/$slug'
     | '/creator/$slug'
@@ -727,18 +701,13 @@ export interface FileRouteTypes {
     | '/ops/wallpapers'
     | '/pair/$slug'
     | '/pfp/$id'
-    | '/banner/$id'
     | '/pfps/$slug'
-    | '/banners/$slug'
-    | '/studio/apply'
-    | '/studio/submit'
     | '/wallpaper/$id'
     | '/wallpapers/$slug'
     | '/app'
+    | '/banners'
     | '/ops'
     | '/pfps'
-    | '/banners'
-    | '/studio'
     | '/wallpapers'
     | '/api/auth/$'
     | '/api/media/$id'
@@ -757,11 +726,11 @@ export interface FileRouteTypes {
     | '/ops'
     | '/reset-password'
     | '/robots.txt'
-    | '/version.json'
     | '/settings'
     | '/sitemap.xml'
     | '/studio'
     | '/submit'
+    | '/version.json'
     | '/wallio'
     | '/api/analytics'
     | '/api/ops-original'
@@ -779,6 +748,8 @@ export interface FileRouteTypes {
     | '/app/tablet'
     | '/app/taste'
     | '/app/trending'
+    | '/banner/$id'
+    | '/banners/$slug'
     | '/category/$slug'
     | '/collection/$slug'
     | '/creator/$slug'
@@ -795,18 +766,13 @@ export interface FileRouteTypes {
     | '/ops/wallpapers'
     | '/pair/$slug'
     | '/pfp/$id'
-    | '/banner/$id'
     | '/pfps/$slug'
-    | '/banners/$slug'
-    | '/studio/apply'
-    | '/studio/submit'
     | '/wallpaper/$id'
     | '/wallpapers/$slug'
     | '/app/'
+    | '/banners/'
     | '/ops/'
     | '/pfps/'
-    | '/banners/'
-    | '/studio/'
     | '/wallpapers/'
     | '/api/auth/$'
     | '/api/media/$id'
@@ -826,15 +792,17 @@ export interface RootRouteChildren {
   OpsRoute: typeof OpsRouteWithChildren
   ResetPasswordRoute: typeof ResetPasswordRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
-  VersionDotjsonRoute: typeof VersionDotjsonRoute
   SettingsRoute: typeof SettingsRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
-  StudioRoute: typeof StudioRouteWithChildren
+  StudioRoute: typeof StudioRoute
   SubmitRoute: typeof SubmitRoute
+  VersionDotjsonRoute: typeof VersionDotjsonRoute
   WallioRoute: typeof WallioRoute
   ApiAnalyticsRoute: typeof ApiAnalyticsRoute
   ApiOpsOriginalRoute: typeof ApiOpsOriginalRoute
   ApiStudioOriginalRoute: typeof ApiStudioOriginalRoute
+  BannerIdRoute: typeof BannerIdRoute
+  BannersSlugRoute: typeof BannersSlugRoute
   CategorySlugRoute: typeof CategorySlugRoute
   CollectionSlugRoute: typeof CollectionSlugRoute
   CreatorSlugRoute: typeof CreatorSlugRoute
@@ -842,13 +810,11 @@ export interface RootRouteChildren {
   MediaSplatRoute: typeof MediaSplatRoute
   PairSlugRoute: typeof PairSlugRoute
   PfpIdRoute: typeof PfpIdRoute
-  BannerIdRoute: typeof BannerIdRoute
   PfpsSlugRoute: typeof PfpsSlugRoute
-  BannersSlugRoute: typeof BannersSlugRoute
   WallpaperIdRoute: typeof WallpaperIdRoute
   WallpapersSlugRoute: typeof WallpapersSlugRoute
-  PfpsIndexRoute: typeof PfpsIndexRoute
   BannersIndexRoute: typeof BannersIndexRoute
+  PfpsIndexRoute: typeof PfpsIndexRoute
   WallpapersIndexRoute: typeof WallpapersIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiMediaIdRoute: typeof ApiMediaIdRoute
@@ -940,13 +906,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RobotsDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/version.json': {
-      id: '/version.json'
-      path: '/version.json'
-      fullPath: '/version.json'
-      preLoaderRoute: typeof VersionDotjsonRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/settings': {
       id: '/settings'
       path: '/settings'
@@ -973,6 +932,13 @@ declare module '@tanstack/react-router' {
       path: '/submit'
       fullPath: '/submit'
       preLoaderRoute: typeof SubmitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/version.json': {
+      id: '/version.json'
+      path: '/version.json'
+      fullPath: '/version.json'
+      preLoaderRoute: typeof VersionDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/wallio': {
@@ -1101,6 +1067,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTrendingRouteImport
       parentRoute: typeof AppRoute
     }
+    '/banner/$id': {
+      id: '/banner/$id'
+      path: '/banner/$id'
+      fullPath: '/banner/$id'
+      preLoaderRoute: typeof BannerIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/banners/': {
+      id: '/banners/'
+      path: '/banners'
+      fullPath: '/banners/'
+      preLoaderRoute: typeof BannersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/banners/$slug': {
+      id: '/banners/$slug'
+      path: '/banners/$slug'
+      fullPath: '/banners/$slug'
+      preLoaderRoute: typeof BannersSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/category/$slug': {
       id: '/category/$slug'
       path: '/category/$slug'
@@ -1220,25 +1207,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PfpIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/banner/$id': {
-      id: '/banner/$id'
-      path: '/banner/$id'
-      fullPath: '/banner/$id'
-      preLoaderRoute: typeof BannerIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/pfps/': {
       id: '/pfps/'
       path: '/pfps'
       fullPath: '/pfps/'
       preLoaderRoute: typeof PfpsIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/banners/': {
-      id: '/banners/'
-      path: '/banners'
-      fullPath: '/banners/'
-      preLoaderRoute: typeof BannersIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pfps/$slug': {
@@ -1247,34 +1220,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/pfps/$slug'
       preLoaderRoute: typeof PfpsSlugRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/banners/$slug': {
-      id: '/banners/$slug'
-      path: '/banners/$slug'
-      fullPath: '/banners/$slug'
-      preLoaderRoute: typeof BannersSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/studio/': {
-      id: '/studio/'
-      path: '/'
-      fullPath: '/studio/'
-      preLoaderRoute: typeof StudioIndexRouteImport
-      parentRoute: typeof StudioRoute
-    }
-    '/studio/apply': {
-      id: '/studio/apply'
-      path: '/apply'
-      fullPath: '/studio/apply'
-      preLoaderRoute: typeof StudioApplyRouteImport
-      parentRoute: typeof StudioRoute
-    }
-    '/studio/submit': {
-      id: '/studio/submit'
-      path: '/submit'
-      fullPath: '/studio/submit'
-      preLoaderRoute: typeof StudioSubmitRouteImport
-      parentRoute: typeof StudioRoute
     }
     '/wallpaper/$id': {
       id: '/wallpaper/$id'
@@ -1387,21 +1332,6 @@ const OpsRouteChildren: OpsRouteChildren = {
 
 const OpsRouteWithChildren = OpsRoute._addFileChildren(OpsRouteChildren)
 
-interface StudioRouteChildren {
-  StudioApplyRoute: typeof StudioApplyRoute
-  StudioSubmitRoute: typeof StudioSubmitRoute
-  StudioIndexRoute: typeof StudioIndexRoute
-}
-
-const StudioRouteChildren: StudioRouteChildren = {
-  StudioApplyRoute: StudioApplyRoute,
-  StudioSubmitRoute: StudioSubmitRoute,
-  StudioIndexRoute: StudioIndexRoute,
-}
-
-const StudioRouteWithChildren =
-  StudioRoute._addFileChildren(StudioRouteChildren)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SplatRoute: SplatRoute,
@@ -1415,15 +1345,17 @@ const rootRouteChildren: RootRouteChildren = {
   OpsRoute: OpsRouteWithChildren,
   ResetPasswordRoute: ResetPasswordRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
-  VersionDotjsonRoute: VersionDotjsonRoute,
   SettingsRoute: SettingsRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
-  StudioRoute: StudioRouteWithChildren,
+  StudioRoute: StudioRoute,
   SubmitRoute: SubmitRoute,
+  VersionDotjsonRoute: VersionDotjsonRoute,
   WallioRoute: WallioRoute,
   ApiAnalyticsRoute: ApiAnalyticsRoute,
   ApiOpsOriginalRoute: ApiOpsOriginalRoute,
   ApiStudioOriginalRoute: ApiStudioOriginalRoute,
+  BannerIdRoute: BannerIdRoute,
+  BannersSlugRoute: BannersSlugRoute,
   CategorySlugRoute: CategorySlugRoute,
   CollectionSlugRoute: CollectionSlugRoute,
   CreatorSlugRoute: CreatorSlugRoute,
@@ -1431,13 +1363,11 @@ const rootRouteChildren: RootRouteChildren = {
   MediaSplatRoute: MediaSplatRoute,
   PairSlugRoute: PairSlugRoute,
   PfpIdRoute: PfpIdRoute,
-  BannerIdRoute: BannerIdRoute,
   PfpsSlugRoute: PfpsSlugRoute,
-  BannersSlugRoute: BannersSlugRoute,
   WallpaperIdRoute: WallpaperIdRoute,
   WallpapersSlugRoute: WallpapersSlugRoute,
-  PfpsIndexRoute: PfpsIndexRoute,
   BannersIndexRoute: BannersIndexRoute,
+  PfpsIndexRoute: PfpsIndexRoute,
   WallpapersIndexRoute: WallpapersIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiMediaIdRoute: ApiMediaIdRoute,

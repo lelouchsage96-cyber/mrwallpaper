@@ -17,7 +17,7 @@ import type {
   OpsUserRow,
   OpsWallpaperRow,
 } from "@/lib/types";
-import { notify } from "./studio";
+import { notify } from "./notify";
 import { notifyCollectionDrop, notifyTasteSubscribersForWallpaper, notifyWallpaperOfDay } from "./web-push-delivery";
 import { resolveOwnedThumb } from "@/lib/media";
 import { mergeMediation, type AdNetworkConfig } from "@/lib/ads";
