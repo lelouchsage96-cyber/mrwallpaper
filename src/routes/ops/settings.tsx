@@ -9,12 +9,10 @@ import {
   getOpsSession,
   getOpsSettings,
   listOpsCategories,
-  listOpsCollections,
   updateOpsCategory,
-  updateOpsCollection,
   updateOpsSettings,
 } from "@/lib/server/ops";
-import type { FeatureFlags, OpsCategoryRow, OpsCollectionRow, OpsSettings } from "@/lib/types";
+import type { FeatureFlags, OpsCategoryRow, OpsSettings } from "@/lib/types";
 import { AD_NETWORK_META, type AdNetworkConfig } from "@/lib/ads";
 import { cn } from "@/lib/utils";
 
@@ -52,7 +50,6 @@ function OpsSettingsPage() {
   const navigate = useNavigate();
   const [settings, setSettings] = useState<OpsSettings | null>(null);
   const [categories, setCategories] = useState<OpsCategoryRow[]>([]);
-  const [collections, setCollections] = useState<OpsCollectionRow[]>([]);
   const [error, setError] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [r2Account, setR2Account] = useState("");
@@ -70,14 +67,13 @@ function OpsSettingsPage() {
           void navigate({ to: "/ops" });
           return;
         }
-        return Promise.all([getOpsSettings(), listOpsCategories(), listOpsCollections()]);
+        return Promise.all([getOpsSettings(), listOpsCategories()]);
       })
       .then((res) => {
         if (!res) return;
-        const [s, c, col] = res;
+        const [s, c] = res;
         setSettings(s);
         setCategories(c.items);
-        setCollections(col.items);
         if (s.r2AccountId) setR2Account(s.r2AccountId);
         if (s.r2Bucket) setR2Bucket(s.r2Bucket);
         if (s.r2PublicUrl) setR2Public(s.r2PublicUrl);
@@ -557,35 +553,6 @@ function OpsSettingsPage() {
                   {t.ops.seoIndex}: {c.robots}
                 </button>
               </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section>
-        <h2 className="mb-3 font-display text-xl text-fg">{t.ops.collections}</h2>
-        <ul className="divide-y divide-border overflow-hidden rounded-xl bg-elevated">
-          {collections.map((c) => (
-            <li key={c.id} className="flex min-h-14 items-center justify-between gap-3 px-4">
-              <span className="text-sm text-fg">
-                {c.name}
-                <span className="ml-2 text-muted">{c.wallpaperCount}</span>
-              </span>
-              <button
-                type="button"
-                className={cn(
-                  "h-11 rounded-full px-4 text-sm",
-                  c.isVisible ? "bg-fg text-bg" : "bg-surface text-muted",
-                )}
-                onClick={async () => {
-                  await updateOpsCollection({ data: { id: c.id, isVisible: !c.isVisible } });
-                  setCollections((prev) =>
-                    prev.map((x) => (x.id === c.id ? { ...x, isVisible: !x.isVisible } : x)),
-                  );
-                }}
-              >
-                {c.isVisible ? t.ops.visible : t.ops.hidden}
-              </button>
             </li>
           ))}
         </ul>

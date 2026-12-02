@@ -41,16 +41,6 @@ export type WallpaperDetail = WallpaperCard & {
   robots: string;
 };
 
-export type WallpaperPair = {
-  id: string;
-  slug: string;
-  name: string;
-  description: string;
-  lock: WallpaperCard;
-  home: WallpaperCard;
-  suggested?: boolean;
-};
-
 export type AppNotification = {
   id: string;
   kind: string;
@@ -76,15 +66,6 @@ export type Category = {
   seoDescription: string | null;
   canonicalPath: string | null;
   robots: string;
-};
-
-export type Collection = {
-  id: string;
-  slug: string;
-  name: string;
-  description: string;
-  coverUrl: string | null;
-  wallpaperCount: number;
 };
 
 export type CreatorCard = {
@@ -151,8 +132,6 @@ export type HomePayload = {
   recent: WallpaperCard[];
   tablet: WallpaperCard[];
   categories: Category[];
-  collections: Collection[];
-  pairs: WallpaperPair[];
   creators: CreatorCard[];
   unreadCount: number;
   hasTaste: boolean;
@@ -305,14 +284,6 @@ export type OpsCategoryRow = {
   altText: string;
   canonicalPath: string;
   robots: string;
-};
-
-export type OpsCollectionRow = {
-  id: string;
-  slug: string;
-  name: string;
-  isVisible: boolean;
-  wallpaperCount: number;
 };
 
 export type OpsSettings = {

@@ -9,7 +9,6 @@ import { DevicePreview, type PreviewMode } from "@/components/device-preview";
 import { DownloadSheet } from "@/components/download-sheet";
 import { EmptyState } from "@/components/empty-state";
 import { FavoriteButton } from "@/components/favorite-button";
-import { PairCard } from "@/components/pair-card";
 import { MobileWallpaperViewer } from "@/components/mobile-wallpaper-viewer";
 import { Button } from "@/components/ui/button";
 import { WallpaperGrid } from "@/components/wallpaper-grid";
@@ -109,24 +108,18 @@ function DetailsPage() {
   const { user } = useCurrentUserState();
   const [wallpaper, setWallpaper] = useState(initial.wallpaper);
   const [related, setRelated] = useState(initial.related);
-  const [pair, setPair] = useState(initial.pair);
   const [downloadOpen, setDownloadOpen] = useState(false);
   const isPremium = false;
   const [reportOpen, setReportOpen] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [viewerQueue, setViewerQueue] = useState<Array<{ id: string; slug: string }>>([]);
   const [viewerIndex, setViewerIndex] = useState(0);
-  const [mode, setMode] = useState<PreviewMode>(
-    initial.pair && initial.wallpaper && initial.pair.home.id === initial.wallpaper.id ? "home" : "lock",
-  );
+  const [mode, setMode] = useState<PreviewMode>("lock");
 
   useEffect(() => {
     setWallpaper(initial.wallpaper);
     setRelated(initial.related);
-    setPair(initial.pair);
-    setMode(
-      initial.pair && initial.wallpaper && initial.pair.home.id === initial.wallpaper.id ? "home" : "lock",
-    );
+    setMode("lock");
     // Premium was removed, so this always resolved to false — one server
     // round-trip per wallpaper view for a constant.
   }, [id, initial]);
@@ -140,7 +133,6 @@ function DetailsPage() {
       if (cancelled || !next.wallpaper) return;
       setWallpaper(next.wallpaper);
       setRelated(next.related);
-      setPair(next.pair);
     }).catch(() => undefined);
     return () => { cancelled = true; };
   }, [id, user?.id]);
@@ -405,23 +397,6 @@ function DetailsPage() {
             </div>
           </details>
 
-          {pair ? (
-            <section className="mt-6 border-t border-border pt-6">
-              <h2 className="font-display text-xl text-fg">Matching set</h2>
-              <p className="mt-1 text-sm text-muted">
-                {pair.lock.id === wallpaper.id ? t.pairs.asLock : t.pairs.asHome}
-              </p>
-              <div className="mt-4 flex items-start gap-5">
-                <PairCard pair={pair} />
-                <a
-                  href={`/pair/${pair.slug}`}
-                  className="mt-2 inline-flex min-h-11 items-center text-sm text-muted hover:text-fg"
-                >
-                  {t.pairs.viewCombo}
-                </a>
-              </div>
-            </section>
-          ) : null}
         </div>
       </div>
 

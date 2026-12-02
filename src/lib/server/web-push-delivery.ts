@@ -404,30 +404,3 @@ export async function notifyWallpaperOfDay(input: {
   );
 }
 
-export async function notifyCollectionDrop(input: {
-  collectionId: string;
-  name: string;
-  slug: string;
-}) {
-  const sql = await getSql();
-  if (!(await notificationsFeatureEnabled(sql))) return;
-  const rows = await sql.query<{ user_id: string }>(
-    `select user_id from profiles
-     where status = 'active' and notifications_on = true`,
-  );
-  if (!rows.length) return;
-  const href = `/collection/${input.slug}`;
-  await forUsersInBatches(
-    rows.map((row) => row.user_id),
-    (userId) =>
-      createNotificationAndPush({
-        userId,
-        kind: "collection",
-        title: "New wallpaper collection",
-        body: `${input.name} is now available.`,
-        href,
-        wallpaperId: null,
-        dedupeKey: `collection:${input.collectionId}`,
-      }),
-  );
-}

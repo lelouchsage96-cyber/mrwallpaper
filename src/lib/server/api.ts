@@ -10,12 +10,8 @@ import {
   fetchCardList,
   fetchCardsByIds,
   fetchCategories,
-  fetchCollections,
   fetchDetail,
   fetchFeaturedIds,
-  fetchHomeDuos,
-  fetchPairBySlug,
-  fetchPairForWallpaper,
   fetchPfpCardList,
   fetchPfpCardsByIds,
   fetchPfpCategories,
@@ -35,7 +31,6 @@ import type {
   AppConfig,
   AppNotification,
   Category,
-  Collection,
   DownloadHistoryItem,
   DownloadRequestResult,
   ExploreMeta,
@@ -200,13 +195,7 @@ async function setting<T>(key: string, fallback: T): Promise<T> {
  */
 const notificationSeedDay = new Map<string, string>();
 
-async function ensureNotifications(
-  userId: string,
-  // The home feed has already computed the duos; take them rather than running
-  // the pairing pass a second time. Callers without them (the notifications
-  // page) fall back to computing them, which the day key keeps to once a day.
-  pairs?: Awaited<ReturnType<typeof fetchHomeDuos>>,
-) {
+async function ensureNotifications(userId: string) {
   const today = recommendationDayKey();
   if (notificationSeedDay.get(userId) === today) return;
   if (notificationSeedDay.size > 500) notificationSeedDay.clear();
@@ -232,24 +221,6 @@ async function ensureNotifications(
       ],
     );
   }
-
-  const pair = (pairs ?? (await fetchHomeDuos(userId)))[0];
-  if (pair) {
-    await sql.query(
-      `insert into notifications
-         (id, user_id, kind, title, body, wallpaper_id, href, dedupe_key)
-       values ($1, $2, 'pair', $3, 'A Lock & Home pair, composed to live together.', $4, $5, $6)
-       on conflict do nothing`,
-      [
-        crypto.randomUUID(),
-        userId,
-        pair.name,
-        pair.lock.id,
-        `/pair/${pair.slug}`,
-        `pair:${pair.id}`,
-      ],
-    );
-  }
 }
 
 export const getHomeFeed = createServerFn({ method: "GET" })
@@ -262,14 +233,13 @@ export const getHomeFeed = createServerFn({ method: "GET" })
     const none: WallpaperCard[] = [];
     const marketOn = await marketplaceEnabled();
     const creators: HomePayload["creators"] = [];
-    const [categories, collections, trendingRaw, freshRaw, tabletRaw, editorIds] =
+    const [categories, trendingRaw, freshRaw, tabletRaw, editorIds] =
       await Promise.all([
         // Categories and trending carry the page. If they fail, the database is
         // in trouble and this must throw: a hollow but "successful" payload
         // would be stored for an hour here and at the CDN, and crawlers would
         // index an empty site. The optional strips below still degrade quietly.
         fetchCategories(),
-        settle("collections", fetchCollections(), []),
         fetchCardList(userId, { order: "trending", limit: 24, device: "phone" }),
         settle("fresh", fetchCardList(userId, { order: "fresh", limit: 12, device: "phone" }), none),
         settle("tablet", fetchCardList(userId, { order: "fresh", limit: 6, device: "tablet" }), none),
@@ -287,17 +257,8 @@ export const getHomeFeed = createServerFn({ method: "GET" })
         console.error("[home] taste", err);
       }
     }
-    const [editors, pairs, recommended] = await Promise.all([
+    const [editors, recommended] = await Promise.all([
       settle("editorCards", fetchCardsByIds(editorIds, userId), none),
-      settle(
-        "duos",
-        fetchHomeDuos(
-          userId,
-          tasteIds,
-          !userId && tasteIds.length === 0 ? trendingRaw : undefined,
-        ),
-        [],
-      ),
       tasteIds.length >= 3
         ? settle(
             "recommended",
@@ -324,7 +285,7 @@ export const getHomeFeed = createServerFn({ method: "GET" })
     if (userId) {
       try {
         const sql = await getSql();
-        await ensureNotifications(userId, pairs);
+        await ensureNotifications(userId);
         // One round-trip for the three account counters this strip needs.
         const [account] = await sql.query<{
           notifications_on: boolean | number | null;
@@ -363,8 +324,6 @@ export const getHomeFeed = createServerFn({ method: "GET" })
       recent,
       tablet: tabletRaw,
       categories,
-      collections,
-      pairs,
       creators: marketOn ? creators : [],
       unreadCount,
       hasTaste,
@@ -587,30 +546,6 @@ export const getCategoryPage = createServerFn({ method: "GET" })
 
   });
 
-export const getCollectionPage = createServerFn({ method: "GET" })
-  .middleware([optionalAuthMiddleware])
-  .validator(z.object({ slug: z.string() }))
-  .handler(async ({ context, data }) => {
-    const run = async () => {
-      const collections = await fetchCollections();
-      const collection = collections.find((c) => c.slug === data.slug) ?? null;
-      if (!collection) return { collection: null, items: [] as WallpaperCard[] };
-      const sql = await getSql();
-      const ids = await sql.query<{ wallpaper_id: string }>(
-        `select wallpaper_id from collection_wallpapers
-         where collection_id = $1 order by sort_order asc`,
-        [collection.id],
-      );
-      const items = await fetchCardsByIds(
-        ids.map((r) => r.wallpaper_id),
-        context.userId,
-      );
-      return { collection, items };
-    };
-    return context.userId ? run() : cachedPublicRead(`collection:${data.slug}`, PUBLIC_READ_TTL_MS, run);
-
-  });
-
 export const getWallpaper = createServerFn({ method: "GET" })
   .middleware([optionalAuthMiddleware])
   .validator(z.object({ id: z.string() }))
@@ -619,19 +554,17 @@ export const getWallpaper = createServerFn({ method: "GET" })
     // failed. A caught failure here used to render a 404 the CDN would cache.
     const run = async () => {
     const ref = await lookupWallpaperRef(data.id);
-    if (!ref) return { wallpaper: null, related: [] as WallpaperCard[], pair: null, status: "missing" as const };
+    if (!ref) return { wallpaper: null, related: [] as WallpaperCard[], status: "missing" as const };
     if (ref.status === "removed" || ref.status === "rejected") {
-      return { wallpaper: null, related: [] as WallpaperCard[], pair: null, status: "gone" as const };
+      return { wallpaper: null, related: [] as WallpaperCard[], status: "gone" as const };
     }
     const canonical = ref.slug || ref.id;
     const detail = await fetchDetail(ref.id, context.userId);
-    if (!detail) return { wallpaper: null, related: [] as WallpaperCard[], pair: null, status: "missing" as const };
+    if (!detail) return { wallpaper: null, related: [] as WallpaperCard[], status: "missing" as const };
     const related = await fetchSimilarCards(context.userId, detail, 8);
-    const pair = await fetchPairForWallpaper(ref.id, context.userId, detail, related);
     return {
       wallpaper: detail,
       related,
-      pair,
       status: "ok" as const,
       canonicalSlug: canonical,
     };
@@ -1304,18 +1237,3 @@ export const updateNotificationPref = createServerFn({ method: "POST" })
     return { ok: true as const, on: data.on };
   });
 
-export const getPairPage = createServerFn({ method: "GET" })
-  .middleware([optionalAuthMiddleware])
-  .validator(z.object({ slug: z.string() }))
-  .handler(async ({ context, data }) => {
-    const run = async () => {
-    try {
-      return { pair: await fetchPairBySlug(data.slug, context.userId) };
-    } catch (err) {
-      console.error("[pair]", err);
-      return { pair: null };
-    }
-    };
-    return context.userId ? run() : cachedPublicRead(`pair:${data.slug}`, PUBLIC_READ_TTL_MS, run);
-
-  });

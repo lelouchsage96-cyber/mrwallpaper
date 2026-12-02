@@ -3,13 +3,10 @@ import { parseDeviceType, deviceWhere, type DeviceFilter } from "@/lib/device";
 import { asCardThumb, isLiveFormat, resolveThumb, resolvePreview } from "@/lib/media";
 import { wallpaperAlt } from "@/lib/seo";
 import { MIN_INDEXABLE_CATEGORY_SIZE } from "@/lib/seo-discovery";
-import { daySeed, mergeHomeDuos, parseDuoSlug, suggestCompanion, suggestDuos } from "@/lib/duos";
 import type {
   Category,
-  Collection,
   WallpaperCard,
   WallpaperDetail,
-  WallpaperPair,
 } from "@/lib/types";
 
 type CardRow = {
@@ -360,7 +357,6 @@ export async function fetchSimilarCards(
   type SimilarRow = CardRow & {
     same_category: boolean | number;
     shared_tags: number | string;
-    shared_collections: number | string;
     text_hits: number | string;
     keyword_match: number | string;
     similarity_score: number | string;
@@ -372,22 +368,11 @@ export async function fetchSimilarCards(
   // every approved wallpaper on every detail view — around 187 ms a call, and
   // 84% of all recorded query time on the site.
   //
-  // Trade-off: a wallpaper in a different category that shares no tag and no
-  // collection can no longer qualify on title text alone. Tag overlap is the
+  // Trade-off: a wallpaper in a different category that shares no tag can no
+  // longer qualify on title text alone. Tag overlap is the
   // dominant signal (wallpapers carry ~13 tags each), so results barely move.
   const rows = await sql.query<SimilarRow>(
-    `with source_collections as (
-       select collection_id
-       from collection_wallpapers
-       where wallpaper_id = $1
-     ),
-     collection_matches as (
-       select cw.wallpaper_id, count(*)::int as shared_collections
-       from collection_wallpapers cw
-       join source_collections sc on sc.collection_id = cw.collection_id
-       group by cw.wallpaper_id
-     ),
-     tag_matches as (
+    `with tag_matches as (
        select wt.wallpaper_id, count(*)::int as shared_tags
        from wallpaper_tags wt
        join tags t on t.id = wt.tag_id
@@ -405,7 +390,6 @@ export async function fetchSimilarCards(
          and (
            w.category_id = $2
            or exists (select 1 from tag_matches tm where tm.wallpaper_id = w.id)
-           or exists (select 1 from collection_matches cm where cm.wallpaper_id = w.id)
            or ($5 <> '' and lower(coalesce(w.primary_keyword, '')) = $5)
          )
      ),
@@ -420,7 +404,6 @@ export async function fetchSimilarCards(
        select ${CARD_SELECT}, ${fav},
               (w.category_id = $2) as same_category,
               coalesce(tm.shared_tags, 0)::int as shared_tags,
-              coalesce(cm.shared_collections, 0)::int as shared_collections,
               (
                 select count(*)::int
                 from unnest($4::text[]) as p(pattern)
@@ -442,7 +425,6 @@ export async function fetchSimilarCards(
        join wallpapers w on w.id = ca.id
        join categories c on c.id = w.category_id
        left join tag_matches tm on tm.wallpaper_id = w.id
-       left join collection_matches cm on cm.wallpaper_id = w.id
        left join candidate_tags tx on tx.wallpaper_id = w.id
      ),
      scored as (
@@ -450,7 +432,6 @@ export async function fetchSimilarCards(
               (
                 case when same_category then 35 else 0 end
                 + least(shared_tags, 3) * 28
-                + least(shared_collections, 2) * 35
                 + least(text_hits, 4) * 9
                 + keyword_match * 22
               )::int as similarity_score
@@ -460,7 +441,6 @@ export async function fetchSimilarCards(
      from scored
      order by similarity_score desc,
               shared_tags desc,
-              shared_collections desc,
               text_hits desc,
               download_count desc,
               favorite_count desc
@@ -475,13 +455,11 @@ export async function fetchSimilarCards(
   for (const row of rows) {
     const sameCategory = toBool(row.same_category);
     const sharedTags = Number(row.shared_tags) || 0;
-    const sharedCollections = Number(row.shared_collections) || 0;
     const textHits = Number(row.text_hits) || 0;
     const keywordMatch = Number(row.keyword_match) || 0;
 
     const hasStrongSignal =
       sharedTags > 0 ||
-      sharedCollections > 0 ||
       keywordMatch > 0 ||
       (sameCategory && textHits > 0) ||
       textHits >= 2;
@@ -786,40 +764,6 @@ export async function fetchPfpCategories(kind: CatalogKind = "pfp"): Promise<Cat
     }));
 }
 
-export async function fetchCollections(): Promise<Collection[]> {
-  const sql = await getSql();
-  type ColRow = {
-    id: string;
-    slug: string;
-    name: string;
-    description: string;
-    cover_url: string | null;
-    wallpaper_count: number;
-  };
-  const select = `select id, slug, name, description, cover_url,
-            (select count(*)::int from collection_wallpapers cw where cw.collection_id = collections.id) as wallpaper_count
-     from collections where is_visible = true`;
-  let list: ColRow[];
-  try {
-    list = await sql.query<ColRow>(`${select} order by sort_order asc, name asc`);
-  } catch (err) {
-    // Only a failing sort column should send us to the unsorted query. An
-    // empty collections table is a legitimate answer.
-    console.error("[db] collections", err);
-    list = await tryRows<ColRow>("collections.basic", () =>
-      sql.query<ColRow>(`${select} order by name asc`),
-    );
-  }
-  return list.map((r) => ({
-    id: r.id,
-    slug: r.slug,
-    name: r.name,
-    description: r.description,
-    coverUrl: asCardThumb(r.cover_url),
-    wallpaperCount: Number(r.wallpaper_count) || 0,
-  }));
-}
-
 export async function fetchFeaturedIds(slot: string): Promise<string[]> {
   const sql = await getSql();
   const rows = await sql.query<{ wallpaper_id: string }>(
@@ -829,165 +773,6 @@ export async function fetchFeaturedIds(slot: string): Promise<string[]> {
     [slot],
   );
   return rows.map((r) => r.wallpaper_id);
-}
-
-async function fetchCuratedPairs(userId: string | null): Promise<WallpaperPair[]> {
-  const sql = await getSql();
-  const rows = await tryRows<{
-    id: string;
-    slug: string;
-    name: string;
-    description: string;
-    lock_wallpaper_id: string;
-    home_wallpaper_id: string;
-  }>("pairs", () =>
-    sql.query(
-      `select id, slug, name, description, lock_wallpaper_id, home_wallpaper_id
-       from wallpaper_pairs
-       where is_visible is not false
-       order by sort_order asc
-       limit 12`,
-    ),
-  );
-  if (!rows.length) return [];
-  const ids = rows.flatMap((r) => [r.lock_wallpaper_id, r.home_wallpaper_id]);
-  const cards = await fetchCardsByIds(ids, userId);
-  const byId = new Map(cards.map((w) => [w.id, w]));
-  return rows
-    .map((r) => {
-      const lock = byId.get(r.lock_wallpaper_id);
-      const home = byId.get(r.home_wallpaper_id);
-      if (!lock || !home) return null;
-      return {
-        id: r.id,
-        slug: r.slug,
-        name: r.name,
-        description: r.description,
-        lock,
-        home,
-      } satisfies WallpaperPair;
-    })
-    .filter((p): p is WallpaperPair => Boolean(p));
-}
-
-export async function fetchHomeDuos(
-  userId: string | null,
-  tasteIds?: string[],
-  seedPool?: WallpaperCard[],
-): Promise<WallpaperPair[]> {
-  try {
-    const curated = await fetchCuratedPairs(userId);
-    const pool =
-      seedPool?.length
-        ? seedPool
-        : await fetchCardList(userId, {
-            order: "trending",
-            limit: 40,
-            device: "phone",
-            categoryIds: tasteIds?.length ? tasteIds : undefined,
-          });
-    const used = new Set(curated.flatMap((p) => [p.lock.id, p.home.id]));
-    const suggested = suggestDuos(pool, { count: 6, seed: daySeed("home"), used });
-    return mergeHomeDuos(curated, suggested, 6);
-  } catch (err) {
-    console.error("[db] duos", err);
-    return [];
-  }
-}
-
-export async function fetchPairForWallpaper(
-  wallpaperId: string,
-  userId: string | null,
-  source?: WallpaperCard,
-  candidatePool?: WallpaperCard[],
-): Promise<WallpaperPair | null> {
-  try {
-    const sql = await getSql();
-    const rows = await tryRows<{
-      id: string;
-      slug: string;
-      name: string;
-      description: string;
-      lock_wallpaper_id: string;
-      home_wallpaper_id: string;
-    }>("pair-for-wallpaper.curated", () =>
-      sql.query(
-        `select id, slug, name, description, lock_wallpaper_id, home_wallpaper_id
-         from wallpaper_pairs
-         where is_visible is not false
-           and (lock_wallpaper_id = $1 or home_wallpaper_id = $1)
-         order by sort_order asc
-         limit 1`,
-        [wallpaperId],
-      ),
-    );
-
-    const curated = rows[0];
-    if (curated) {
-      const cards = await fetchCardsByIds(
-        [curated.lock_wallpaper_id, curated.home_wallpaper_id],
-        userId,
-      );
-      const byId = new Map(cards.map((w) => [w.id, w]));
-      const lock = byId.get(curated.lock_wallpaper_id);
-      const home = byId.get(curated.home_wallpaper_id);
-      if (lock && home) {
-        return {
-          id: curated.id,
-          slug: curated.slug,
-          name: curated.name,
-          description: curated.description,
-          lock,
-          home,
-        };
-      }
-    }
-
-    const plate = source ?? (await fetchCardsByIds([wallpaperId], userId))[0];
-    if (!plate || plate.isLive || plate.deviceType === "tablet") return null;
-
-    // getWallpaper already loads a similarity-ranked set. Reusing it avoids
-    // two additional broad trending/category queries on every wallpaper view.
-    const pool =
-      candidatePool?.filter((w) => w.id !== plate.id) ??
-      (await fetchCardList(userId, {
-        order: "trending",
-        limit: 24,
-        device: "phone",
-        categoryId: plate.categoryId,
-      }));
-    return suggestCompanion(plate, pool);
-  } catch (err) {
-    console.error("[db] pair-for-wallpaper", err);
-    return null;
-  }
-}
-
-export async function fetchPairBySlug(slug: string, userId: string | null): Promise<WallpaperPair | null> {
-  try {
-    const curated = await fetchCuratedPairs(userId);
-    const hit = curated.find((p) => p.slug === slug);
-    if (hit) return hit;
-    const parsed = parseDuoSlug(slug);
-    if (!parsed) return null;
-    const cards = await fetchCardsByIds([parsed.lockId, parsed.homeId], userId);
-    const byId = new Map(cards.map((w) => [w.id, w]));
-    const lock = byId.get(parsed.lockId);
-    const home = byId.get(parsed.homeId);
-    if (!lock || !home) return null;
-    return {
-      id: slug,
-      slug,
-      name: `${lock.title} + ${home.title}`,
-      description: "Suggested lock and home, composed to live together.",
-      lock,
-      home,
-      suggested: true,
-    };
-  } catch (err) {
-    console.error("[db] pair", err);
-    return null;
-  }
 }
 
 export async function featureFlags(): Promise<{
@@ -1088,9 +873,6 @@ export async function recordSeoRedirect(fromPath: string, toPath: string) {
 export async function fetchSitemapEntries(): Promise<{
   wallpapers: { slug: string; updated: string; image: string; title: string }[];
   categories: { slug: string }[];
-  collections: { slug: string }[];
-  creators: { slug: string }[];
-  pairs: { slug: string }[];
 }> {
   const sql = await getSql();
   type PlateRow = {
@@ -1138,15 +920,6 @@ export async function fetchSitemapEntries(): Promise<{
       [MIN_INDEXABLE_CATEGORY_SIZE],
     ),
   );
-  const collections = await tryRows<{ slug: string }>("sitemap.collections", () =>
-    sql.query<{ slug: string }>(`select slug from collections where is_visible = true`),
-  );
-  const creators = await tryRows<{ slug: string }>("sitemap.creators", () =>
-    sql.query<{ slug: string }>(`select slug from creator_profiles where status = 'approved'`),
-  );
-  const pairs = await tryRows<{ slug: string }>("sitemap.pairs", () =>
-    sql.query<{ slug: string }>(`select slug from wallpaper_pairs where is_visible is not false`),
-  );
   return {
     wallpapers: plates.map((w) => ({
       slug: w.slug || w.id,
@@ -1162,9 +935,6 @@ export async function fetchSitemapEntries(): Promise<{
         : await tryRows<{ slug: string }>("sitemap.categories.basic", () =>
             sql.query<{ slug: string }>(`select slug from categories where is_visible = true`),
           ),
-    collections,
-    creators,
-    pairs,
   };
 }
 

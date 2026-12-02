@@ -94,7 +94,6 @@ function HomePage() {
   const fresh = (data.fresh ?? []).slice(0, 8);
   const tablet = (data.tablet ?? []).slice(0, 4);
   const categories = data.categories ?? [];
-  const collections = data.collections ?? [];
   const featuredCategories = FEATURED_CATEGORY_SLUGS.map((slug) =>
     categories.find((category) => category.slug === slug),
   ).filter((category): category is NonNullable<typeof category> => Boolean(category));
@@ -376,25 +375,6 @@ function HomePage() {
             </a>
           </div>
           <WallpaperGrid items={tablet} />
-        </section>
-      ) : null}
-
-      {collections.length > 0 ? (
-        <section className="mt-14">
-          <h2 className="font-display text-3xl text-fg">{t.home.editors}</h2>
-          <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-            {collections.map((collection) => (
-              <li key={collection.id}>
-                <a
-                  href={`/collection/${collection.slug}`}
-                  className="block rounded-lg bg-elevated px-5 py-5 shadow-[var(--shadow-border)] transition-colors hover:bg-surface"
-                >
-                  <p className="font-medium text-fg">{collection.name}</p>
-                  <p className="mt-1 text-sm text-muted">{collection.description}</p>
-                </a>
-              </li>
-            ))}
-          </ul>
         </section>
       ) : null}
 

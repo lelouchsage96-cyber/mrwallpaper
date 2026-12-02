@@ -247,7 +247,7 @@ function NotificationsPage() {
               <p className="mt-1 text-sm leading-5 text-muted">
                 {pushSubscribed
                   ? "Enabled on this device. You can receive alerts even when MrWallpaper is closed."
-                  : "Get Wallpaper of the Day, new collections, and new wallpapers from categories you follow."}
+                  : "Get Wallpaper of the Day and new wallpapers from categories you follow."}
               </p>
             </div>
           </div>

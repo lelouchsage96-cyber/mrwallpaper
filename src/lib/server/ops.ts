@@ -5,7 +5,6 @@ import { authMiddleware } from "@/lib/auth/middleware";
 import type {
   FeatureFlags,
   OpsCategoryRow,
-  OpsCollectionRow,
   OpsFeaturedRow,
   OpsOverview,
   OpsReportRow,
@@ -17,7 +16,7 @@ import type {
   OpsWallpaperRow,
 } from "@/lib/types";
 import { notify } from "./notify";
-import { notifyCollectionDrop, notifyTasteSubscribersForWallpaper, notifyWallpaperOfDay } from "./web-push-delivery";
+import { notifyTasteSubscribersForWallpaper, notifyWallpaperOfDay } from "./web-push-delivery";
 import { resolveOwnedThumb } from "@/lib/media";
 import { mergeMediation, type AdNetworkConfig } from "@/lib/ads";
 import { parseDeviceType } from "@/lib/device";
@@ -933,59 +932,6 @@ export const updateOpsCategory = createServerFn({ method: "POST" })
     }
     if (data.robots) {
       await sql.query(`update categories set robots = $1 where id = $2`, [data.robots, data.id]);
-    }
-    return { ok: true as const };
-  });
-
-export const listOpsCollections = createServerFn({ method: "GET" })
-  .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<{ items: OpsCollectionRow[] }> => {
-    await requireOps(context.userId, true);
-    const sql = await getSql();
-    const rows = await sql.query<{
-      id: string;
-      slug: string;
-      name: string;
-      is_visible: boolean | number;
-      wallpaper_count: number;
-    }>(
-      `select id, slug, name, is_visible,
-              (select count(*)::int from collection_wallpapers cw
-                where cw.collection_id = collections.id) as wallpaper_count
-       from collections order by created_at asc`,
-    );
-    return {
-      items: rows.map((r) => ({
-        id: r.id,
-        slug: r.slug,
-        name: r.name,
-        isVisible: toBool(r.is_visible),
-        wallpaperCount: Number(r.wallpaper_count) || 0,
-      })),
-    };
-  });
-
-export const updateOpsCollection = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(z.object({ id: z.string(), isVisible: z.boolean() }))
-  .handler(async ({ context, data }) => {
-    await requireOps(context.userId, true);
-    const sql = await getSql();
-    const before = await sql.query<{ name: string; slug: string; is_visible: boolean | number }>(
-      `select name, slug, is_visible from collections where id = $1 limit 1`,
-      [data.id],
-    );
-    await sql.query(`update collections set is_visible = $1 where id = $2`, [
-      data.isVisible,
-      data.id,
-    ]);
-    const collection = before[0];
-    if (data.isVisible && collection && !toBool(collection.is_visible)) {
-      await notifyCollectionDrop({
-        collectionId: data.id,
-        name: collection.name,
-        slug: collection.slug,
-      }).catch((error) => console.error("[push] collection", error));
     }
     return { ok: true as const };
   });

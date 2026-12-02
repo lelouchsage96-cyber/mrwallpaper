@@ -17,8 +17,6 @@ const PAGES = {
   banner: "/banner/sunset",
   landing: "/",
   about: "/about",
-  collection: "/collection/summer",
-  pair: "/pair/sunrise-duo",
 } as const;
 
 test("pages map to the right section", () => {
@@ -26,8 +24,6 @@ test("pages map to the right section", () => {
   assert.equal(siteSectionFor(PAGES.appExplore), "app");
   assert.equal(siteSectionFor(PAGES.catalogue), "wallpapers");
   assert.equal(siteSectionFor(PAGES.wallpaper), "wallpapers");
-  assert.equal(siteSectionFor(PAGES.collection), "wallpapers");
-  assert.equal(siteSectionFor(PAGES.pair), "wallpapers");
   assert.equal(siteSectionFor(PAGES.pfp), "pfps");
   assert.equal(siteSectionFor(PAGES.pfpCategory), "pfps");
   assert.equal(siteSectionFor(PAGES.banner), "banners");
@@ -39,7 +35,6 @@ test("look-alike paths are not swallowed by a section", () => {
   assert.equal(siteSectionFor("/application"), "other");
   assert.equal(siteSectionFor("/pfpsx"), "other");
   assert.equal(siteSectionFor("/bannerz"), "other");
-  assert.equal(siteSectionFor("/collections"), "other");
 });
 
 test("Home opens the app home from every page", () => {
@@ -49,7 +44,7 @@ test("Home opens the app home from every page", () => {
 });
 
 test("Explore opens the Explore page, except inside the wallpaper catalogue", () => {
-  for (const page of [PAGES.catalogue, PAGES.category, PAGES.wallpaper, PAGES.collection, PAGES.pair]) {
+  for (const page of [PAGES.catalogue, PAGES.category, PAGES.wallpaper]) {
     assert.equal(navHref(page, "/app/explore"), "/wallpapers", `Explore from ${page}`);
   }
   for (const page of [
@@ -82,8 +77,6 @@ test("exactly the right tab is highlighted", () => {
     [PAGES.appFavorites]: "/app/favorites",
     [PAGES.catalogue]: "/app/explore",
     [PAGES.wallpaper]: "/app/explore",
-    [PAGES.collection]: "/app/explore",
-    [PAGES.pair]: "/app/explore",
     [PAGES.pfps]: "/pfps",
     [PAGES.pfp]: "/pfps",
     [PAGES.banners]: "/banners",
