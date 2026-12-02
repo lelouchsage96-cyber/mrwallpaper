@@ -66,6 +66,7 @@ import { Route as PairSlugRouteImport } from './routes/pair.$slug'
 import { Route as PfpIdRouteImport } from './routes/pfp.$id'
 import { Route as PfpsIndexRouteImport } from './routes/pfps.index'
 import { Route as PfpsSlugRouteImport } from './routes/pfps.$slug'
+import { Route as StudioSplatRouteImport } from './routes/studio/$'
 import { Route as WallpaperIdRouteImport } from './routes/wallpaper.$id'
 import { Route as WallpapersIndexRouteImport } from './routes/wallpapers.index'
 import { Route as WallpapersSlugRouteImport } from './routes/wallpapers.$slug'
@@ -358,6 +359,11 @@ const PfpsSlugRoute = PfpsSlugRouteImport.update({
   path: '/pfps/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StudioSplatRoute = StudioSplatRouteImport.update({
+  id: '/$',
+  path: '/$',
+  getParentRoute: () => StudioRoute,
+} as any)
 const WallpaperIdRoute = WallpaperIdRouteImport.update({
   id: '/wallpaper/$id',
   path: '/wallpaper/$id',
@@ -404,7 +410,7 @@ export interface FileRoutesByFullPath {
   '/robots.txt': typeof RobotsDottxtRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/studio': typeof StudioRoute
+  '/studio': typeof StudioRouteWithChildren
   '/submit': typeof SubmitRoute
   '/version.json': typeof VersionDotjsonRoute
   '/wallio': typeof WallioRoute
@@ -443,6 +449,7 @@ export interface FileRoutesByFullPath {
   '/pair/$slug': typeof PairSlugRoute
   '/pfp/$id': typeof PfpIdRoute
   '/pfps/$slug': typeof PfpsSlugRoute
+  '/studio/$': typeof StudioSplatRoute
   '/wallpaper/$id': typeof WallpaperIdRoute
   '/wallpapers/$slug': typeof WallpapersSlugRoute
   '/app/': typeof AppIndexRoute
@@ -467,7 +474,7 @@ export interface FileRoutesByTo {
   '/robots.txt': typeof RobotsDottxtRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/studio': typeof StudioRoute
+  '/studio': typeof StudioRouteWithChildren
   '/submit': typeof SubmitRoute
   '/version.json': typeof VersionDotjsonRoute
   '/wallio': typeof WallioRoute
@@ -506,6 +513,7 @@ export interface FileRoutesByTo {
   '/pair/$slug': typeof PairSlugRoute
   '/pfp/$id': typeof PfpIdRoute
   '/pfps/$slug': typeof PfpsSlugRoute
+  '/studio/$': typeof StudioSplatRoute
   '/wallpaper/$id': typeof WallpaperIdRoute
   '/wallpapers/$slug': typeof WallpapersSlugRoute
   '/app': typeof AppIndexRoute
@@ -533,7 +541,7 @@ export interface FileRoutesById {
   '/robots.txt': typeof RobotsDottxtRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/studio': typeof StudioRoute
+  '/studio': typeof StudioRouteWithChildren
   '/submit': typeof SubmitRoute
   '/version.json': typeof VersionDotjsonRoute
   '/wallio': typeof WallioRoute
@@ -572,6 +580,7 @@ export interface FileRoutesById {
   '/pair/$slug': typeof PairSlugRoute
   '/pfp/$id': typeof PfpIdRoute
   '/pfps/$slug': typeof PfpsSlugRoute
+  '/studio/$': typeof StudioSplatRoute
   '/wallpaper/$id': typeof WallpaperIdRoute
   '/wallpapers/$slug': typeof WallpapersSlugRoute
   '/app/': typeof AppIndexRoute
@@ -639,6 +648,7 @@ export interface FileRouteTypes {
     | '/pair/$slug'
     | '/pfp/$id'
     | '/pfps/$slug'
+    | '/studio/$'
     | '/wallpaper/$id'
     | '/wallpapers/$slug'
     | '/app/'
@@ -702,6 +712,7 @@ export interface FileRouteTypes {
     | '/pair/$slug'
     | '/pfp/$id'
     | '/pfps/$slug'
+    | '/studio/$'
     | '/wallpaper/$id'
     | '/wallpapers/$slug'
     | '/app'
@@ -767,6 +778,7 @@ export interface FileRouteTypes {
     | '/pair/$slug'
     | '/pfp/$id'
     | '/pfps/$slug'
+    | '/studio/$'
     | '/wallpaper/$id'
     | '/wallpapers/$slug'
     | '/app/'
@@ -794,7 +806,7 @@ export interface RootRouteChildren {
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SettingsRoute: typeof SettingsRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
-  StudioRoute: typeof StudioRoute
+  StudioRoute: typeof StudioRouteWithChildren
   SubmitRoute: typeof SubmitRoute
   VersionDotjsonRoute: typeof VersionDotjsonRoute
   WallioRoute: typeof WallioRoute
@@ -1221,6 +1233,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PfpsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/studio/$': {
+      id: '/studio/$'
+      path: '/$'
+      fullPath: '/studio/$'
+      preLoaderRoute: typeof StudioSplatRouteImport
+      parentRoute: typeof StudioRoute
+    }
     '/wallpaper/$id': {
       id: '/wallpaper/$id'
       path: '/wallpaper/$id'
@@ -1332,6 +1351,17 @@ const OpsRouteChildren: OpsRouteChildren = {
 
 const OpsRouteWithChildren = OpsRoute._addFileChildren(OpsRouteChildren)
 
+interface StudioRouteChildren {
+  StudioSplatRoute: typeof StudioSplatRoute
+}
+
+const StudioRouteChildren: StudioRouteChildren = {
+  StudioSplatRoute: StudioSplatRoute,
+}
+
+const StudioRouteWithChildren =
+  StudioRoute._addFileChildren(StudioRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SplatRoute: SplatRoute,
@@ -1347,7 +1377,7 @@ const rootRouteChildren: RootRouteChildren = {
   RobotsDottxtRoute: RobotsDottxtRoute,
   SettingsRoute: SettingsRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
-  StudioRoute: StudioRoute,
+  StudioRoute: StudioRouteWithChildren,
   SubmitRoute: SubmitRoute,
   VersionDotjsonRoute: VersionDotjsonRoute,
   WallioRoute: WallioRoute,

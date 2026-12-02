@@ -73,7 +73,7 @@ test("sitemap hub paths are real device hubs, excluding the duplicate /wallpaper
 
 test("sitemap static pages are indexable routes and include the FAQ", () => {
   assert.ok((SITEMAP_STATIC_PATHS as readonly string[]).includes("/faq"));
-  const legal = readFileSync(new URL("../routes/legal.$slug.tsx", import.meta.url), "utf8");
+  const legal = readFileSync(new URL("./legal-pages.ts", import.meta.url), "utf8");
   for (const path of SITEMAP_STATIC_PATHS.filter((p) => p.startsWith("/legal/"))) {
     const key = path.replace("/legal/", "");
     assert.match(legal, new RegExp(`\\n  ${key}: \\{`), `${key} missing from legal pages`);
