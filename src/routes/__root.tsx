@@ -7,6 +7,8 @@ import { ActionToastViewport } from "@/components/action-toast";
 import { NotFoundPage } from "@/components/not-found-page";
 import { ThemeProvider } from "@/components/theme-provider";
 import { BOOT_SCRIPT } from "@/lib/boot-script";
+import { ConsentBanner } from "@/components/consent-banner";
+import { CONSENT_HEAD_SCRIPT } from "@/lib/consent";
 import { AppErrorComponent } from "@/lib/error-component";
 import appCss from "../styles.css?url";
 
@@ -42,6 +44,8 @@ export const Route = createRootRoute({
     if (seo.gscVerification) meta.push({ name: "google-site-verification", content: seo.gscVerification });
     const scripts: Array<Record<string, string>> = [];
     if (seo.gaId) {
+      // Consent Mode defaults must be queued before gtag('config').
+      scripts.push({ children: CONSENT_HEAD_SCRIPT });
       scripts.push({ async: "true", src: `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(seo.gaId)}` });
       scripts.push({ children: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}window.gtag=gtag;gtag('js',new Date());gtag('config','${seo.gaId}',{anonymize_ip:true,send_page_view:false});` });
     }
@@ -93,7 +97,7 @@ function RootDocument() {
     <html lang="en" className="dark antialiased" suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: PWA_BOOT_SCRIPT }} /><script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} /><HeadContent /></head>
       <body className="min-h-dvh bg-bg text-fg">
-        <AuthProvider><ThemeProvider><AnalyticsRouteTracker /><NavigationProgress /><Outlet /><ActionToastViewport /><AppUpdatePrompt /></ThemeProvider></AuthProvider>
+        <AuthProvider><ThemeProvider><AnalyticsRouteTracker /><NavigationProgress /><Outlet /><ActionToastViewport /><AppUpdatePrompt /><ConsentBanner /></ThemeProvider></AuthProvider>
         <Scripts />
       </body>
     </html>

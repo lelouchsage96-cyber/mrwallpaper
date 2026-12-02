@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useRouterState } from "@tanstack/react-router";
+import { CONSENT_EVENT } from "@/lib/consent";
+import { pixelPageView, pixelWallpaperDownload } from "@/lib/meta-pixel";
 
 export type ClientAnalyticsEvent =
   | "page_view"
@@ -194,8 +196,12 @@ export function trackEvent(eventName: ClientAnalyticsEvent, data: EventData = {}
     }
   }
 
+  // GA4 name for a completed wallpaper/PFP/banner save. The first-party table
+  // and Vercel keep the historical "download" name so existing reports hold.
+  const gaEventName = eventName === "download" ? "wallpaper_download" : eventName;
+
   try {
-    window.gtag?.("event", eventName, {
+    window.gtag?.("event", gaEventName, {
       page_path: `${window.location.pathname}${window.location.search}`,
       page_location: window.location.href,
       page_title: document.title,
@@ -209,6 +215,14 @@ export function trackEvent(eventName: ClientAnalyticsEvent, data: EventData = {}
     });
   } catch {
     // GA is optional.
+  }
+
+  if (eventName === "download" && data.wallpaperId) {
+    const contentType = data.metadata?.content_type;
+    pixelWallpaperDownload({
+      wallpaperId: data.wallpaperId,
+      contentType: typeof contentType === "string" ? contentType : "wallpaper",
+    });
   }
 
   if (eventName !== "page_view") {
@@ -243,6 +257,7 @@ export function AnalyticsRouteTracker() {
     previous.current = key;
 
     trackEvent("page_view");
+    pixelPageView(pathname);
 
     const params = new URLSearchParams(location.searchStr || "");
     const campaignSource = params.get("utm_source")?.trim();
@@ -277,6 +292,18 @@ export function AnalyticsRouteTracker() {
 
     if (pathname === "/app" || pathname === "/app/") trackEvent("open_app");
   }, [location.pathname, location.searchStr]);
+
+  // Visitors who must opt in get no pixel PageView on landing. When they
+  // accept, count the page they are on once.
+  useEffect(() => {
+    const onConsent = (event: Event) => {
+      if ((event as CustomEvent<string>).detail !== "granted") return;
+      if (window.location.pathname.startsWith("/ops")) return;
+      pixelPageView(window.location.pathname);
+    };
+    window.addEventListener(CONSENT_EVENT, onConsent);
+    return () => window.removeEventListener(CONSENT_EVENT, onConsent);
+  }, []);
 
   return null;
 }

@@ -160,10 +160,15 @@ export function DownloadSheet({
   void accessType;
   void isPremiumUser;
 
+  // Called only after the file was saved or handed to the share sheet, never
+  // when the request fails, is rate limited or the share sheet is cancelled.
+  // GA4 receives this as `wallpaper_download` (see analytics.ts).
   function recordDownload(delivery: "ios" | "mobile" | "browser", live = false, pack = false) {
+    const path = typeof window !== "undefined" ? window.location.pathname : "";
+    const contentType = path.startsWith("/pfp") ? "pfp" : path.startsWith("/banner") || variant === "banner" ? "banner" : "wallpaper";
     trackEvent("download", {
       wallpaperId,
-      metadata: { device: deviceType, live, pack, delivery },
+      metadata: { device: deviceType, live, pack, delivery, content_type: contentType },
     });
   }
 

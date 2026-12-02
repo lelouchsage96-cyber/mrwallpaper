@@ -1,6 +1,7 @@
 import { Instagram } from "lucide-react";
 import { trackEvent } from "@/lib/analytics";
 import { brand } from "@/lib/brand";
+import { reopenConsentChoices } from "@/lib/consent";
 
 function XIcon({ className = "size-5" }: { className?: string }) {
   return (
@@ -51,6 +52,7 @@ export function SiteFooter({ faqHref = "/faq" }: { faqHref?: string }) {
 
           <span className="flex flex-wrap gap-x-5 gap-y-0 sm:border-l sm:border-border sm:px-4">
             <a href={brand.legal.privacy} className={footerLinkClass}>Privacy</a>
+            <button type="button" onClick={reopenConsentChoices} className={footerLinkClass}>Privacy choices</button>
             <a href={brand.legal.terms} className={footerLinkClass}>Terms</a>
             <a href={brand.legal.copyright} className={footerLinkClass}>Copyright</a>
             <a href={brand.legal.guidelines} className={footerLinkClass}>Guidelines</a>
