@@ -17,7 +17,7 @@ import appCss from "../styles.css?url";
 const PUBLIC_SEO = {
   gaId: "G-MJHJ2F7NLL",
   gscVerification: "",
-  ogImage: "/og.jpg",
+  ogImage: "/og-v2.jpg",
 } as const;
 
 export const Route = createRootRoute({

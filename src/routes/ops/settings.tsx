@@ -233,7 +233,7 @@ function OpsSettingsPage() {
           <Input
             className="mt-2"
             defaultValue={settings.ogImage}
-            placeholder="/og.jpg"
+            placeholder="/og-v2.jpg"
             onBlur={(e) => void save({ ogImage: e.target.value })}
           />
         </label>
