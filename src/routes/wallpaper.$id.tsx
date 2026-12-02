@@ -16,7 +16,7 @@ import { WallpaperGrid } from "@/components/wallpaper-grid";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { designedFor, isLandscape, orientationOf } from "@/lib/device";
 import { t } from "@/lib/i18n/en";
-import { brand } from "@/lib/brand";
+import { brand, HOME_PATH } from "@/lib/brand";
 import {
   breadcrumbJsonLd,
   categoryPath,
@@ -265,7 +265,7 @@ function DetailsPage() {
         <div className="mt-3 hidden lg:block">
           <Breadcrumbs
             items={[
-              { name: "Home", href: "/app" },
+              { name: "Home", href: HOME_PATH },
               { name: wallpaper.categoryName, href: categoryPath(wallpaper.categorySlug) },
               { name: wallpaper.title },
             ]}

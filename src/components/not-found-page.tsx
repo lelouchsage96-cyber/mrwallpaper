@@ -1,5 +1,5 @@
 import { MwMark } from "@/components/mw-mark";
-import { brand } from "@/lib/brand";
+import { brand, HOME_PATH } from "@/lib/brand";
 import { noindexHead } from "@/lib/seo";
 
 export function notFoundHead() {
@@ -18,7 +18,7 @@ export function NotFoundPage() {
         That wallpaper or collection isn’t here. It may have been removed, or the link is out of date.
       </p>
       <div className="mt-8 flex flex-wrap justify-center gap-3">
-        <a href="/" className="grid h-11 place-items-center rounded-full bg-fg px-4 text-sm font-medium text-bg">
+        <a href={HOME_PATH} className="grid h-11 place-items-center rounded-full bg-fg px-4 text-sm font-medium text-bg">
           Home
         </a>
         <a href="/wallpapers" className="grid h-11 place-items-center rounded-full bg-elevated px-4 text-sm text-fg">

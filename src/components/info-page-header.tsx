@@ -1,10 +1,11 @@
 import { ArrowLeft } from "lucide-react";
+import { HOME_PATH } from "@/lib/brand";
 
 export function InfoPageHeader({
   eyebrow,
   title,
   description,
-  backHref = "/",
+  backHref = HOME_PATH,
   backLabel = "Home",
 }: {
   eyebrow: string;

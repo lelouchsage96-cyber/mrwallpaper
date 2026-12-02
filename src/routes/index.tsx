@@ -6,9 +6,10 @@ import type { WallpaperCard } from "@/lib/types";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { ArrowRight, Heart, Search } from "lucide-react";
 import { SiteFooter } from "@/components/site-footer";
+import { BottomNav } from "@/components/bottom-nav";
 import { WallpaperGrid } from "@/components/wallpaper-grid";
 import { MwMark } from "@/components/mw-mark";
-import { brand } from "@/lib/brand";
+import { brand, HOME_PATH } from "@/lib/brand";
 import { t } from "@/lib/i18n/en";
 import { categoryPreview } from "@/lib/media";
 import {
@@ -128,7 +129,8 @@ function HomePage() {
     "inline-flex min-h-11 items-center gap-1 text-sm text-muted transition-colors hover:text-fg";
 
   return (
-    <main className="mx-auto max-w-7xl px-4 pb-20 pt-[calc(env(safe-area-inset-top)+1.5rem)] lg:pt-8">
+    <>
+    <main className="mx-auto max-w-7xl px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1.5rem)] lg:pb-20 lg:pt-8">
       <header className="flex items-center justify-between gap-3">
         <a href="/" className="flex min-h-11 items-center gap-2">
           <MwMark className="size-9" />
@@ -141,19 +143,26 @@ function HomePage() {
           >
             Banners
           </a>
+          {/* On phones the bottom bar already has PFPs and Favorites. */}
           <a
             href="/pfps"
-            className="grid h-11 place-items-center rounded-full bg-elevated px-3.5 text-sm text-fg transition-colors hover:bg-surface sm:px-4"
+            className="hidden h-11 place-items-center rounded-full bg-elevated px-4 text-sm text-fg transition-colors hover:bg-surface sm:grid"
           >
             PFPs
           </a>
-          {/* Favorites, sign-in and settings live in the app; browsing stays on the public catalogue. */}
           <a
             href="/app/favorites"
             aria-label="Favorites"
-            className="grid size-11 place-items-center rounded-full bg-elevated text-fg transition-colors hover:bg-surface"
+            className="hidden size-11 place-items-center rounded-full bg-elevated text-fg transition-colors hover:bg-surface sm:grid"
           >
             <Heart className="size-4" aria-hidden="true" />
+          </a>
+          {/* /app is the home screen: favorites, sign-in, settings and the full app. */}
+          <a
+            href={HOME_PATH}
+            className="grid h-11 place-items-center rounded-full bg-fg px-4 text-sm font-medium text-bg transition-opacity hover:opacity-90"
+          >
+            Open app
           </a>
         </div>
       </header>
@@ -391,5 +400,7 @@ function HomePage() {
 
       <SiteFooter />
     </main>
+    <BottomNav />
+    </>
   );
 }

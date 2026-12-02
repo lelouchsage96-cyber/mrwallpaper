@@ -8,7 +8,7 @@ import { DownloadSheet } from "@/components/download-sheet";
 import { SiteFooter } from "@/components/site-footer";
 import { Button } from "@/components/ui/button";
 import { tileRects } from "@/lib/banner-tiles";
-import { brand } from "@/lib/brand";
+import { brand, HOME_PATH } from "@/lib/brand";
 import { PUBLIC_DOCUMENT_CACHE } from "@/lib/cache-headers";
 import {
   bannerCategoryPath,
@@ -99,7 +99,7 @@ function BannerPage() {
       <main className="mx-auto max-w-6xl px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:pb-20 lg:pt-6">
         <Breadcrumbs
           items={[
-            { name: "Home", href: "/" },
+            { name: "Home", href: HOME_PATH },
             { name: "TikTok banners", href: "/banners" },
             { name: banner.categoryName, href: bannerCategoryPath(banner.categorySlug) },
             { name: banner.title },
