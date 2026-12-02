@@ -947,9 +947,12 @@ export const requestDownload = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }): Promise<DownloadRequestResult> => {
     const userId = context.userId;
+    // Wallpapers, PFPs and banners share the download flow; each lookup only
+    // matches its own kind, so try all three.
     const detail =
       (await fetchDetail(data.wallpaperId, userId)) ??
-      (await fetchPfpDetail(data.wallpaperId, userId));
+      (await fetchPfpDetail(data.wallpaperId, userId)) ??
+      (await fetchPfpDetail(data.wallpaperId, userId, "banner"));
     if (!detail) return { status: "error", message: "Not found" };
 
     const sql = await getSql();
