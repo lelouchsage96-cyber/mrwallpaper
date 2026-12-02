@@ -16,7 +16,8 @@ export function BannerGrid({ items, eager = 0 }: { items: WallpaperCard[]; eager
             href={bannerPath(banner.slug || banner.id)}
             className="group block overflow-hidden rounded-[18px] bg-elevated ring-1 ring-border/70 transition-[transform,box-shadow] duration-200 lg:hover:-translate-y-0.5 lg:hover:ring-fg/20"
           >
-            <div className="aspect-[27/16] overflow-hidden">
+            {/* Banners vary from about 1.5:1 to 3:1; show each one whole rather than cropped. */}
+            <div className="aspect-[2/1] overflow-hidden bg-black/40">
               <LazyImage
                 src={sharp || source}
                 fallback={banner.thumbnailUrl}
@@ -25,7 +26,7 @@ export function BannerGrid({ items, eager = 0 }: { items: WallpaperCard[]; eager
                 height={banner.height}
                 sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
                 priority={index < eager}
-                className="size-full object-cover transition-transform duration-300 ease-out lg:group-hover:scale-[1.02]"
+                className="size-full object-contain transition-transform duration-300 ease-out lg:group-hover:scale-[1.02]"
               />
             </div>
             <div className="flex min-h-12 items-center justify-between gap-3 px-3.5 py-2.5">

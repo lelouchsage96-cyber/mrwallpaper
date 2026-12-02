@@ -140,6 +140,15 @@ function PfpIndexPage() {
       <DesktopNav />
       <main className="mx-auto max-w-7xl px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:pb-20 lg:px-6 lg:pt-5 xl:px-8">
       <h1 className="font-display text-3xl text-fg lg:hidden">PFPs</h1>
+      <a
+        href="/banners"
+        className="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-xl bg-elevated px-4 text-sm text-fg ring-1 ring-border transition-colors hover:bg-surface lg:mt-4"
+      >
+        <span>
+          Matching your profile? <span className="text-muted">Get a TikTok banner too.</span>
+        </span>
+        <span className="shrink-0 font-medium">TikTok banners →</span>
+      </a>
 
       <div className="sticky top-[env(safe-area-inset-top)] z-30 -mx-4 mt-4 border-y border-border/60 bg-bg/94 px-4 py-3 backdrop-blur-xl lg:hidden">
         <form action="/pfps" method="get">
