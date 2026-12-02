@@ -633,7 +633,6 @@ export const getOpsSettings = createServerFn({ method: "GET" })
     const storedFlags = parseJson<FeatureFlags>(map.get("feature_flags"), {
       creator_marketplace_enabled: false,
       premium_enabled: false,
-      rewarded_downloads_enabled: true,
       notifications_enabled: false,
       recommendations_enabled: true,
       lifetime_purchase_enabled: false,
@@ -644,18 +643,12 @@ export const getOpsSettings = createServerFn({ method: "GET" })
       premium_enabled: false,
       lifetime_purchase_enabled: false,
     };
-    const mode = parseJson<string>(map.get("free_download_mode"), "direct");
     const backend = await storageBackend();
     const r2 = await r2Config();
     const seo = await readSeoSettings();
     return {
-      freeDownloadMode: mode === "direct" ? "direct" : "rewarded_ad",
       maintenanceMode: parseJson<boolean>(map.get("maintenance_mode"), false),
       adsEnabled: parseJson<boolean>(map.get("ads_enabled"), false),
-      rewardedDownloadsEnabled: parseJson<boolean>(
-        map.get("rewarded_downloads_enabled"),
-        true,
-      ),
       dailyDownloadLimit: Number(parseJson<number>(map.get("daily_download_limit"), 40)),
       creatorSharePercent: Number(parseJson<number>(map.get("creator_share_percent"), 80)),
       platformSharePercent: Number(parseJson<number>(map.get("platform_share_percent"), 20)),
@@ -665,7 +658,6 @@ export const getOpsSettings = createServerFn({ method: "GET" })
       adsenseFeedSlot: parseJson<string>(map.get("adsense_feed_slot"), ""),
       adsenseAnchorSlot: parseJson<string>(map.get("adsense_anchor_slot"), ""),
       displayEcpm: Number(parseJson<number>(map.get("ads_display_ecpm"), 4.5)),
-      rewardedEcpm: Number(parseJson<number>(map.get("ads_rewarded_ecpm"), 14)),
       mediation: mergeMediation(parseJson(map.get("ad_mediation"), [])),
       storageBackend: backend,
       supabaseUrl: supabaseProjectUrl(),
@@ -686,16 +678,13 @@ export const updateOpsSettings = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(
     z.object({
-      freeDownloadMode: z.enum(["direct", "rewarded_ad"]).optional(),
       maintenanceMode: z.boolean().optional(),
       adsEnabled: z.boolean().optional(),
-      rewardedDownloadsEnabled: z.boolean().optional(),
       dailyDownloadLimit: z.number().int().min(1).max(500).optional(),
       featureFlags: z
         .object({
           creator_marketplace_enabled: z.boolean(),
           premium_enabled: z.boolean(),
-          rewarded_downloads_enabled: z.boolean(),
           notifications_enabled: z.boolean(),
           recommendations_enabled: z.boolean(),
           lifetime_purchase_enabled: z.boolean(),
@@ -706,7 +695,6 @@ export const updateOpsSettings = createServerFn({ method: "POST" })
       adsenseFeedSlot: z.string().max(40).optional(),
       adsenseAnchorSlot: z.string().max(40).optional(),
       displayEcpm: z.number().min(0).max(200).optional(),
-      rewardedEcpm: z.number().min(0).max(200).optional(),
       mediation: z
         .array(
           z.object({
@@ -720,7 +708,6 @@ export const updateOpsSettings = createServerFn({ method: "POST" })
             bannerUnit: z.string(),
             feedUnit: z.string(),
             anchorUnit: z.string(),
-            rewardedUnit: z.string(),
           }),
         )
         .optional(),
@@ -739,12 +726,8 @@ export const updateOpsSettings = createServerFn({ method: "POST" })
         [JSON.stringify(value), key],
       );
     }
-    if (data.freeDownloadMode) await put("free_download_mode", data.freeDownloadMode);
     if (data.maintenanceMode !== undefined) await put("maintenance_mode", data.maintenanceMode);
     if (data.adsEnabled !== undefined) await put("ads_enabled", data.adsEnabled);
-    if (data.rewardedDownloadsEnabled !== undefined) {
-      await put("rewarded_downloads_enabled", data.rewardedDownloadsEnabled);
-    }
     if (data.dailyDownloadLimit !== undefined) await put("daily_download_limit", data.dailyDownloadLimit);
     if (data.featureFlags) {
       await put("feature_flags", {
@@ -759,7 +742,6 @@ export const updateOpsSettings = createServerFn({ method: "POST" })
     if (data.adsenseFeedSlot !== undefined) await put("adsense_feed_slot", data.adsenseFeedSlot.trim());
     if (data.adsenseAnchorSlot !== undefined) await put("adsense_anchor_slot", data.adsenseAnchorSlot.trim());
     if (data.displayEcpm !== undefined) await put("ads_display_ecpm", data.displayEcpm);
-    if (data.rewardedEcpm !== undefined) await put("ads_rewarded_ecpm", data.rewardedEcpm);
     if (data.mediation) {
       const mediation = mergeMediation(data.mediation);
       await put("ad_mediation", mediation);

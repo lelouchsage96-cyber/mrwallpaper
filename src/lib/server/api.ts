@@ -37,7 +37,6 @@ import type {
   FeatureFlags,
   FavoriteItem,
   HomePayload,
-  PremiumPlan,
   WallpaperCard,
 } from "@/lib/types";
 
@@ -144,13 +143,6 @@ const PUBLIC_READ_TTL_MS = 3_600_000;
  * short enough that a change in /ops shows up without a redeploy. */
 const SETTINGS_TTL_MS = 300_000;
 
-const PREMIUM_PLANS: PremiumPlan[] = [];
-
-async function isPremiumUser(userId: string | null): Promise<boolean> {
-  void userId;
-  return false;
-}
-
 async function readFlags(): Promise<FeatureFlags> {
   return cachedPublicRead("feature-flags", SETTINGS_TTL_MS, loadFlags);
 }
@@ -163,7 +155,6 @@ async function loadFlags(): Promise<FeatureFlags> {
   const stored = parseJson<FeatureFlags>(raw, {
     creator_marketplace_enabled: false,
     premium_enabled: false,
-    rewarded_downloads_enabled: false,
     notifications_enabled: true,
     recommendations_enabled: true,
     lifetime_purchase_enabled: false,
@@ -174,18 +165,6 @@ async function loadFlags(): Promise<FeatureFlags> {
     premium_enabled: false,
     lifetime_purchase_enabled: false,
   };
-}
-
-async function setting<T>(key: string, fallback: T): Promise<T> {
-  const raw = await cachedPublicRead(`setting:${key}`, SETTINGS_TTL_MS, async () => {
-    const sql = await getSql();
-    const rows = await sql.query<{ value: unknown }>(
-      `select value from app_settings where key = $1 limit 1`,
-      [key],
-    );
-    return rows[0]?.value ?? null;
-  });
-  return parseJson<T>(raw, fallback);
 }
 
 /**
@@ -343,7 +322,6 @@ export const getAppConfig = createServerFn({ method: "GET" }).handler(
       const sql = await getSql();
       const keys = [
         "feature_flags",
-        "free_download_mode",
         "maintenance_mode",
         "ads_enabled",
         "daily_download_limit",
@@ -361,7 +339,6 @@ export const getAppConfig = createServerFn({ method: "GET" }).handler(
         ...parseJson<FeatureFlags>(values.get("feature_flags"), {
           creator_marketplace_enabled: false,
           premium_enabled: false,
-          rewarded_downloads_enabled: false,
           notifications_enabled: true,
           recommendations_enabled: true,
           lifetime_purchase_enabled: false,
@@ -372,16 +349,11 @@ export const getAppConfig = createServerFn({ method: "GET" }).handler(
       };
       const read = <T,>(key: string, fallback: T): T =>
         parseJson<T>(values.get(key), fallback);
-      const mode = read<string>("free_download_mode", "direct");
       return {
-        freeDownloadMode: mode === "rewarded_ad" ? "rewarded_ad" : "direct",
         maintenanceMode: read<boolean>("maintenance_mode", false),
         adsEnabled: read<boolean>("ads_enabled", false),
-        rewardedDownloadsEnabled: flags.rewarded_downloads_enabled,
         dailyDownloadLimit: read<number>("daily_download_limit", 40),
         featureFlags: flags,
-        premiumPlans: PREMIUM_PLANS,
-        isPremium: false,
         adsenseClient: read<string>("adsense_client", ""),
         adsenseBannerSlot: read<string>("adsense_banner_slot", ""),
         adsenseFeedSlot: read<string>("adsense_feed_slot", ""),
@@ -847,36 +819,12 @@ export const listFavorites = createServerFn({ method: "GET" })
     return { items, offset: offset + rows.length, hasMore: rows.length === 24 };
   });
 
-export const getPremiumStatus = createServerFn({ method: "GET" })
-  .middleware([optionalAuthMiddleware])
-  .handler(async ({ context }) => ({ isPremium: await isPremiumUser(context.userId) }));
-
-export const activatePreviewPremium = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(z.object({ productId: z.string() }))
-  .handler(async () => ({ ok: false as const }));
-
-export const createAdSession = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(z.object({ wallpaperId: z.string() }))
-  .handler(async ({ context, data }) => {
-    const sql = await getSql();
-    const id = crypto.randomUUID();
-    await sql.query(
-      `insert into download_authorizations (id, user_id, wallpaper_id, expires_at, reason)
-       values ($1, $2, $3, now() + interval '20 minutes', 'rewarded')`,
-      [id, context.userId, data.wallpaperId],
-    );
-    return { adSessionId: id };
-  });
-
 export const requestDownload = createServerFn({ method: "POST" })
   .middleware([optionalAuthMiddleware])
   .validator(
     z.object({
       wallpaperId: z.string(),
       source: z.string().optional(),
-      adSessionId: z.string().optional(),
       guestId: z.string().max(64).optional(),
     }),
   )
@@ -891,38 +839,12 @@ export const requestDownload = createServerFn({ method: "POST" })
     if (!detail) return { status: "error", message: "Not found" };
 
     const sql = await getSql();
-    const premium = await isPremiumUser(userId);
-    const mode = await setting<string>("free_download_mode", "direct");
-    const flags = await readFlags();
     const guestId = !userId ? data.guestId?.trim() : undefined;
     const guestUserId =
       guestId && /^[a-zA-Z0-9_-]{8,64}$/.test(guestId) ? `guest:${guestId}` : null;
 
-    if (detail.accessType === "premium" && !premium && flags.premium_enabled) {
-      return { status: userId ? "needs_premium" : "needs_auth" };
-    }
-
-    // Free wallpapers are intentionally downloadable without an account.
-    // Signed-in users keep rewarded-ad and authorization behavior, with no daily download cap.
-    if (userId) {
-      if (!premium && mode === "rewarded_ad" && flags.rewarded_downloads_enabled && !data.adSessionId) {
-        return { status: "needs_ad" };
-      }
-
-      if (data.adSessionId) {
-        const auth = await sql.query<{ id: string }>(
-          `select id from download_authorizations
-           where id = $1 and user_id = $2 and wallpaper_id = $3
-             and consumed_at is null and expires_at > now()
-           limit 1`,
-          [data.adSessionId, userId, data.wallpaperId],
-        );
-        if (!auth[0]) return { status: "needs_ad" };
-        await sql.query(`update download_authorizations set consumed_at = now() where id = $1`, [auth[0].id]);
-      }
-
-    }
-
+    // Every wallpaper is free. Signed-in users have no daily cap; guests are
+    // limited per day below.
     if (!userId) {
       if (!guestUserId) return { status: "needs_auth" };
       const recent = await sql.query<{ n: number }>(
@@ -965,19 +887,10 @@ export const requestDownload = createServerFn({ method: "POST" })
         .toLowerCase() || `mrwallpaper-${data.wallpaperId.slice(0, 8)}`;
 
     if (userId) {
-      const downloadType = premium ? "premium" : data.adSessionId ? "rewarded" : "free";
       await sql.query(
         `insert into downloads (id, user_id, wallpaper_id, download_type, source, is_premium_user, authorization_id)
-         values ($1, $2, $3, $4, $5, $6, $7)`,
-        [
-          crypto.randomUUID(),
-          userId,
-          data.wallpaperId,
-          downloadType,
-          data.source ?? "details",
-          premium,
-          data.adSessionId ?? null,
-        ],
+         values ($1, $2, $3, 'free', $4, false, null)`,
+        [crypto.randomUUID(), userId, data.wallpaperId, data.source ?? "details"],
       );
     } else if (guestUserId) {
       await sql.query(
@@ -1033,10 +946,9 @@ export const recordAdEvent = createServerFn({ method: "POST" })
   });
 
 export const getAdContext = createServerFn({ method: "GET" })
-  .middleware([optionalAuthMiddleware])
-  .handler(async ({ context }): Promise<AdContext> => {
-    // Was eight sequential single-row reads. Ads are off, so this payload has
-    // no per-user part beyond `isPremium`; read the whole set in one go.
+  .handler(async (): Promise<AdContext> => {
+    // Was eight sequential single-row reads. The payload has no per-user part,
+    // so read the whole set in one go.
     const values = await cachedPublicRead("ad-context", SETTINGS_TTL_MS, async () => {
       const sql = await getSql();
       const rows = await sql.query<{ key: string; value: unknown }>(
@@ -1049,24 +961,20 @@ export const getAdContext = createServerFn({ method: "GET" })
           "adsense_feed_slot",
           "adsense_anchor_slot",
           "ads_display_ecpm",
-          "ads_rewarded_ecpm",
         ]],
       );
       return Object.fromEntries(rows.map((row) => [row.key, row.value] as const));
     });
     const read = <T,>(key: string, fallback: T): T => parseJson<T>(values[key], fallback);
     const adsEnabled = read<boolean>("ads_enabled", false);
-    const premium = await isPremiumUser(context.userId);
     return {
-      showAds: adsEnabled && !premium,
+      showAds: adsEnabled,
       adsEnabled,
-      isPremium: premium,
       adsenseClient: read<string>("adsense_client", ""),
       adsenseBannerSlot: read<string>("adsense_banner_slot", ""),
       adsenseFeedSlot: read<string>("adsense_feed_slot", ""),
       adsenseAnchorSlot: read<string>("adsense_anchor_slot", ""),
       displayEcpm: read<number>("ads_display_ecpm", 4.5),
-      rewardedEcpm: read<number>("ads_rewarded_ecpm", 14),
       networks: mergeMediation(read("ad_mediation", [])),
     };
   });

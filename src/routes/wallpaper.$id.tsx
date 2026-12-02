@@ -109,7 +109,6 @@ function DetailsPage() {
   const [wallpaper, setWallpaper] = useState(initial.wallpaper);
   const [related, setRelated] = useState(initial.related);
   const [downloadOpen, setDownloadOpen] = useState(false);
-  const isPremium = false;
   const [reportOpen, setReportOpen] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [viewerQueue, setViewerQueue] = useState<Array<{ id: string; slug: string }>>([]);
@@ -484,8 +483,6 @@ function DetailsPage() {
         open={downloadOpen}
         onClose={() => setDownloadOpen(false)}
         wallpaperId={wallpaper.id}
-        accessType={wallpaper.accessType}
-        isPremiumUser={isPremium}
         deviceType={wallpaper.deviceType}
       />
     </div>

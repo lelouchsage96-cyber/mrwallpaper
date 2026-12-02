@@ -236,25 +236,7 @@ function OpsSettingsPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="font-display text-xl text-fg">{t.ops.downloadMode}</h2>
-        <div className="flex gap-2">
-          {(["rewarded_ad", "direct"] as const).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              onClick={() => {
-                setSettings((s) => (s ? { ...s, freeDownloadMode: mode } : s));
-                void save({ freeDownloadMode: mode });
-              }}
-              className={cn(
-                "h-11 rounded-full px-4 text-sm",
-                settings.freeDownloadMode === mode ? "bg-fg text-bg" : "bg-elevated text-muted",
-              )}
-            >
-              {mode === "direct" ? t.ops.direct : t.ops.rewarded}
-            </button>
-          ))}
-        </div>
+        <h2 className="font-display text-xl text-fg">{t.ops.siteSettings}</h2>
         <Toggle
           label={t.ops.ads}
           on={settings.adsEnabled}
@@ -262,15 +244,6 @@ function OpsSettingsPage() {
             const next = !settings.adsEnabled;
             setSettings((s) => (s ? { ...s, adsEnabled: next } : s));
             void save({ adsEnabled: next });
-          }}
-        />
-        <Toggle
-          label={t.ops.rewardedFlag}
-          on={settings.rewardedDownloadsEnabled}
-          onToggle={() => {
-            const next = !settings.rewardedDownloadsEnabled;
-            setSettings((s) => (s ? { ...s, rewardedDownloadsEnabled: next } : s));
-            void save({ rewardedDownloadsEnabled: next });
           }}
         />
         <Toggle
@@ -302,20 +275,6 @@ function OpsSettingsPage() {
                 setSettings((s) => (s ? { ...s, displayEcpm: Number(e.target.value) || 0 } : s))
               }
               onBlur={() => void save({ displayEcpm: settings.displayEcpm })}
-            />
-          </label>
-          <label className="text-sm text-muted">
-            {t.ops.rewardedEcpm}
-            <Input
-              className="mt-2"
-              type="number"
-              min={0}
-              step={0.1}
-              value={settings.rewardedEcpm}
-              onChange={(e) =>
-                setSettings((s) => (s ? { ...s, rewardedEcpm: Number(e.target.value) || 0 } : s))
-              }
-              onBlur={() => void save({ rewardedEcpm: settings.rewardedEcpm })}
             />
           </label>
         </div>
@@ -392,15 +351,6 @@ function OpsSettingsPage() {
                       />
                     </label>
                     <label className="text-xs text-muted">
-                      {t.ops.rewardedUnit}
-                      <Input
-                        className="mt-1"
-                        value={net.rewardedUnit}
-                        onChange={(e) => patchNet(net.id, { rewardedUnit: e.target.value })}
-                        onBlur={() => void save({ mediation: settings.mediation })}
-                      />
-                    </label>
-                    <label className="text-xs text-muted">
                       {t.ops.ecpmFloor}
                       <Input
                         className="mt-1"
@@ -455,7 +405,6 @@ function OpsSettingsPage() {
         <h2 className="font-display text-xl text-fg">{t.ops.flags}</h2>
         {(
           [
-            ["rewarded_downloads_enabled", t.ops.rewardedFlag],
             ["recommendations_enabled", t.home.recommended],
             ["notifications_enabled", t.profile.notifications],
           ] as const

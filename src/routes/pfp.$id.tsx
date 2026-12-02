@@ -334,8 +334,6 @@ function PfpDetailPage() {
         open={downloadOpen}
         onClose={() => setDownloadOpen(false)}
         wallpaperId={pfp.id}
-        accessType={pfp.accessType}
-        isPremiumUser={false}
         deviceType={pfp.deviceType}
       />
       </main>

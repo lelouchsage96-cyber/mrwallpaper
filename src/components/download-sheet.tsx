@@ -7,9 +7,8 @@ import { brand } from "@/lib/brand";
 import { splitBannerIntoTiles } from "@/lib/banner-tiles";
 import { t } from "@/lib/i18n/en";
 import { injectLiveJpeg, injectLiveMov, liveAssetId, zipStore } from "@/lib/live-photo";
-import { createAdSession, requestDownload } from "@/lib/server/api";
+import { requestDownload } from "@/lib/server/api";
 import type { DeviceType } from "@/lib/device";
-import type { AccessType } from "@/lib/types";
 
 type DownloadFile = { data: Uint8Array; filename: string; mime: string };
 
@@ -130,8 +129,6 @@ export function DownloadSheet({
   open,
   onClose,
   wallpaperId,
-  accessType,
-  isPremiumUser,
   isLive = false,
   deviceType = "phone",
   splitTiles = false,
@@ -140,8 +137,6 @@ export function DownloadSheet({
   open: boolean;
   onClose: () => void;
   wallpaperId: string;
-  accessType: AccessType;
-  isPremiumUser: boolean;
   isLive?: boolean;
   deviceType?: DeviceType;
   /** Banners: deliver three 3:4 tiles for a pinned 3-post TikTok banner. */
@@ -151,14 +146,10 @@ export function DownloadSheet({
 }) {
   const navigate = useNavigate();
   const [phase, setPhase] = useState<"idle" | "saving" | "ready" | "done" | "guide" | "auth" | "error">("idle");
-  const [adSessionId, setAdSessionId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [readyFiles, setReadyFiles] = useState<DownloadFile[]>([]);
   const readyFile = readyFiles[0] ?? null;
   const autoStartedRef = useRef(false);
-
-  void accessType;
-  void isPremiumUser;
 
   function recordDownload(delivery: "ios" | "mobile" | "browser", live = false, pack = false) {
     trackEvent("download", {
@@ -195,7 +186,7 @@ export function DownloadSheet({
     }
   }
 
-  async function finish(sessionId?: string, pack = false) {
+  async function finish(pack = false) {
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
       setPhase("error");
       setMessage(OFFLINE_MESSAGE);
@@ -209,28 +200,12 @@ export function DownloadSheet({
         data: {
           wallpaperId,
           source: "details",
-          adSessionId: sessionId ?? adSessionId ?? undefined,
           guestId: getGuestDownloadId(),
         },
       });
 
       if (res.status === "needs_auth") {
         setPhase("auth");
-        return;
-      }
-      if (res.status === "needs_premium") {
-        void navigate({ to: "/app" });
-        return;
-      }
-      if (res.status === "needs_ad") {
-        if (sessionId) {
-          setPhase("error");
-          setMessage(t.download.failed);
-          return;
-        }
-        const session = await createAdSession({ data: { wallpaperId } });
-        setAdSessionId(session.adSessionId);
-        await finish(session.adSessionId, pack);
         return;
       }
       if (res.status === "rate_limited") {
@@ -309,7 +284,6 @@ export function DownloadSheet({
       autoStartedRef.current = false;
       setPhase("idle");
       setMessage(null);
-      setAdSessionId(null);
       setReadyFiles([]);
       return;
     }
@@ -484,7 +458,7 @@ export function DownloadSheet({
               variant="secondary"
               className="w-full"
               disabled={phase === "saving"}
-              onClick={() => void finish(undefined, true)}
+              onClick={() => void finish(true)}
             >
               {t.download.savePack}
             </Button>

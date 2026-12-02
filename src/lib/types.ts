@@ -76,32 +76,19 @@ export type CreatorCard = {
   pieceCount: number;
 };
 
-export type PremiumPlan = {
-  id: string;
-  label: string;
-  period: "month" | "year" | "lifetime";
-  displayPrice: string;
-  productId: string;
-};
-
 export type FeatureFlags = {
   creator_marketplace_enabled: boolean;
   premium_enabled: boolean;
-  rewarded_downloads_enabled: boolean;
   notifications_enabled: boolean;
   recommendations_enabled: boolean;
   lifetime_purchase_enabled: boolean;
 };
 
 export type AppConfig = {
-  freeDownloadMode: "direct" | "rewarded_ad";
   maintenanceMode: boolean;
   adsEnabled: boolean;
-  rewardedDownloadsEnabled: boolean;
   dailyDownloadLimit: number;
   featureFlags: FeatureFlags;
-  premiumPlans: PremiumPlan[];
-  isPremium: boolean;
   adsenseClient: string;
   adsenseBannerSlot: string;
   adsenseFeedSlot: string;
@@ -111,13 +98,11 @@ export type AppConfig = {
 export type AdContext = {
   showAds: boolean;
   adsEnabled: boolean;
-  isPremium: boolean;
   adsenseClient: string;
   adsenseBannerSlot: string;
   adsenseFeedSlot: string;
   adsenseAnchorSlot: string;
   displayEcpm: number;
-  rewardedEcpm: number;
   networks: AdNetworkConfig[];
 };
 
@@ -172,8 +157,6 @@ export type DownloadRequestResult =
       stillFilename: string | null;
     }
   | { status: "needs_auth" }
-  | { status: "needs_ad" }
-  | { status: "needs_premium" }
   | { status: "rate_limited" }
   | { status: "error"; message: string };
 
@@ -287,10 +270,8 @@ export type OpsCategoryRow = {
 };
 
 export type OpsSettings = {
-  freeDownloadMode: "direct" | "rewarded_ad";
   maintenanceMode: boolean;
   adsEnabled: boolean;
-  rewardedDownloadsEnabled: boolean;
   dailyDownloadLimit: number;
   creatorSharePercent: number;
   platformSharePercent: number;
@@ -300,7 +281,6 @@ export type OpsSettings = {
   adsenseFeedSlot: string;
   adsenseAnchorSlot: string;
   displayEcpm: number;
-  rewardedEcpm: number;
   mediation: AdNetworkConfig[];
   storageBackend: "r2" | "supabase" | "database";
   supabaseUrl: string;
