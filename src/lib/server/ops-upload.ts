@@ -13,6 +13,7 @@ import { MAX_ORIGINAL_BYTES } from "@/lib/upload-limit";
 import { buildWallpaperSeoFields, normalizeTag, trimAtWord } from "@/lib/wallpaper-seo";
 import { buildWallpaperSeoCatalogContext, buildWallpaperSeoDeveloperPrompt, MRWALLPAPER_AI_CONTEXT_VERSION } from "@/lib/mrwallpaper-ai";
 import { notifyTasteSubscribersForWallpaper } from "./notify";
+import { invalidatesPublicContent } from "./public-cache";
 
 const MAX_PREVIEW = MAX_ORIGINAL_BYTES;
 const MAX_THUMB = 800_000;
@@ -714,7 +715,7 @@ export const uploadCommunityWallpaperSubmission = createServerFn({ method: "POST
   });
 
 export const uploadOpsWallpaper = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([authMiddleware, invalidatesPublicContent("uploadOpsWallpaper")])
   .validator((input: unknown) => {
     if (typeof FormData !== "undefined" && input instanceof FormData) return input;
     throw new Error("Expected FormData");

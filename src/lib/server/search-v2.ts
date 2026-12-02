@@ -5,6 +5,8 @@ import type { ExploreMeta, WallpaperCard } from "@/lib/types";
 import { fetchCardsByIds, fetchCategories, RECENT_DOWNLOADS_SQL, WALLPAPER_ONLY_SQL } from "./queries";
 import { optionalAuthMiddleware } from "./optional-auth";
 import { buildVocabulary, normalizeQuery, searchGroups, suggestCorrection, type Vocabulary } from "@/lib/search-terms";
+import { publicServerFnCache } from "./public-cache";
+import { PUBLIC_EDGE_CACHE } from "@/lib/cache-headers";
 
 const PAGE_SIZE = 24;
 
@@ -64,7 +66,9 @@ function baseOrder(sort: SearchSort): string {
   return "coalesce(rd.recent, 0) desc, w.download_count desc, w.favorite_count desc, w.published_at desc nulls last";
 }
 
-export const getSearchMetaV2 = createServerFn({ method: "GET" }).handler(async (): Promise<ExploreMeta> => cachedGuestRead("explore:meta", SEARCH_CACHE_TTL_MS, async () => {
+export const getSearchMetaV2 = createServerFn({ method: "GET" })
+  .middleware([publicServerFnCache(PUBLIC_EDGE_CACHE)])
+  .handler(async (): Promise<ExploreMeta> => cachedGuestRead("explore:meta", SEARCH_CACHE_TTL_MS, async () => {
   try {
     return {
       categories: await fetchCategories(),

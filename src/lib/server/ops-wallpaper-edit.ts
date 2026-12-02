@@ -11,6 +11,7 @@ import { SHA256 } from "@/lib/hash";
 import { MAX_ORIGINAL_BYTES } from "@/lib/upload-limit";
 import { sha256Buffer } from "./dupes";
 import { isOwnInboxKey, persistPlateMedia, removeMediaFiles, removePlateMediaExcept } from "./storage";
+import { invalidatesPublicContent } from "./public-cache";
 
 const MAX_TAGS = 18;
 const MAX_PREVIEW = MAX_ORIGINAL_BYTES;
@@ -169,7 +170,7 @@ export const getOpsWallpaperEdit = createServerFn({ method: "GET" })
   });
 
 export const updateOpsWallpaperMetadata = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([authMiddleware, invalidatesPublicContent("updateOpsWallpaperMetadata")])
   .validator(
     z.object({
       wallpaperId: z.string().min(1),
@@ -259,7 +260,7 @@ function replacementAspectLabel(width: number, height: number): string {
 }
 
 export const replaceOpsWallpaperImage = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([authMiddleware, invalidatesPublicContent("replaceOpsWallpaperImage")])
   .validator((input: unknown) => {
     if (typeof FormData !== "undefined" && input instanceof FormData) return input;
     throw new Error("Expected FormData");

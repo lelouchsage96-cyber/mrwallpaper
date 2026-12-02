@@ -123,6 +123,35 @@ function toSql(run: Run): Sql {
   return sql;
 }
 
+/**
+ * Diagnostic: log what reaches Postgres after this instance has been idle.
+ *
+ * Neon suspends after ~5 minutes without queries, and every wake costs compute
+ * time. One line per instance on its first query, or after 4+ idle minutes,
+ * shows which requests wake the database (`[db-wake] GET /wallpaper/x bot`).
+ * Only the method, path (no query string) and a bot/browser class are logged —
+ * never the user agent, cookies or user ids.
+ */
+const WAKE_IDLE_MS = 4 * 60_000;
+const wakeGlobal = globalThis as typeof globalThis & { __mrwallpaperLastQueryAt__?: number };
+const BOT_AGENT = /bot|crawl|spider|slurp|preview|facebookexternalhit|headless|lighthouse|python|curl|wget|httpclient/i;
+
+function noteQueryForWakeLog(): void {
+  const now = Date.now();
+  const last = wakeGlobal.__mrwallpaperLastQueryAt__;
+  wakeGlobal.__mrwallpaperLastQueryAt__ = now;
+  if (last !== undefined && now - last < WAKE_IDLE_MS) return;
+  const idle = last === undefined ? "cold" : `${Math.round((now - last) / 1000)}s`;
+  void import("@tanstack/react-start/server")
+    .then(({ getRequest }) => {
+      const request = getRequest();
+      const { pathname } = new URL(request.url);
+      const agent = BOT_AGENT.test(request.headers.get("user-agent") ?? "") ? "bot" : "browser";
+      console.info(`[db-wake] ${request.method} ${pathname} ${agent} idle=${idle}`);
+    })
+    .catch(() => console.info(`[db-wake] (no request context) idle=${idle}`));
+}
+
 function createNeonSql(): Promise<Sql> {
   globalRef.__pgSqlPromise__ ??= (async () => {
     // Regular Postgres driver: node-postgres (`pg`) — works directly with Neon's
@@ -142,6 +171,7 @@ function createNeonSql(): Promise<Sql> {
       allowExitOnIdle: true,
     });
     return toSql(async <T>(text: string, params: unknown[]) => {
+      noteQueryForWakeLog();
       const res = await pool.query(text, params);
       return res.rows as T[];
     });

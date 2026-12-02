@@ -1,5 +1,5 @@
 import { createFileRoute, notFound, redirect, useNavigate } from "@tanstack/react-router";
-import { PUBLIC_DOCUMENT_CACHE } from "@/lib/cache-headers";
+import { publicDocumentHeaders } from "@/lib/cache-headers";
 import { ChevronDown, ChevronLeft, Coffee, Download, Flag, Share2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { trackEvent } from "@/lib/analytics";
@@ -59,7 +59,7 @@ export const Route = createFileRoute("/wallpaper/$id")({
   },
   // Public SEO documents are rendered as guests and can be shared at the edge.
   // Signed-in personalization is fetched separately after hydration.
-  headers: () => ({ "Cache-Control": PUBLIC_DOCUMENT_CACHE }),
+  headers: () => publicDocumentHeaders(),
   staleTime: 30_000,
   head: ({ loaderData }) => {
     const w = loaderData?.wallpaper;
@@ -286,14 +286,6 @@ function DetailsPage() {
             <a href={categoryPath(wallpaper.categorySlug)} className="hover:text-fg">
               {wallpaper.categoryName}
             </a>
-            {wallpaper.creatorSlug && wallpaper.creatorName ? (
-              <>
-                {" · "}
-                <a href={`/creator/${wallpaper.creatorSlug}`} className="hover:text-fg">
-                  {wallpaper.creatorName}
-                </a>
-              </>
-            ) : null}
           </p>
           <p className="mt-1 text-sm text-subtle">{designedFor(wallpaper.deviceType)}</p>
 

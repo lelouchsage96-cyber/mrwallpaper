@@ -6,7 +6,7 @@ import { BannerSearch } from "@/components/banner-search";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { SiteFooter } from "@/components/site-footer";
-import { PUBLIC_DOCUMENT_CACHE } from "@/lib/cache-headers";
+import { publicDocumentHeaders } from "@/lib/cache-headers";
 import { catalogHref, parseCatalogSort, type CatalogSort } from "@/lib/catalog-sort";
 import { bannerCategoryPath, breadcrumbJsonLd, collectionPageJsonLd, pageHead } from "@/lib/seo";
 import { MIN_INDEXABLE_CATEGORY_SIZE } from "@/lib/seo-discovery";
@@ -25,7 +25,7 @@ export const Route = createFileRoute("/banners/$slug")({
     if (!data.category) throw notFound();
     return data;
   },
-  headers: () => ({ "Cache-Control": PUBLIC_DOCUMENT_CACHE }),
+  headers: () => publicDocumentHeaders(),
   staleTime: 30_000,
   head: ({ loaderData, params, match }) => {
     const name = loaderData?.category?.name ?? params.slug;

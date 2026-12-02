@@ -12,6 +12,7 @@ import { sha256Buffer } from "./dupes";
 import { fetchCategories, uniqueWallpaperSlug } from "./queries";
 import { r2Config, r2Get, r2PublicUrlFor } from "./r2";
 import { listR2Objects, type R2ListedObject } from "./r2-list";
+import { invalidatesPublicContent } from "./public-cache";
 
 const MAX_TAGS = 8;
 const IMAGE_EXT = /\.(?:jpe?g|png|webp)$/i;
@@ -170,7 +171,7 @@ export const listOpsR2Candidates = createServerFn({ method: "GET" })
   });
 
 export const importOpsR2Wallpaper = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([authMiddleware, invalidatesPublicContent("importOpsR2Wallpaper")])
   .validator(
     z.object({
       key: z.string().min(1).max(1024),
