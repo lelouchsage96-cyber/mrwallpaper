@@ -26,7 +26,8 @@ export async function splitBannerIntoTiles(
   mime: string,
   filename: string,
 ): Promise<BannerTile[]> {
-  const bitmap = await createImageBitmap(new Blob([bytes], { type: mime || "image/jpeg" }));
+  // Copy into a plain ArrayBuffer-backed view; TS rejects SharedArrayBuffer-typed views as BlobPart.
+  const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: mime || "image/jpeg" }));
   try {
     const stem = filename.replace(/\.[^.]+$/, "") || "banner";
     const tiles: BannerTile[] = [];
