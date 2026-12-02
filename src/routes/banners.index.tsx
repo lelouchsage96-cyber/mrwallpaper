@@ -1,16 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { BannerGrid } from "@/components/banner-grid";
 import { BannerNav } from "@/components/banner-nav";
+import { BannerSearch } from "@/components/banner-search";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { SiteFooter } from "@/components/site-footer";
-import { PUBLIC_DOCUMENT_CACHE } from "@/lib/cache-headers";
+import { PRIVATE_DOCUMENT_CACHE, PUBLIC_DOCUMENT_CACHE } from "@/lib/cache-headers";
 import { catalogHref, parseCatalogSort, type CatalogSort } from "@/lib/catalog-sort";
 import { collectionPageJsonLd, pageHead } from "@/lib/seo";
 import { MIN_INDEXABLE_CATEGORY_SIZE } from "@/lib/seo-discovery";
 import { getBannerIndex } from "@/lib/server/api";
 
-type Search = { page?: number; sort?: CatalogSort };
+type Search = { q?: string; page?: number; sort?: CatalogSort };
 
 const TITLE = "TikTok Banners – Free Profile Backgrounds | MrWallpaper";
 const DESCRIPTION =
@@ -18,16 +19,27 @@ const DESCRIPTION =
 
 export const Route = createFileRoute("/banners/")({
   validateSearch: (s: Record<string, unknown>): Search => ({
+    q: typeof s.q === "string" && s.q.trim() ? s.q.trim().slice(0, 80) : undefined,
     page: typeof s.page === "number" && s.page > 1 ? Math.floor(s.page) : undefined,
     sort: parseCatalogSort(s.sort),
   }),
-  loaderDeps: ({ search }) => ({ page: search.page ?? 1, sort: search.sort }),
-  loader: ({ deps }) => getBannerIndex({ data: { page: deps.page, sort: deps.sort } }),
-  headers: () => ({ "Cache-Control": PUBLIC_DOCUMENT_CACHE }),
+  loaderDeps: ({ search }) => ({ q: search.q, page: search.page ?? 1, sort: search.sort }),
+  loader: ({ deps }) => getBannerIndex({ data: { q: deps.q, page: deps.page, sort: deps.sort } }),
+  // The browsable index is shared at the edge; search results are not.
+  headers: ({ loaderData }) => ({ "Cache-Control": loaderData?.q ? PRIVATE_DOCUMENT_CACHE : PUBLIC_DOCUMENT_CACHE }),
   staleTime: 30_000,
   head: ({ loaderData, match }) => {
     const page = (match.search as Search).page ?? 1;
     const sorted = Boolean((match.search as Search).sort);
+    const q = (match.search as Search).q;
+    if (q) {
+      return pageHead({
+        title: `${q} TikTok Banners | MrWallpaper`,
+        description: DESCRIPTION,
+        path: "/banners",
+        robots: "noindex",
+      });
+    }
     // Hidden from search until there are enough banners to be worth a visit.
     const thin = (loaderData?.total ?? 0) < MIN_INDEXABLE_CATEGORY_SIZE;
     return pageHead({
@@ -44,7 +56,7 @@ export const Route = createFileRoute("/banners/")({
 });
 
 function BannersPage() {
-  const { items, categories, page, hasMore, sort } = Route.useLoaderData();
+  const { items, categories, page, hasMore, sort, q } = Route.useLoaderData();
   return (
     <>
       <DesktopNav />
@@ -56,12 +68,24 @@ function BannersPage() {
           3-post banner, if your account doesn’t have the background option yet.
         </p>
 
-        <BannerNav categories={categories} sort={sort} sortHref={(next) => catalogHref("/banners", { sort: next })} />
+        <BannerSearch q={q} />
+
+        <BannerNav categories={categories} sort={sort} sortHref={(next) => catalogHref("/banners", { sort: next, q })} />
+
+        {q ? (
+          <p className="mt-6 text-sm text-muted" aria-live="polite">
+            {items.length > 0 ? (
+              <>Banners matching “<span className="text-fg">{q}</span>”</>
+            ) : (
+              <>No banners match “<span className="text-fg">{q}</span>” yet. Try a theme above or a shorter word.</>
+            )}
+          </p>
+        ) : null}
 
         <section className="mt-6">
           {items.length > 0 ? (
             <BannerGrid items={items} eager={3} />
-          ) : (
+          ) : q ? null : (
             <p className="rounded-xl bg-elevated px-4 py-6 text-sm text-muted">New banners are on the way. Check back soon.</p>
           )}
         </section>
@@ -69,14 +93,14 @@ function BannersPage() {
         {page > 1 || hasMore ? (
           <nav className="mt-10 flex items-center justify-between text-sm" aria-label="Pagination">
             {page > 1 ? (
-              <a href={catalogHref("/banners", { sort, page: page - 1 })} className="inline-flex min-h-11 items-center text-muted hover:text-fg">
+              <a href={catalogHref("/banners", { sort, q, page: page - 1 })} className="inline-flex min-h-11 items-center text-muted hover:text-fg">
                 ← Previous
               </a>
             ) : (
               <span />
             )}
             {hasMore ? (
-              <a href={catalogHref("/banners", { sort, page: page + 1 })} className="inline-flex min-h-11 items-center text-muted hover:text-fg">
+              <a href={catalogHref("/banners", { sort, q, page: page + 1 })} className="inline-flex min-h-11 items-center text-muted hover:text-fg">
                 Next →
               </a>
             ) : null}

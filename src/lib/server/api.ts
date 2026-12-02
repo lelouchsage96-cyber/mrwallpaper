@@ -748,6 +748,7 @@ export const getBannerIndex = createServerFn({ method: "GET" })
   .middleware([optionalAuthMiddleware])
   .validator(
     z.object({
+      q: z.string().max(80).optional(),
       sort: z.enum(["trending", "latest", "popular"]).optional(),
       page: z.number().int().min(1).optional(),
     }).optional(),
@@ -755,6 +756,7 @@ export const getBannerIndex = createServerFn({ method: "GET" })
   .handler(async ({ context, data }) => {
     const page = data?.page ?? 1;
     const sort = data?.sort ?? "trending";
+    const q = data?.q?.trim().slice(0, 80) || undefined;
     const offset = (page - 1) * PAGE_SIZE;
     const run = async () => {
       const [categories, rows, total] = await Promise.all([
@@ -764,16 +766,20 @@ export const getBannerIndex = createServerFn({ method: "GET" })
           limit: PAGE_SIZE + 1,
           offset,
           kind: "banner",
+          // Matches title, theme name and tags, like PFP search.
+          search: q,
         }),
-        countKind("banner"),
+        // Search results are noindex, so the catalogue size is only needed
+        // for the plain index.
+        q ? Promise.resolve(0) : countKind("banner"),
       ]);
       const hasMore = rows.length > PAGE_SIZE;
       const items = hasMore ? rows.slice(0, PAGE_SIZE) : rows;
-      return { categories, items, page, sort, hasMore, total };
+      return { categories, items, page, sort, hasMore, total, q };
     };
     return context.userId
       ? run()
-      : cachedPublicRead(`banners:index:${JSON.stringify(data ?? {})}`, PUBLIC_READ_TTL_MS, run);
+      : cachedPublicRead(`banners:index:${JSON.stringify({ q: q?.toLowerCase(), sort, page })}`, PUBLIC_READ_TTL_MS, run);
   });
 
 export const getBannerCategoryPage = createServerFn({ method: "GET" })

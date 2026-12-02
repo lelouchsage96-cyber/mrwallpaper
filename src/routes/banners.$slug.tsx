@@ -1,6 +1,7 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { BannerGrid } from "@/components/banner-grid";
 import { BannerNav } from "@/components/banner-nav";
+import { BannerSearch } from "@/components/banner-search";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { SiteFooter } from "@/components/site-footer";
@@ -66,6 +67,8 @@ function BannerCategoryPage() {
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">
           Download a banner for your TikTok profile background, or as three tiles for a pinned 3-post banner.
         </p>
+
+        <BannerSearch />
 
         <BannerNav categories={categories} activeSlug={slug} sort={sort} sortHref={(next) => catalogHref(base, { sort: next })} />
 

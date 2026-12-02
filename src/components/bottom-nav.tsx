@@ -25,7 +25,11 @@ function useActivePath() {
  * inside the installed app they keep pointing at /app.
  */
 function isPublicPath(pathname: string) {
-  return !(pathname === "/app" || pathname.startsWith("/app/"));
+  if (pathname === "/app" || pathname.startsWith("/app/")) return false;
+  // On TikTok banner pages, Home and Explore open the app (/app) instead of
+  // the public landing page.
+  if (pathname === "/banners" || pathname.startsWith("/banners/") || pathname.startsWith("/banner/")) return false;
+  return true;
 }
 
 function hrefFor(pathname: string, item: (typeof items)[number]) {
