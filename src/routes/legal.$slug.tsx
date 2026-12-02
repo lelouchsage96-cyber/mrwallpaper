@@ -50,7 +50,6 @@ function LegalPage() {
         eyebrow={page.eyebrow}
         title={page.title}
         description={`Important information about ${page.title.toLowerCase()} on MrWallpaper.`}
-        backHref="/"
       />
 
       <article className="mt-8 max-w-2xl rounded-2xl border border-border/70 bg-elevated/45 p-5 sm:p-6">
