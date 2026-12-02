@@ -511,6 +511,19 @@ async function fetchCategoryTopTags(categoryId: string): Promise<string[]> {
   }
 }
 
+/**
+ * The visible category list is never legitimately empty. fetchCategories()
+ * swallows database errors and returns [], and the category routes turn "slug
+ * not in the list" into a 404 — which Vercel's CDN caches and Google treats as
+ * "page removed". Search Console showed exactly that on /wallpapers/motivational,
+ * /love and /bible-verse. Throwing here makes a hiccup a 500 instead: not cached
+ * (here or at the CDN) and retried by Google.
+ */
+function requireCategories<T>(categories: T[]): T[] {
+  if (categories.length === 0) throw new Error("Categories are temporarily unavailable");
+  return categories;
+}
+
 export const getCategoryPage = createServerFn({ method: "GET" })
   .middleware([optionalAuthMiddleware])
   .validator(
@@ -526,7 +539,7 @@ export const getCategoryPage = createServerFn({ method: "GET" })
     const page = data.page ?? (data.offset ? Math.floor(data.offset / PAGE_SIZE) + 1 : 1);
     const offset = (page - 1) * PAGE_SIZE;
     const slug = data.slug === "bible-verses" ? "bible-verse" : data.slug;
-    const cats = await fetchCategories();
+    const cats = requireCategories(await fetchCategories());
     const category = cats.find((c) => c.slug === slug) ?? null;
     const hub = DEVICE_HUBS[slug];
     if (!category && !hub && slug !== "all") {
@@ -684,7 +697,7 @@ export const getPfpCategoryPage = createServerFn({ method: "GET" })
     const sort: PfpSort = data.sort ?? "trending";
     const offset = (page - 1) * PAGE_SIZE;
     const run = async () => {
-      const categories = await fetchPfpCategories();
+      const categories = requireCategories(await fetchPfpCategories());
       const category = categories.find((item) => item.slug === data.slug) ?? null;
       if (!category) return { category: null, categories, items: [] as WallpaperCard[], page, sort, hasMore: false };
       const rows = await fetchPfpCardList(context.userId, {
