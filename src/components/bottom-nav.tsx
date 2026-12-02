@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Bell, ChevronLeft, ChevronRight, CircleUserRound, Compass, Heart, Home, User } from "lucide-react";
+import { Bell, ChevronLeft, ChevronRight, CircleUserRound, Compass, Heart, Home, PanelTop, User } from "lucide-react";
 import { useRef } from "react";
 import { DesktopSearch } from "@/components/smart-search";
 import { brand } from "@/lib/brand";
@@ -97,6 +97,22 @@ export function DesktopNav() {
               </li>
             );
           })}
+          {/* Desktop only: the phone bottom bar is already full at five items. */}
+          <li>
+            <a
+              href="/banners"
+              aria-current={pathname === "/banners" || pathname.startsWith("/banners/") || pathname.startsWith("/banner/") ? "page" : undefined}
+              className={cn(
+                "flex h-10 items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors duration-150 ease-out",
+                pathname === "/banners" || pathname.startsWith("/banners/") || pathname.startsWith("/banner/")
+                  ? "bg-fg text-bg"
+                  : "text-muted hover:bg-elevated hover:text-fg",
+              )}
+            >
+              <PanelTop className="size-4" strokeWidth={1.7} />
+              Banners
+            </a>
+          </li>
         </ul>
         <Link
           to="/app/notifications"

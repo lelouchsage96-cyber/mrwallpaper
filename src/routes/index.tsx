@@ -132,12 +132,18 @@ function HomePage() {
       <header className="flex items-center justify-between gap-3">
         <a href="/" className="flex min-h-11 items-center gap-2">
           <MwMark className="size-9" />
-          <span className="font-display text-xl text-fg">{brand.name}</span>
+          <span className="font-display text-xl text-fg max-[359px]:sr-only">{brand.name}</span>
         </a>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <a
+            href="/banners"
+            className="grid h-11 place-items-center rounded-full bg-elevated px-3.5 text-sm text-fg transition-colors hover:bg-surface sm:px-4"
+          >
+            Banners
+          </a>
           <a
             href="/pfps"
-            className="grid h-11 place-items-center rounded-full bg-elevated px-4 text-sm text-fg transition-colors hover:bg-surface"
+            className="grid h-11 place-items-center rounded-full bg-elevated px-3.5 text-sm text-fg transition-colors hover:bg-surface sm:px-4"
           >
             PFPs
           </a>
