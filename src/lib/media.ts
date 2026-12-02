@@ -81,12 +81,6 @@ export function resolveOwnedThumb(id: string, stored?: string | null, slug?: str
   return resolveThumb(id, stored, slug);
 }
 
-export function resolveOwnedPreview(id: string, stored?: string | null, slug?: string | null) {
-  if (stored?.startsWith("/api/media/")) return stored;
-  if (stored?.startsWith("/wallpapers/")) return stored;
-  return resolvePreview(id, stored, slug);
-}
-
 /** Lock-screen / detail preview — always a full plate, never a 360px thumb. */
 export function resolvePreview(id: string, stored?: string | null, slug?: string | null) {
   if (stored?.startsWith("/api/media/") || (slug && !stored)) {

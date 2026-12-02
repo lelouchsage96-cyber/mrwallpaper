@@ -95,56 +95,6 @@ export type CreatorCard = {
   pieceCount: number;
 };
 
-export type CreatorPage = {
-  slug: string;
-  displayName: string;
-  bio: string;
-  pieceCount: number;
-  items: WallpaperCard[];
-  pairs: WallpaperPair[];
-};
-
-export type CreatorStatus = "pending" | "approved" | "rejected" | "suspended";
-
-export type StudioPiece = {
-  id: string;
-  title: string;
-  status: string;
-  accessType: AccessType;
-  thumbnailUrl: string;
-  downloadCount: number;
-};
-
-export type StudioPieceDetail = StudioPiece & {
-  description: string;
-  categoryId: string;
-  tags: string[];
-  previewUrl: string;
-  deviceType: DeviceType;
-};
-
-export type StudioPlate = {
-  id: string;
-  thumbnailUrl: string;
-  categoryName: string;
-};
-
-export type StudioDashboard = {
-  marketplaceOn: boolean;
-  status: CreatorStatus | "none";
-  slug: string | null;
-  displayName: string | null;
-  bio: string;
-  liveCount: number;
-  pendingCount: number;
-  downloads: number;
-  estimatedShare: number;
-  creatorSharePercent: number;
-  minPayout: number;
-  pieces: StudioPiece[];
-  platesLeft: number;
-};
-
 export type PremiumPlan = {
   id: string;
   label: string;
@@ -393,16 +343,6 @@ export type OpsSettings = {
   gaId: string;
   gscVerification: string;
   ogImage: string;
-};
-
-export type OpsCreatorRow = {
-  userId: string;
-  slug: string;
-  displayName: string;
-  bio: string;
-  status: string;
-  appliedAt: string;
-  pieceCount: number;
 };
 
 export type OpsSubmissionRow = {

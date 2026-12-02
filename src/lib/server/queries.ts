@@ -7,7 +7,6 @@ import { daySeed, mergeHomeDuos, parseDuoSlug, suggestCompanion, suggestDuos } f
 import type {
   Category,
   Collection,
-  CreatorCard,
   WallpaperCard,
   WallpaperDetail,
   WallpaperPair,
@@ -282,7 +281,6 @@ export async function fetchDetail(id: string, userId: string | null): Promise<Wa
     robots: row.robots === "noindex" ? "noindex" : "index",
   };
 }
-
 
 const SIMILARITY_STOP_WORDS = new Set([
   "wallpaper",
@@ -990,43 +988,6 @@ export async function fetchPairBySlug(slug: string, userId: string | null): Prom
     console.error("[db] pair", err);
     return null;
   }
-}
-
-export async function fetchCreators(limit = 12): Promise<CreatorCard[]> {
-  const sql = await getSql();
-  const rows = await sql.query<{
-    slug: string;
-    display_name: string;
-    bio: string;
-    cover_id: string | null;
-    cover_slug: string | null;
-    cover: string | null;
-    piece_count: number;
-  }>(
-    `select cp.slug, cp.display_name, cp.bio,
-            w.id as cover_id, w.slug as cover_slug, a.path as cover,
-            (select count(*)::int from wallpapers x
-              where x.creator_id = cp.user_id and x.status = 'approved') as piece_count
-     from creator_profiles cp
-     left join lateral (
-       select id, slug from wallpapers
-       where creator_id = cp.user_id and status = 'approved'
-       order by published_at desc nulls last, updated_at desc
-       limit 1
-     ) w on true
-     left join wallpaper_assets a on a.wallpaper_id = w.id and a.kind = 'thumbnail'
-     where cp.status = 'approved'
-     order by piece_count desc, cp.applied_at desc
-     limit $1`,
-    [limit],
-  );
-  return rows.map((r) => ({
-    slug: r.slug,
-    displayName: r.display_name,
-    bio: r.bio,
-    coverUrl: r.cover_id ? resolveThumb(r.cover_id, r.cover, r.cover_slug) : asCardThumb(r.cover) || "",
-    pieceCount: Number(r.piece_count) || 0,
-  }));
 }
 
 export async function featureFlags(): Promise<{

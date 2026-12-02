@@ -6,7 +6,6 @@ import type {
   FeatureFlags,
   OpsCategoryRow,
   OpsCollectionRow,
-  OpsCreatorRow,
   OpsFeaturedRow,
   OpsOverview,
   OpsReportRow,
@@ -152,25 +151,6 @@ export const getOpsSession = createServerFn({ method: "GET" })
       canClaim: active && !exists,
       canModerate,
       canAdmin: active && role === "admin",
-    };
-  });
-
-export const claimOpsAccess = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<OpsSession> => {
-    const sql = await getSql();
-    await ensureProfileRow(context.userId);
-    if (await adminExists()) throw new ForbiddenError();
-    await sql.query(
-      `update profiles set role = 'admin', status = 'active', updated_at = now()
-       where user_id = $1`,
-      [context.userId],
-    );
-    return {
-      role: "admin",
-      canClaim: false,
-      canModerate: true,
-      canAdmin: true,
     };
   });
 
@@ -803,19 +783,6 @@ export const updateOpsSettings = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
-export const connectSupabaseStorage = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(
-    z.object({
-      url: z.string().url().max(200),
-      serviceKey: z.string().min(20).max(4000),
-    }),
-  )
-  .handler(async ({ context }) => {
-    await requireOps(context.userId, true);
-    return { ok: false as const, message: "Supabase storage is paused. Use Cloudflare R2." };
-  });
-
 export const connectR2Storage = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(
@@ -1088,49 +1055,6 @@ export const updateOpsUser = createServerFn({ method: "POST" })
       );
     }
     return { ok: true as const };
-  });
-
-export const listOpsCreators = createServerFn({ method: "GET" })
-  .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<{ items: OpsCreatorRow[] }> => {
-    await requireOps(context.userId);
-    const sql = await getSql();
-    const rows = await sql.query<{
-      user_id: string;
-      slug: string;
-      display_name: string;
-      bio: string;
-      status: string;
-      applied_at: string;
-      piece_count: number;
-    }>(
-      `select cp.user_id, cp.slug, cp.display_name, cp.bio, cp.status, cp.applied_at,
-              (select count(*)::int from wallpapers w
-                where w.creator_id = cp.user_id and w.status = 'approved') as piece_count
-       from creator_profiles cp
-       order by
-         case cp.status when 'pending' then 0 when 'approved' then 1 else 2 end,
-         cp.applied_at desc`,
-    );
-    return {
-      items: rows.map((r) => ({
-        userId: r.user_id,
-        slug: r.slug,
-        displayName: r.display_name,
-        bio: r.bio,
-        status: r.status,
-        appliedAt: r.applied_at,
-        pieceCount: Number(r.piece_count) || 0,
-      })),
-    };
-  });
-
-export const reviewOpsCreator = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(z.object({ userId: z.string(), status: z.enum(["approved", "rejected", "suspended"]) }))
-  .handler(async ({ context }) => {
-    await requireOps(context.userId);
-    return { ok: false as const, message: "Creator accounts are no longer supported." };
   });
 
 export const listOpsSubmissions = createServerFn({ method: "GET" })

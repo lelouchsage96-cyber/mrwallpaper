@@ -28,9 +28,7 @@ import {
   lookupPfpRef,
   lookupWallpaperRef,
   marketplaceEnabled,
-  readSeoSettings,
 } from "./queries";
-import { cleanupAccountData } from "@/lib/auth/account-cleanup.server";
 import { DEVICE_HUBS, PAGE_SIZE } from "@/lib/seo";
 import type {
   AdContext,
@@ -858,8 +856,6 @@ export const getPfpSitemapData = createServerFn({ method: "GET" }).handler(async
   cachedPublicRead("pfp-sitemap", PUBLIC_READ_TTL_MS, fetchPfpSitemapEntries),
 );
 
-export const getPublicSeo = createServerFn({ method: "GET" }).handler(async () => cachedPublicRead("public-seo", PUBLIC_READ_TTL_MS, readSeoSettings));
-
 export const getSitemapData = createServerFn({ method: "GET" }).handler(async () => cachedPublicRead("sitemap", PUBLIC_READ_TTL_MS, fetchSitemapEntries));
 
 export const getSeoRedirect = createServerFn({ method: "GET" })
@@ -1306,13 +1302,6 @@ export const updateNotificationPref = createServerFn({ method: "POST" })
       [context.userId, data.on],
     );
     return { ok: true as const, on: data.on };
-  });
-
-export const deleteAccountData = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .handler(async ({ context }) => {
-    await cleanupAccountData(context.userId);
-    return { ok: true as const };
   });
 
 export const getPairPage = createServerFn({ method: "GET" })
