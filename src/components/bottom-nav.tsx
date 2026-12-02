@@ -140,10 +140,10 @@ export function DesktopNav() {
               ref={browseRef}
               className="flex min-w-0 flex-1 gap-2 overflow-x-auto scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
-              <Link to="/app/fresh" className={browseChipClass}>
+              <Link to="/app/explore" search={{ sort: "latest" }} className={browseChipClass}>
                 Fresh
               </Link>
-              <Link to="/app/tablet" className={browseChipClass}>
+              <Link to="/app/explore" search={{ device: "tablet", sort: "latest" }} className={browseChipClass}>
                 iPad &amp; Tablets
               </Link>
               <Link to="/app/explore" search={{ category: "motivational" }} className={browseChipClass}>
