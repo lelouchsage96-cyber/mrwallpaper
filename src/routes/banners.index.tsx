@@ -6,7 +6,7 @@ import { BannerSearch } from "@/components/banner-search";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { SiteFooter } from "@/components/site-footer";
-import { PRIVATE_DOCUMENT_CACHE, PUBLIC_DOCUMENT_CACHE } from "@/lib/cache-headers";
+import { PRIVATE_DOCUMENT_CACHE, publicDocumentHeaders } from "@/lib/cache-headers";
 import { catalogHref, parseCatalogSort, type CatalogSort } from "@/lib/catalog-sort";
 import { collectionPageJsonLd, pageHead } from "@/lib/seo";
 import { MIN_INDEXABLE_CATEGORY_SIZE } from "@/lib/seo-discovery";
@@ -27,7 +27,8 @@ export const Route = createFileRoute("/banners/")({
   loaderDeps: ({ search }) => ({ q: search.q, page: search.page ?? 1, sort: search.sort }),
   loader: ({ deps }) => getBannerIndex({ data: { q: deps.q, page: deps.page, sort: deps.sort } }),
   // The browsable index is shared at the edge; search results are not.
-  headers: ({ loaderData }) => ({ "Cache-Control": loaderData?.q ? PRIVATE_DOCUMENT_CACHE : PUBLIC_DOCUMENT_CACHE }),
+  headers: ({ loaderData }) =>
+    loaderData?.q ? { "Cache-Control": PRIVATE_DOCUMENT_CACHE } : publicDocumentHeaders(),
   staleTime: 30_000,
   head: ({ loaderData, match }) => {
     const page = (match.search as Search).page ?? 1;

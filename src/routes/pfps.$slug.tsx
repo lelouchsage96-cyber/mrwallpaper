@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { HOME_PATH } from "@/lib/brand";
-import { PUBLIC_DOCUMENT_CACHE } from "@/lib/cache-headers";
+import { publicDocumentHeaders } from "@/lib/cache-headers";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
 import { PfpDesktopFilters, PfpMobileFilters, type PfpSort } from "@/components/pfp-desktop-filters";
@@ -36,7 +36,7 @@ export const Route = createFileRoute("/pfps/$slug")({
     if (!data.category) throw notFound();
     return data;
   },
-  headers: () => ({ "Cache-Control": PUBLIC_DOCUMENT_CACHE }),
+  headers: () => publicDocumentHeaders(),
   staleTime: 30_000,
   head: ({ loaderData, params, match }) => {
     const search = match.search as Search;

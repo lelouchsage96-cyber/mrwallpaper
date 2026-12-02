@@ -29,6 +29,7 @@ import {
   supabaseProjectRef,
   supabaseProjectUrl,
 } from "./supabase";
+import { invalidatesPublicContent } from "./public-cache";
 
 function parseJson<T>(value: unknown, fallback: T): T {
   if (value === null || value === undefined) return fallback;
@@ -389,7 +390,7 @@ export const listOpsWallpapers = createServerFn({ method: "GET" })
   });
 
 export const updateWallpaperOps = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([authMiddleware, invalidatesPublicContent("updateWallpaperOps")])
   .validator(
     z.object({
       wallpaperId: z.string(),
@@ -525,7 +526,7 @@ export const listOpsFeatured = createServerFn({ method: "GET" })
   });
 
 export const setFeaturedSlot = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([authMiddleware, invalidatesPublicContent("setFeaturedSlot")])
   .validator(
     z.object({
       wallpaperId: z.string(),
@@ -566,7 +567,7 @@ export const setFeaturedSlot = createServerFn({ method: "POST" })
   });
 
 export const removeFeaturedSlot = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([authMiddleware, invalidatesPublicContent("removeFeaturedSlot")])
   .validator(z.object({ id: z.string() }))
   .handler(async ({ context, data }) => {
     await requireOps(context.userId);
@@ -674,7 +675,7 @@ export const getOpsSettings = createServerFn({ method: "GET" })
   });
 
 export const updateOpsSettings = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([authMiddleware, invalidatesPublicContent("updateOpsSettings")])
   .validator(
     z.object({
       maintenanceMode: z.boolean().optional(),
@@ -856,7 +857,7 @@ export const listOpsCategories = createServerFn({ method: "GET" })
   });
 
 export const updateOpsCategory = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([authMiddleware, invalidatesPublicContent("updateOpsCategory")])
   .validator(
     z.object({
       id: z.string(),
@@ -1031,7 +1032,7 @@ export const listOpsSubmissions = createServerFn({ method: "GET" })
   });
 
 export const reviewOpsSubmission = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([authMiddleware, invalidatesPublicContent("reviewOpsSubmission")])
   .validator(z.object({ id: z.string(), status: z.enum(["approved", "rejected"]) }))
   .handler(async ({ context, data }) => {
     await requireOps(context.userId);

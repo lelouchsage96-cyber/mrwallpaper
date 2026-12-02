@@ -36,8 +36,6 @@ type DetailRow = CardRow & {
   preview_width?: number | string | null;
   preview_height?: number | string | null;
   original_url?: string | null;
-  creator_name: string | null;
-  creator_slug: string | null;
   seo_title?: string | null;
   seo_description?: string | null;
   primary_keyword?: string | null;
@@ -237,12 +235,9 @@ export async function fetchDetail(id: string, userId: string | null): Promise<Wa
             (select a.height from wallpaper_assets a
               where a.wallpaper_id = w.id and a.kind = 'preview' limit 1) as preview_height,
             (select a.path from wallpaper_assets a
-              where a.wallpaper_id = w.id and a.kind = 'original' limit 1) as original_url,
-            cp.display_name as creator_name, cp.slug as creator_slug
+              where a.wallpaper_id = w.id and a.kind = 'original' limit 1) as original_url
      from wallpapers w
      join categories c on c.id = w.category_id
-     left join creator_profiles cp
-       on cp.user_id = w.creator_id and cp.status = 'approved'
      where w.status = 'approved' and ${STILL_ONLY} and ${WALLPAPER_ONLY} and (w.id = $1 or w.slug = $1)
      limit 1`,
     params,
@@ -268,8 +263,6 @@ export async function fetchDetail(id: string, userId: string | null): Promise<Wa
     fileSizeBytes: Number(row.file_size_bytes) || 0,
     format: row.format || "jpg",
     tags: tagRows.map((t) => t.name),
-    creatorName: row.creator_name,
-    creatorSlug: row.creator_slug,
     videoUrl: null,
     seoTitle: row.seo_title ?? null,
     seoDescription: row.seo_description ?? null,
@@ -589,12 +582,9 @@ export async function fetchPfpDetail(
             (select a.height from wallpaper_assets a
               where a.wallpaper_id = w.id and a.kind = 'preview' limit 1) as preview_height,
             (select a.path from wallpaper_assets a
-              where a.wallpaper_id = w.id and a.kind = 'original' limit 1) as original_url,
-            cp.display_name as creator_name, cp.slug as creator_slug
+              where a.wallpaper_id = w.id and a.kind = 'original' limit 1) as original_url
      from wallpapers w
      join categories c on c.id = w.category_id
-     left join creator_profiles cp
-       on cp.user_id = w.creator_id and cp.status = 'approved'
      where w.status = 'approved' and ${STILL_ONLY} and ${kindOnlySql(kind)}
        and (w.id = $1 or w.slug = $1)
      limit 1`,
@@ -620,8 +610,6 @@ export async function fetchPfpDetail(
     fileSizeBytes: Number(row.file_size_bytes) || 0,
     format: row.format || "jpg",
     tags: tagRows.map((tag) => tag.name),
-    creatorName: row.creator_name,
-    creatorSlug: row.creator_slug,
     videoUrl: null,
     seoTitle: row.seo_title ?? null,
     seoDescription: row.seo_description ?? null,

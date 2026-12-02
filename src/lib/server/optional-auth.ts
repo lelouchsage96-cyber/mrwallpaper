@@ -1,12 +1,13 @@
-import { createMiddleware } from "@tanstack/react-start";
+import { createMiddleware, createServerOnlyFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
+import { isPublicCatalogPath } from "@/lib/public-documents";
 
 /**
- * Vercel may cache public catalog HTML. Its server-rendered content must never
+ * Vercel caches public catalog HTML. Its server-rendered content must never
  * contain a user's session data, even if the visitor sends auth cookies.
  * Server-function requests use a different URL and still resolve the session.
  */
-function isPublicCatalogDocumentRequest(): boolean {
+export const isPublicCatalogDocumentRequest = createServerOnlyFn((): boolean => {
   let request: Request;
   try {
     request = getRequest();
@@ -14,19 +15,8 @@ function isPublicCatalogDocumentRequest(): boolean {
     return false;
   }
   if (!request || request.method !== "GET") return false;
-  const pathname = new URL(request.url).pathname;
-  return (
-    pathname === "/" ||
-    pathname === "/wallpapers" ||
-    pathname === "/wallpapers/" ||
-    pathname === "/pfps" ||
-    pathname === "/pfps/" ||
-    /^\/wallpaper\/[^/]+\/?$/.test(pathname) ||
-    /^\/wallpapers\/[^/]+\/?$/.test(pathname) ||
-    /^\/pfp\/[^/]+\/?$/.test(pathname) ||
-    /^\/pfps\/[^/]+\/?$/.test(pathname)
-  );
-}
+  return isPublicCatalogPath(new URL(request.url).pathname);
+});
 
 /** Like authMiddleware, but signed-out callers get userId: null instead of 401. */
 export const optionalAuthMiddleware = createMiddleware({ type: "function" })

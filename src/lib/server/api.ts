@@ -3,7 +3,9 @@ import { z } from "zod";
 import { getSql } from "@/lib/db";
 import { catalogOrder, usefulTags } from "@/lib/catalog-sort";
 import { authMiddleware } from "@/lib/auth/middleware";
-import { optionalAuthMiddleware } from "./optional-auth";
+import { isPublicCatalogDocumentRequest, optionalAuthMiddleware } from "./optional-auth";
+import { publicServerFnCache } from "./public-cache";
+import { PUBLIC_EDGE_CACHE, SETTINGS_EDGE_CACHE } from "@/lib/cache-headers";
 import { mergeMediation } from "@/lib/ads";
 import { downloadExt, resolveOriginal, resolveThumb } from "@/lib/media";
 import {
@@ -105,7 +107,12 @@ const publicReadCache =
 function cachedPublicRead<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<T> {
   const now = Date.now();
   const hit = publicReadCache.get(key);
-  if (hit && hit.expiresAt > now) return hit.value as Promise<T>;
+  // A public document request is the CDN (re)filling its copy, which it then
+  // keeps for a day. Read fresh rather than from this instance's memory, so a
+  // refresh after publishing cannot pick up an hour-old copy and pin it at the
+  // edge. The fresh result still refills the memory cache.
+  const fresh = isPublicCatalogDocumentRequest();
+  if (!fresh && hit && hit.expiresAt > now) return hit.value as Promise<T>;
   if (hit) publicReadCache.delete(key);
 
   let value: Promise<T>;
@@ -314,7 +321,9 @@ export const getHomeFeed = createServerFn({ method: "GET" })
 
   });
 
-export const getAppConfig = createServerFn({ method: "GET" }).handler(
+export const getAppConfig = createServerFn({ method: "GET" })
+  .middleware([publicServerFnCache(SETTINGS_EDGE_CACHE)])
+  .handler(
   async (): Promise<AppConfig> =>
     cachedPublicRead("app-config", SETTINGS_TTL_MS, async () => {
       // Premium is disabled, so this payload is fully public. Read all config in
@@ -362,7 +371,9 @@ export const getAppConfig = createServerFn({ method: "GET" }).handler(
     }),
 );
 
-export const getExploreMeta = createServerFn({ method: "GET" }).handler(async (): Promise<ExploreMeta> => cachedPublicRead("explore-meta", PUBLIC_READ_TTL_MS, async () => {
+export const getExploreMeta = createServerFn({ method: "GET" })
+  .middleware([publicServerFnCache(PUBLIC_EDGE_CACHE)])
+  .handler(async (): Promise<ExploreMeta> => cachedPublicRead("explore-meta", PUBLIC_READ_TTL_MS, async () => {
   const categories = await fetchCategories();
   const popularRows = await settle(
     "explore.tags",
@@ -764,6 +775,7 @@ export const getPfpSitemapData = createServerFn({ method: "GET" }).handler(async
 export const getSitemapData = createServerFn({ method: "GET" }).handler(async () => cachedPublicRead("sitemap", PUBLIC_READ_TTL_MS, fetchSitemapEntries));
 
 export const getSeoRedirect = createServerFn({ method: "GET" })
+  .middleware([publicServerFnCache(PUBLIC_EDGE_CACHE)])
   .validator(z.object({ path: z.string() }))
   .handler(async ({ data }) => cachedPublicRead(`seo-redirect:${data.path}`, PUBLIC_READ_TTL_MS, () => fetchSeoRedirect(data.path)));
 
@@ -946,6 +958,7 @@ export const recordAdEvent = createServerFn({ method: "POST" })
   });
 
 export const getAdContext = createServerFn({ method: "GET" })
+  .middleware([publicServerFnCache(SETTINGS_EDGE_CACHE)])
   .handler(async (): Promise<AdContext> => {
     // Was eight sequential single-row reads. The payload has no per-user part,
     // so read the whole set in one go.

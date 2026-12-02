@@ -9,7 +9,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { Button } from "@/components/ui/button";
 import { tileRects } from "@/lib/banner-tiles";
 import { brand, HOME_PATH } from "@/lib/brand";
-import { PUBLIC_DOCUMENT_CACHE } from "@/lib/cache-headers";
+import { publicDocumentHeaders } from "@/lib/cache-headers";
 import {
   bannerCategoryPath,
   bannerPath,
@@ -41,7 +41,7 @@ export const Route = createFileRoute("/banner/$id")({
     }
     return data;
   },
-  headers: () => ({ "Cache-Control": PUBLIC_DOCUMENT_CACHE }),
+  headers: () => publicDocumentHeaders(),
   staleTime: 30_000,
   head: ({ loaderData }) => {
     const banner = loaderData?.banner;

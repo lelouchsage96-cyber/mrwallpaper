@@ -1,5 +1,5 @@
 import { createFileRoute, notFound, redirect, useNavigate } from "@tanstack/react-router";
-import { PUBLIC_DOCUMENT_CACHE } from "@/lib/cache-headers";
+import { publicDocumentHeaders } from "@/lib/cache-headers";
 import { ChevronDown, ChevronLeft, Coffee, Download, Share2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Breadcrumbs } from "@/components/breadcrumbs";
@@ -55,7 +55,7 @@ export const Route = createFileRoute("/pfp/$id")({
 
     return data;
   },
-  headers: () => ({ "Cache-Control": PUBLIC_DOCUMENT_CACHE }),
+  headers: () => publicDocumentHeaders(),
   staleTime: 30_000,
   head: ({ loaderData }) => {
     const pfp = loaderData?.pfp;

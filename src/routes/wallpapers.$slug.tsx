@@ -1,6 +1,6 @@
 import { createFileRoute, notFound, redirect, useRouter } from "@tanstack/react-router";
 import { HOME_PATH } from "@/lib/brand";
-import { PUBLIC_DOCUMENT_CACHE } from "@/lib/cache-headers";
+import { publicDocumentHeaders } from "@/lib/cache-headers";
 import { useEffect } from "react";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { Breadcrumbs } from "@/components/breadcrumbs";
@@ -54,7 +54,7 @@ export const Route = createFileRoute("/wallpapers/$slug")({
   },
   // Public SEO documents are rendered as guests and can be shared at the edge.
   // Signed-in personalization is fetched separately after hydration.
-  headers: () => ({ "Cache-Control": PUBLIC_DOCUMENT_CACHE }),
+  headers: () => publicDocumentHeaders(),
   staleTime: 30_000,
   head: ({ loaderData, params, match }) => {
     const page = (match.search as Search).page ?? 1;

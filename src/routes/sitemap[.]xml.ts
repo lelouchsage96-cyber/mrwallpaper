@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { PUBLIC_CACHE_TAG, PUBLIC_EDGE_CACHE } from "@/lib/cache-headers";
 import { absUrl, bannerCategoryPath, bannerPath, categoryPath, pfpCategoryPath, pfpPath, wallpaperPath } from "@/lib/seo";
 import { MIN_INDEXABLE_CATEGORY_SIZE } from "@/lib/seo-discovery";
 import { getBannerSitemapData, getPfpSitemapData, getSitemapData } from "@/lib/server/api";
@@ -104,7 +105,11 @@ export const Route = createFileRoute("/sitemap.xml")({
         return new Response(parts.filter(Boolean).join(""), {
           headers: {
             "content-type": "application/xml; charset=utf-8",
-            "cache-control": "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400",
+            // Crawlers re-check hourly; Vercel's CDN holds it for a day and the
+            // publish-time invalidation (PUBLIC_CACHE_TAG) refreshes it sooner.
+            "cache-control": "public, max-age=3600",
+            "vercel-cdn-cache-control": PUBLIC_EDGE_CACHE,
+            "vercel-cache-tag": PUBLIC_CACHE_TAG,
           },
         });
       },

@@ -31,8 +31,6 @@ export type WallpaperDetail = WallpaperCard & {
   fileSizeBytes: number;
   format: string;
   tags: string[];
-  creatorName: string | null;
-  creatorSlug: string | null;
   videoUrl: string | null;
   seoTitle: string | null;
   seoDescription: string | null;

@@ -1,5 +1,5 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { PUBLIC_DOCUMENT_CACHE } from "@/lib/cache-headers";
+import { publicDocumentHeaders } from "@/lib/cache-headers";
 import { useEffect, useState } from "react";
 import { readRecentlyViewed } from "@/lib/recently-viewed";
 import type { WallpaperCard } from "@/lib/types";
@@ -52,7 +52,7 @@ export const Route = createFileRoute("/")({
   loader: () => getHomeFeed(),
   // Public SEO documents are rendered as guests and can be shared at the edge.
   // Signed-in personalization is fetched separately after hydration.
-  headers: () => ({ "Cache-Control": PUBLIC_DOCUMENT_CACHE }),
+  headers: () => publicDocumentHeaders(),
   staleTime: 30_000,
   head: ({ loaderData }) =>
     pageHead({
