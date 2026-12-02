@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { DesktopSearch } from "@/components/smart-search";
 import { brand, HOME_PATH } from "@/lib/brand";
 import { t } from "@/lib/i18n/en";
+import { isNavActive, navHref } from "@/lib/site-section";
 import { cn } from "@/lib/utils";
 
 const items = [
@@ -16,36 +17,6 @@ const items = [
 
 function useActivePath() {
   return useRouterState({ select: (s) => s.location.pathname });
-}
-
-/**
- * /app is the site's home. Home (and the logo) always open it, from every page.
- *
- * Explore opens /app/explore everywhere, except on the public wallpaper
- * catalogue pages (/wallpapers…, /wallpaper/…), where it stays inside the
- * public /wallpapers catalogue so search engines keep a crawlable path through
- * it. PFP and banner pages are not wallpaper catalogue pages, so Explore there
- * opens the real Explore page rather than the collections index.
- */
-function isWallpaperCatalogPath(pathname: string) {
-  return pathname === "/wallpapers" || pathname.startsWith("/wallpapers/") || pathname.startsWith("/wallpaper/");
-}
-
-function hrefFor(pathname: string, item: (typeof items)[number]) {
-  if (item.to === "/app") return HOME_PATH;
-  if (item.to === "/app/explore" && isWallpaperCatalogPath(pathname)) return "/wallpapers" as const;
-  return item.to;
-}
-
-function isActivePath(pathname: string, item: (typeof items)[number]) {
-  if (item.to === "/app") return pathname === HOME_PATH;
-  if (item.to === "/app/explore" && isWallpaperCatalogPath(pathname)) return true;
-  if (item.to === "/pfps") {
-    return pathname === "/pfps" || pathname.startsWith("/pfps/") || pathname.startsWith("/pfp/");
-  }
-  return "exact" in item && item.exact
-    ? pathname === item.to
-    : pathname === item.to || pathname.startsWith(`${item.to}/`);
 }
 
 const browseChipClass =
@@ -74,12 +45,12 @@ export function DesktopNav() {
         </div>
         <ul className="flex shrink-0 items-center gap-1.5">
           {items.map((item) => {
-            const active = isActivePath(pathname, item);
+            const active = isNavActive(pathname, item.to);
             const Icon = item.icon;
             return (
               <li key={item.to}>
                 <Link
-                  to={hrefFor(pathname, item)}
+                  to={navHref(pathname, item.to)}
                   activeOptions={{ exact: "exact" in item && item.exact }}
                   aria-current={active ? "page" : undefined}
                   className={cn(
@@ -99,10 +70,10 @@ export function DesktopNav() {
           <li>
             <a
               href="/banners"
-              aria-current={pathname === "/banners" || pathname.startsWith("/banners/") || pathname.startsWith("/banner/") ? "page" : undefined}
+              aria-current={isNavActive(pathname, "/banners") ? "page" : undefined}
               className={cn(
                 "flex h-10 items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors duration-150 ease-out",
-                pathname === "/banners" || pathname.startsWith("/banners/") || pathname.startsWith("/banner/")
+                isNavActive(pathname, "/banners")
                   ? "bg-fg text-bg"
                   : "text-muted hover:bg-elevated hover:text-fg",
               )}
@@ -198,12 +169,12 @@ export function BottomNav() {
     >
       <ul className="mx-auto grid max-w-lg grid-cols-5 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1">
         {items.map((item) => {
-          const active = isActivePath(pathname, item);
+          const active = isNavActive(pathname, item.to);
           const Icon = item.icon;
           return (
             <li key={item.to}>
               <Link
-                to={hrefFor(pathname, item)}
+                to={navHref(pathname, item.to)}
                 activeOptions={{ exact: "exact" in item && item.exact }}
                 aria-current={active ? "page" : undefined}
                 className="flex min-h-12 flex-col items-center justify-center gap-0.5 text-[11px] font-medium"

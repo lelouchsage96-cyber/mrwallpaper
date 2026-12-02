@@ -5,20 +5,12 @@ import { createPortal } from "react-dom";
 import { getBannerIndex, getPfpIndex } from "@/lib/server/api";
 import { getSearchMetaV2, searchWallpapersV2 } from "@/lib/server/search-v2";
 import type { Category, WallpaperCard } from "@/lib/types";
+import { type SearchMode, searchModeFor } from "@/lib/site-section";
 import { cn } from "@/lib/utils";
 
 const RECENT_SEARCH_KEY = "mrwallpaper.search.recent.v1";
 const MAX_RECENT_SEARCHES = 6;
 const FALLBACK_POPULAR = ["motivational", "bible verse", "amoled", "anime", "cars", "nature"];
-type SearchMode = "wallpaper" | "pfp" | "banner";
-
-/** Which catalogue the desktop search bar searches, from the page you are on. */
-function searchModeFor(pathname: string): SearchMode {
-  if (pathname === "/pfps" || pathname.startsWith("/pfps/") || pathname.startsWith("/pfp/")) return "pfp";
-  if (pathname === "/banners" || pathname.startsWith("/banners/") || pathname.startsWith("/banner/")) return "banner";
-  return "wallpaper";
-}
-
 function readRecentSearches(): string[] {
   if (typeof window === "undefined") return [];
   try {

@@ -3,20 +3,6 @@ name: Verify MrWallpaper optimizations
 on:
   pull_request:
     branches: [main]
-    paths:
-      - "src/lib/server/queries.ts"
-      - "src/lib/server/api.ts"
-      - "src/lib/server/optional-auth.ts"
-      - "src/routes/index.tsx"
-      - "src/routes/wallpaper.$id.tsx"
-      - "src/routes/wallpapers.$slug.tsx"
-      - "src/routes/wallpapers.index.tsx"
-      - "src/lib/server/search-v2.ts"
-      - "src/lib/search-terms.ts"
-      - "src/lib/seo-discovery.ts"
-      - "src/routes/sitemap*.ts"
-      - "src/routes/app/index.tsx"
-      - ".github/workflows/verify-optimizations.yml"
   workflow_dispatch:
 
 permissions:
@@ -38,7 +24,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: TypeScript check
         run: npm run typecheck
-      - name: Unit tests (app data, auth, SEO and search rules)
-        run: node --experimental-strip-types --test src/lib/app-data/app-data.test.ts src/lib/auth/gate-identity.test.ts src/lib/seo-discovery.test.ts src/lib/search-terms.test.ts
+      - name: Unit tests (every src test file, navigation included)
+        run: npm run test:unit
       - name: Production build without database migration
         run: npm run vercel-build
