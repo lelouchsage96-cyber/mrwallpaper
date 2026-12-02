@@ -22,7 +22,6 @@ function FaqPage() {
         eyebrow="Helpful answers"
         title="Frequently asked questions"
         description="Quick answers about downloads, devices, submissions and copyright on MrWallpaper."
-        backHref="/"
       />
 
       <div className="mt-7">

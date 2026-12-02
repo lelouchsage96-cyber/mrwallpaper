@@ -21,7 +21,6 @@ function AboutPage() {
         eyebrow="About"
         title={`About ${brand.name}`}
         description="A simple, wallpaper-first experience for discovering high-quality backgrounds across phones and tablets."
-        backHref="/"
       />
 
       <section className="mt-8 max-w-2xl rounded-2xl border border-border/70 bg-elevated/45 p-5 sm:p-6">
