@@ -14,7 +14,6 @@ import type { DownloadHistoryItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DownloadHistoryList } from "@/components/download-history";
 import { showActionToast } from "@/components/action-toast";
-import { removePushSubscription } from "@/lib/server/web-push-api";
 
 export const Route = createFileRoute("/app/profile")({ component: ProfilePage });
 
@@ -32,19 +31,6 @@ function ProfilePage() {
   const sessionRecheckAttempted = useRef(false);
 
   const userId = user?.id ?? null;
-
-  async function clearDevicePush() {
-    if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
-    try {
-      const registration = await navigator.serviceWorker.ready;
-      const subscription = await registration.pushManager?.getSubscription();
-      if (!subscription) return;
-      await removePushSubscription({ data: { endpoint: subscription.endpoint } }).catch(() => undefined);
-      await subscription.unsubscribe().catch(() => undefined);
-    } catch {
-      // Signing out should still succeed if push cleanup is unavailable.
-    }
-  }
 
   useEffect(() => {
     if (isPending || user || sessionRecheckAttempted.current) return;
@@ -246,10 +232,7 @@ function ProfilePage() {
           <Button
             variant="secondary"
             className="w-full"
-            onClick={() => void (async () => {
-              await clearDevicePush();
-              await signOut().catch(() => undefined);
-            })()}
+            onClick={() => void signOut().catch(() => undefined)}
           >
             {t.auth.signOut}
           </Button>
@@ -268,7 +251,6 @@ function ProfilePage() {
                     setDeleteBusy(true);
                     setDeleteError("");
                     try {
-                      await clearDevicePush();
                       const { error } = await authClient.deleteUser({ callbackURL: "/app" });
                       if (error) throw new Error(error.message || "Could not start account deletion.");
 

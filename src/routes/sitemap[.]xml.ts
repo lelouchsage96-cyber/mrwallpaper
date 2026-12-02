@@ -72,12 +72,6 @@ export const Route = createFileRoute("/sitemap.xml")({
           ...bannerData.categories.map((c) =>
             add(bannerCategoryPath(c.slug), "<changefreq>daily</changefreq><priority>0.7</priority>"),
           ),
-          ...data.collections.map((c) =>
-            add(`/collection/${c.slug}`, "<changefreq>weekly</changefreq><priority>0.7</priority>"),
-          ),
-          ...(data.pairs ?? []).map((p) =>
-            add(`/pair/${p.slug}`, "<changefreq>weekly</changefreq><priority>0.6</priority>"),
-          ),
           ...data.wallpapers.map((w) => {
             const image = w.image
               ? `<image:image><image:loc>${esc(absUrl(w.image))}</image:loc></image:image>`

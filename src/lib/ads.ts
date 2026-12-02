@@ -1,4 +1,4 @@
-export type AdPlacement = "banner" | "feed" | "anchor" | "detail" | "rewarded";
+export type AdPlacement = "banner" | "feed" | "anchor" | "detail";
 
 export type AdNetworkId =
   | "adsense"
@@ -21,7 +21,6 @@ export type AdNetworkConfig = {
   bannerUnit: string;
   feedUnit: string;
   anchorUnit: string;
-  rewardedUnit: string;
 };
 
 export const AD_NETWORK_META: Record<
@@ -72,7 +71,6 @@ export const DEFAULT_MEDIATION: AdNetworkConfig[] = [
     bannerUnit: "",
     feedUnit: "",
     anchorUnit: "",
-    rewardedUnit: "",
   },
   {
     id: "admob",
@@ -85,7 +83,6 @@ export const DEFAULT_MEDIATION: AdNetworkConfig[] = [
     bannerUnit: "",
     feedUnit: "",
     anchorUnit: "",
-    rewardedUnit: "",
   },
   {
     id: "applovin_max",
@@ -98,7 +95,6 @@ export const DEFAULT_MEDIATION: AdNetworkConfig[] = [
     bannerUnit: "",
     feedUnit: "",
     anchorUnit: "",
-    rewardedUnit: "",
   },
   {
     id: "levelplay",
@@ -111,7 +107,6 @@ export const DEFAULT_MEDIATION: AdNetworkConfig[] = [
     bannerUnit: "",
     feedUnit: "",
     anchorUnit: "",
-    rewardedUnit: "",
   },
   {
     id: "meta",
@@ -124,7 +119,6 @@ export const DEFAULT_MEDIATION: AdNetworkConfig[] = [
     bannerUnit: "",
     feedUnit: "",
     anchorUnit: "",
-    rewardedUnit: "",
   },
   {
     id: "house",
@@ -137,7 +131,6 @@ export const DEFAULT_MEDIATION: AdNetworkConfig[] = [
     bannerUnit: "",
     feedUnit: "",
     anchorUnit: "",
-    rewardedUnit: "",
   },
 ];
 
@@ -162,7 +155,6 @@ export function webWaterfall(networks: AdNetworkConfig[]): AdNetworkConfig[] {
 export function unitFor(network: AdNetworkConfig, placement: AdPlacement): string {
   if (placement === "feed") return network.feedUnit;
   if (placement === "anchor") return network.anchorUnit;
-  if (placement === "rewarded") return network.rewardedUnit;
   return network.bannerUnit;
 }
 
@@ -186,10 +178,10 @@ export const HOUSE_ADS: HouseCreative[] = [
   },
   {
     id: "studio",
-    kicker: "Studio",
-    title: "Publish plates",
-    body: "Creators keep 80% of download share.",
-    href: "/studio",
+    kicker: "Submit",
+    title: "Share your wallpapers",
+    body: "Send us your best work for the catalogue.",
+    href: "/submit",
     tone: "from-[#32281f] via-[#1c1814] to-[#0e0c0a]",
   },
 ];

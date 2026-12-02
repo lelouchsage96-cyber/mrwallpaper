@@ -5,8 +5,6 @@ import { authMiddleware } from "@/lib/auth/middleware";
 import type {
   FeatureFlags,
   OpsCategoryRow,
-  OpsCollectionRow,
-  OpsCreatorRow,
   OpsFeaturedRow,
   OpsOverview,
   OpsReportRow,
@@ -17,8 +15,7 @@ import type {
   OpsUserRow,
   OpsWallpaperRow,
 } from "@/lib/types";
-import { notify } from "./studio";
-import { notifyCollectionDrop, notifyTasteSubscribersForWallpaper, notifyWallpaperOfDay } from "./web-push-delivery";
+import { notify, notifyTasteSubscribersForWallpaper, notifyWallpaperOfDay } from "./notify";
 import { resolveOwnedThumb } from "@/lib/media";
 import { mergeMediation, type AdNetworkConfig } from "@/lib/ads";
 import { parseDeviceType } from "@/lib/device";
@@ -152,25 +149,6 @@ export const getOpsSession = createServerFn({ method: "GET" })
       canClaim: active && !exists,
       canModerate,
       canAdmin: active && role === "admin",
-    };
-  });
-
-export const claimOpsAccess = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<OpsSession> => {
-    const sql = await getSql();
-    await ensureProfileRow(context.userId);
-    if (await adminExists()) throw new ForbiddenError();
-    await sql.query(
-      `update profiles set role = 'admin', status = 'active', updated_at = now()
-       where user_id = $1`,
-      [context.userId],
-    );
-    return {
-      role: "admin",
-      canClaim: false,
-      canModerate: true,
-      canAdmin: true,
     };
   });
 
@@ -654,7 +632,6 @@ export const getOpsSettings = createServerFn({ method: "GET" })
     const storedFlags = parseJson<FeatureFlags>(map.get("feature_flags"), {
       creator_marketplace_enabled: false,
       premium_enabled: false,
-      rewarded_downloads_enabled: true,
       notifications_enabled: false,
       recommendations_enabled: true,
       lifetime_purchase_enabled: false,
@@ -665,18 +642,12 @@ export const getOpsSettings = createServerFn({ method: "GET" })
       premium_enabled: false,
       lifetime_purchase_enabled: false,
     };
-    const mode = parseJson<string>(map.get("free_download_mode"), "direct");
     const backend = await storageBackend();
     const r2 = await r2Config();
     const seo = await readSeoSettings();
     return {
-      freeDownloadMode: mode === "direct" ? "direct" : "rewarded_ad",
       maintenanceMode: parseJson<boolean>(map.get("maintenance_mode"), false),
       adsEnabled: parseJson<boolean>(map.get("ads_enabled"), false),
-      rewardedDownloadsEnabled: parseJson<boolean>(
-        map.get("rewarded_downloads_enabled"),
-        true,
-      ),
       dailyDownloadLimit: Number(parseJson<number>(map.get("daily_download_limit"), 40)),
       creatorSharePercent: Number(parseJson<number>(map.get("creator_share_percent"), 80)),
       platformSharePercent: Number(parseJson<number>(map.get("platform_share_percent"), 20)),
@@ -686,7 +657,6 @@ export const getOpsSettings = createServerFn({ method: "GET" })
       adsenseFeedSlot: parseJson<string>(map.get("adsense_feed_slot"), ""),
       adsenseAnchorSlot: parseJson<string>(map.get("adsense_anchor_slot"), ""),
       displayEcpm: Number(parseJson<number>(map.get("ads_display_ecpm"), 4.5)),
-      rewardedEcpm: Number(parseJson<number>(map.get("ads_rewarded_ecpm"), 14)),
       mediation: mergeMediation(parseJson(map.get("ad_mediation"), [])),
       storageBackend: backend,
       supabaseUrl: supabaseProjectUrl(),
@@ -707,16 +677,13 @@ export const updateOpsSettings = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(
     z.object({
-      freeDownloadMode: z.enum(["direct", "rewarded_ad"]).optional(),
       maintenanceMode: z.boolean().optional(),
       adsEnabled: z.boolean().optional(),
-      rewardedDownloadsEnabled: z.boolean().optional(),
       dailyDownloadLimit: z.number().int().min(1).max(500).optional(),
       featureFlags: z
         .object({
           creator_marketplace_enabled: z.boolean(),
           premium_enabled: z.boolean(),
-          rewarded_downloads_enabled: z.boolean(),
           notifications_enabled: z.boolean(),
           recommendations_enabled: z.boolean(),
           lifetime_purchase_enabled: z.boolean(),
@@ -727,7 +694,6 @@ export const updateOpsSettings = createServerFn({ method: "POST" })
       adsenseFeedSlot: z.string().max(40).optional(),
       adsenseAnchorSlot: z.string().max(40).optional(),
       displayEcpm: z.number().min(0).max(200).optional(),
-      rewardedEcpm: z.number().min(0).max(200).optional(),
       mediation: z
         .array(
           z.object({
@@ -741,7 +707,6 @@ export const updateOpsSettings = createServerFn({ method: "POST" })
             bannerUnit: z.string(),
             feedUnit: z.string(),
             anchorUnit: z.string(),
-            rewardedUnit: z.string(),
           }),
         )
         .optional(),
@@ -760,12 +725,8 @@ export const updateOpsSettings = createServerFn({ method: "POST" })
         [JSON.stringify(value), key],
       );
     }
-    if (data.freeDownloadMode) await put("free_download_mode", data.freeDownloadMode);
     if (data.maintenanceMode !== undefined) await put("maintenance_mode", data.maintenanceMode);
     if (data.adsEnabled !== undefined) await put("ads_enabled", data.adsEnabled);
-    if (data.rewardedDownloadsEnabled !== undefined) {
-      await put("rewarded_downloads_enabled", data.rewardedDownloadsEnabled);
-    }
     if (data.dailyDownloadLimit !== undefined) await put("daily_download_limit", data.dailyDownloadLimit);
     if (data.featureFlags) {
       await put("feature_flags", {
@@ -780,7 +741,6 @@ export const updateOpsSettings = createServerFn({ method: "POST" })
     if (data.adsenseFeedSlot !== undefined) await put("adsense_feed_slot", data.adsenseFeedSlot.trim());
     if (data.adsenseAnchorSlot !== undefined) await put("adsense_anchor_slot", data.adsenseAnchorSlot.trim());
     if (data.displayEcpm !== undefined) await put("ads_display_ecpm", data.displayEcpm);
-    if (data.rewardedEcpm !== undefined) await put("ads_rewarded_ecpm", data.rewardedEcpm);
     if (data.mediation) {
       const mediation = mergeMediation(data.mediation);
       await put("ad_mediation", mediation);
@@ -801,19 +761,6 @@ export const updateOpsSettings = createServerFn({ method: "POST" })
       });
     }
     return { ok: true as const };
-  });
-
-export const connectSupabaseStorage = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(
-    z.object({
-      url: z.string().url().max(200),
-      serviceKey: z.string().min(20).max(4000),
-    }),
-  )
-  .handler(async ({ context }) => {
-    await requireOps(context.userId, true);
-    return { ok: false as const, message: "Supabase storage is paused. Use Cloudflare R2." };
   });
 
 export const connectR2Storage = createServerFn({ method: "POST" })
@@ -970,59 +917,6 @@ export const updateOpsCategory = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
-export const listOpsCollections = createServerFn({ method: "GET" })
-  .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<{ items: OpsCollectionRow[] }> => {
-    await requireOps(context.userId, true);
-    const sql = await getSql();
-    const rows = await sql.query<{
-      id: string;
-      slug: string;
-      name: string;
-      is_visible: boolean | number;
-      wallpaper_count: number;
-    }>(
-      `select id, slug, name, is_visible,
-              (select count(*)::int from collection_wallpapers cw
-                where cw.collection_id = collections.id) as wallpaper_count
-       from collections order by created_at asc`,
-    );
-    return {
-      items: rows.map((r) => ({
-        id: r.id,
-        slug: r.slug,
-        name: r.name,
-        isVisible: toBool(r.is_visible),
-        wallpaperCount: Number(r.wallpaper_count) || 0,
-      })),
-    };
-  });
-
-export const updateOpsCollection = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(z.object({ id: z.string(), isVisible: z.boolean() }))
-  .handler(async ({ context, data }) => {
-    await requireOps(context.userId, true);
-    const sql = await getSql();
-    const before = await sql.query<{ name: string; slug: string; is_visible: boolean | number }>(
-      `select name, slug, is_visible from collections where id = $1 limit 1`,
-      [data.id],
-    );
-    await sql.query(`update collections set is_visible = $1 where id = $2`, [
-      data.isVisible,
-      data.id,
-    ]);
-    const collection = before[0];
-    if (data.isVisible && collection && !toBool(collection.is_visible)) {
-      await notifyCollectionDrop({
-        collectionId: data.id,
-        name: collection.name,
-        slug: collection.slug,
-      }).catch((error) => console.error("[push] collection", error));
-    }
-    return { ok: true as const };
-  });
-
 export const listOpsUsers = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }): Promise<{ items: OpsUserRow[] }> => {
@@ -1088,49 +982,6 @@ export const updateOpsUser = createServerFn({ method: "POST" })
       );
     }
     return { ok: true as const };
-  });
-
-export const listOpsCreators = createServerFn({ method: "GET" })
-  .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<{ items: OpsCreatorRow[] }> => {
-    await requireOps(context.userId);
-    const sql = await getSql();
-    const rows = await sql.query<{
-      user_id: string;
-      slug: string;
-      display_name: string;
-      bio: string;
-      status: string;
-      applied_at: string;
-      piece_count: number;
-    }>(
-      `select cp.user_id, cp.slug, cp.display_name, cp.bio, cp.status, cp.applied_at,
-              (select count(*)::int from wallpapers w
-                where w.creator_id = cp.user_id and w.status = 'approved') as piece_count
-       from creator_profiles cp
-       order by
-         case cp.status when 'pending' then 0 when 'approved' then 1 else 2 end,
-         cp.applied_at desc`,
-    );
-    return {
-      items: rows.map((r) => ({
-        userId: r.user_id,
-        slug: r.slug,
-        displayName: r.display_name,
-        bio: r.bio,
-        status: r.status,
-        appliedAt: r.applied_at,
-        pieceCount: Number(r.piece_count) || 0,
-      })),
-    };
-  });
-
-export const reviewOpsCreator = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(z.object({ userId: z.string(), status: z.enum(["approved", "rejected", "suspended"]) }))
-  .handler(async ({ context }) => {
-    await requireOps(context.userId);
-    return { ok: false as const, message: "Creator accounts are no longer supported." };
   });
 
 export const listOpsSubmissions = createServerFn({ method: "GET" })

@@ -186,8 +186,6 @@ function BannerPage() {
         open={mode !== null}
         onClose={() => setMode(null)}
         wallpaperId={banner.id}
-        accessType={banner.accessType}
-        isPremiumUser={false}
         deviceType={banner.deviceType}
         splitTiles={mode === "tiles"}
         variant="banner"

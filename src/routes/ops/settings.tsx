@@ -9,12 +9,10 @@ import {
   getOpsSession,
   getOpsSettings,
   listOpsCategories,
-  listOpsCollections,
   updateOpsCategory,
-  updateOpsCollection,
   updateOpsSettings,
 } from "@/lib/server/ops";
-import type { FeatureFlags, OpsCategoryRow, OpsCollectionRow, OpsSettings } from "@/lib/types";
+import type { FeatureFlags, OpsCategoryRow, OpsSettings } from "@/lib/types";
 import { AD_NETWORK_META, type AdNetworkConfig } from "@/lib/ads";
 import { cn } from "@/lib/utils";
 
@@ -52,7 +50,6 @@ function OpsSettingsPage() {
   const navigate = useNavigate();
   const [settings, setSettings] = useState<OpsSettings | null>(null);
   const [categories, setCategories] = useState<OpsCategoryRow[]>([]);
-  const [collections, setCollections] = useState<OpsCollectionRow[]>([]);
   const [error, setError] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [r2Account, setR2Account] = useState("");
@@ -70,14 +67,13 @@ function OpsSettingsPage() {
           void navigate({ to: "/ops" });
           return;
         }
-        return Promise.all([getOpsSettings(), listOpsCategories(), listOpsCollections()]);
+        return Promise.all([getOpsSettings(), listOpsCategories()]);
       })
       .then((res) => {
         if (!res) return;
-        const [s, c, col] = res;
+        const [s, c] = res;
         setSettings(s);
         setCategories(c.items);
-        setCollections(col.items);
         if (s.r2AccountId) setR2Account(s.r2AccountId);
         if (s.r2Bucket) setR2Bucket(s.r2Bucket);
         if (s.r2PublicUrl) setR2Public(s.r2PublicUrl);
@@ -240,25 +236,7 @@ function OpsSettingsPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="font-display text-xl text-fg">{t.ops.downloadMode}</h2>
-        <div className="flex gap-2">
-          {(["rewarded_ad", "direct"] as const).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              onClick={() => {
-                setSettings((s) => (s ? { ...s, freeDownloadMode: mode } : s));
-                void save({ freeDownloadMode: mode });
-              }}
-              className={cn(
-                "h-11 rounded-full px-4 text-sm",
-                settings.freeDownloadMode === mode ? "bg-fg text-bg" : "bg-elevated text-muted",
-              )}
-            >
-              {mode === "direct" ? t.ops.direct : t.ops.rewarded}
-            </button>
-          ))}
-        </div>
+        <h2 className="font-display text-xl text-fg">{t.ops.siteSettings}</h2>
         <Toggle
           label={t.ops.ads}
           on={settings.adsEnabled}
@@ -266,15 +244,6 @@ function OpsSettingsPage() {
             const next = !settings.adsEnabled;
             setSettings((s) => (s ? { ...s, adsEnabled: next } : s));
             void save({ adsEnabled: next });
-          }}
-        />
-        <Toggle
-          label={t.ops.rewardedFlag}
-          on={settings.rewardedDownloadsEnabled}
-          onToggle={() => {
-            const next = !settings.rewardedDownloadsEnabled;
-            setSettings((s) => (s ? { ...s, rewardedDownloadsEnabled: next } : s));
-            void save({ rewardedDownloadsEnabled: next });
           }}
         />
         <Toggle
@@ -306,20 +275,6 @@ function OpsSettingsPage() {
                 setSettings((s) => (s ? { ...s, displayEcpm: Number(e.target.value) || 0 } : s))
               }
               onBlur={() => void save({ displayEcpm: settings.displayEcpm })}
-            />
-          </label>
-          <label className="text-sm text-muted">
-            {t.ops.rewardedEcpm}
-            <Input
-              className="mt-2"
-              type="number"
-              min={0}
-              step={0.1}
-              value={settings.rewardedEcpm}
-              onChange={(e) =>
-                setSettings((s) => (s ? { ...s, rewardedEcpm: Number(e.target.value) || 0 } : s))
-              }
-              onBlur={() => void save({ rewardedEcpm: settings.rewardedEcpm })}
             />
           </label>
         </div>
@@ -396,15 +351,6 @@ function OpsSettingsPage() {
                       />
                     </label>
                     <label className="text-xs text-muted">
-                      {t.ops.rewardedUnit}
-                      <Input
-                        className="mt-1"
-                        value={net.rewardedUnit}
-                        onChange={(e) => patchNet(net.id, { rewardedUnit: e.target.value })}
-                        onBlur={() => void save({ mediation: settings.mediation })}
-                      />
-                    </label>
-                    <label className="text-xs text-muted">
                       {t.ops.ecpmFloor}
                       <Input
                         className="mt-1"
@@ -459,7 +405,6 @@ function OpsSettingsPage() {
         <h2 className="font-display text-xl text-fg">{t.ops.flags}</h2>
         {(
           [
-            ["rewarded_downloads_enabled", t.ops.rewardedFlag],
             ["recommendations_enabled", t.home.recommended],
             ["notifications_enabled", t.profile.notifications],
           ] as const
@@ -557,35 +502,6 @@ function OpsSettingsPage() {
                   {t.ops.seoIndex}: {c.robots}
                 </button>
               </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section>
-        <h2 className="mb-3 font-display text-xl text-fg">{t.ops.collections}</h2>
-        <ul className="divide-y divide-border overflow-hidden rounded-xl bg-elevated">
-          {collections.map((c) => (
-            <li key={c.id} className="flex min-h-14 items-center justify-between gap-3 px-4">
-              <span className="text-sm text-fg">
-                {c.name}
-                <span className="ml-2 text-muted">{c.wallpaperCount}</span>
-              </span>
-              <button
-                type="button"
-                className={cn(
-                  "h-11 rounded-full px-4 text-sm",
-                  c.isVisible ? "bg-fg text-bg" : "bg-surface text-muted",
-                )}
-                onClick={async () => {
-                  await updateOpsCollection({ data: { id: c.id, isVisible: !c.isVisible } });
-                  setCollections((prev) =>
-                    prev.map((x) => (x.id === c.id ? { ...x, isVisible: !x.isVisible } : x)),
-                  );
-                }}
-              >
-                {c.isVisible ? t.ops.visible : t.ops.hidden}
-              </button>
             </li>
           ))}
         </ul>

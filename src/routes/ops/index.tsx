@@ -117,7 +117,7 @@ function OpsOverviewPage() {
           <QuickAction
             to="/ops/analytics"
             title="Analytics"
-            description="Check TikTok clicks, downloads, and campaigns."
+            description="Check downloads, favorites, shares and searches."
             icon={<BarChart3 className="size-5" />}
           />
           <QuickAction

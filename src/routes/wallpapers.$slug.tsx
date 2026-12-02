@@ -7,7 +7,6 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { WallpaperGrid } from "@/components/wallpaper-grid";
-import { CATEGORY_EDITORIAL } from "@/lib/category-content";
 import { t } from "@/lib/i18n/en";
 import {
   breadcrumbJsonLd,
@@ -47,7 +46,11 @@ export const Route = createFileRoute("/wallpapers/$slug")({
     }
     const data = await getCategoryPage({ data: { slug: params.slug, page: deps.page, sort: deps.sort } });
     if (!data.category && !data.hub) throw notFound();
-    return data;
+    // The editorial copy is loaded on demand so it is not in the script every
+    // page downloads. The loader runs on the server first, so it is still in
+    // the HTML search engines read.
+    const { CATEGORY_EDITORIAL } = await import("@/lib/category-content");
+    return { ...data, editorial: data.category ? (CATEGORY_EDITORIAL[params.slug] ?? null) : null };
   },
   // Public SEO documents are rendered as guests and can be shared at the edge.
   // Signed-in personalization is fetched separately after hydration.
@@ -59,7 +62,7 @@ export const Route = createFileRoute("/wallpapers/$slug")({
     const sorted = Boolean((match.search as Search).sort);
     const name = loaderData?.category?.name ?? loaderData?.hub?.name ?? params.slug;
     const pageBit = page > 1 ? ` – Page ${page}` : "";
-    const editorial = CATEGORY_EDITORIAL[params.slug];
+    const editorial = loaderData?.editorial;
     const meta = loaderData?.hub
       ? { title: `${loaderData.hub.title}${pageBit}`, description: loaderData.hub.description }
       : categoryMeta({
@@ -126,7 +129,7 @@ function HubPage() {
   const sort = search.sort ?? "trending";
   const base = categoryPath(slug);
   const name = data.category?.name ?? data.hub?.name ?? slug;
-  const editorial = data.category ? CATEGORY_EDITORIAL[slug] : undefined;
+  const editorial = data.editorial;
   const heading = categoryHeading(slug, name);
   const intro = data.category?.intro || editorial?.intro || data.category?.description || data.hub?.intro || "";
   const next = data.hasMore ? page + 1 : null;

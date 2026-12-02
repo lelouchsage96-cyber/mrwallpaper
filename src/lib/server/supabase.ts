@@ -1,7 +1,8 @@
 /**
  * Supabase Storage is paused. This module is a no-op so the app never
  * initializes a client, never reads env keys, and never calls Storage.
- * Live implementation: `./supabase.active.ts` — re-export it to reconnect.
+ * The live client was removed in Phase 3 (all media is on R2); restore it from
+ * git history (src/lib/server/supabase.active.ts) if Supabase is ever needed.
  */
 export const SUPABASE_ACTIVE = false;
 

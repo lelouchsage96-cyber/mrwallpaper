@@ -13,9 +13,7 @@ function under(pathname: string, ...prefixes: string[]) {
 
 export function siteSectionFor(pathname: string): SiteSection {
   if (under(pathname, "/app")) return "app";
-  // Collections and pairs are public wallpaper pages too (their breadcrumbs
-  // lead back to /wallpapers).
-  if (under(pathname, "/wallpapers", "/wallpaper", "/collection", "/pair")) return "wallpapers";
+  if (under(pathname, "/wallpapers", "/wallpaper")) return "wallpapers";
   if (under(pathname, "/pfps", "/pfp")) return "pfps";
   if (under(pathname, "/banners", "/banner")) return "banners";
   return "other";

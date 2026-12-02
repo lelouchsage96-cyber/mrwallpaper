@@ -41,16 +41,6 @@ export type WallpaperDetail = WallpaperCard & {
   robots: string;
 };
 
-export type WallpaperPair = {
-  id: string;
-  slug: string;
-  name: string;
-  description: string;
-  lock: WallpaperCard;
-  home: WallpaperCard;
-  suggested?: boolean;
-};
-
 export type AppNotification = {
   id: string;
   kind: string;
@@ -78,15 +68,6 @@ export type Category = {
   robots: string;
 };
 
-export type Collection = {
-  id: string;
-  slug: string;
-  name: string;
-  description: string;
-  coverUrl: string | null;
-  wallpaperCount: number;
-};
-
 export type CreatorCard = {
   slug: string;
   displayName: string;
@@ -95,82 +76,19 @@ export type CreatorCard = {
   pieceCount: number;
 };
 
-export type CreatorPage = {
-  slug: string;
-  displayName: string;
-  bio: string;
-  pieceCount: number;
-  items: WallpaperCard[];
-  pairs: WallpaperPair[];
-};
-
-export type CreatorStatus = "pending" | "approved" | "rejected" | "suspended";
-
-export type StudioPiece = {
-  id: string;
-  title: string;
-  status: string;
-  accessType: AccessType;
-  thumbnailUrl: string;
-  downloadCount: number;
-};
-
-export type StudioPieceDetail = StudioPiece & {
-  description: string;
-  categoryId: string;
-  tags: string[];
-  previewUrl: string;
-  deviceType: DeviceType;
-};
-
-export type StudioPlate = {
-  id: string;
-  thumbnailUrl: string;
-  categoryName: string;
-};
-
-export type StudioDashboard = {
-  marketplaceOn: boolean;
-  status: CreatorStatus | "none";
-  slug: string | null;
-  displayName: string | null;
-  bio: string;
-  liveCount: number;
-  pendingCount: number;
-  downloads: number;
-  estimatedShare: number;
-  creatorSharePercent: number;
-  minPayout: number;
-  pieces: StudioPiece[];
-  platesLeft: number;
-};
-
-export type PremiumPlan = {
-  id: string;
-  label: string;
-  period: "month" | "year" | "lifetime";
-  displayPrice: string;
-  productId: string;
-};
-
 export type FeatureFlags = {
   creator_marketplace_enabled: boolean;
   premium_enabled: boolean;
-  rewarded_downloads_enabled: boolean;
   notifications_enabled: boolean;
   recommendations_enabled: boolean;
   lifetime_purchase_enabled: boolean;
 };
 
 export type AppConfig = {
-  freeDownloadMode: "direct" | "rewarded_ad";
   maintenanceMode: boolean;
   adsEnabled: boolean;
-  rewardedDownloadsEnabled: boolean;
   dailyDownloadLimit: number;
   featureFlags: FeatureFlags;
-  premiumPlans: PremiumPlan[];
-  isPremium: boolean;
   adsenseClient: string;
   adsenseBannerSlot: string;
   adsenseFeedSlot: string;
@@ -180,13 +98,11 @@ export type AppConfig = {
 export type AdContext = {
   showAds: boolean;
   adsEnabled: boolean;
-  isPremium: boolean;
   adsenseClient: string;
   adsenseBannerSlot: string;
   adsenseFeedSlot: string;
   adsenseAnchorSlot: string;
   displayEcpm: number;
-  rewardedEcpm: number;
   networks: AdNetworkConfig[];
 };
 
@@ -201,8 +117,6 @@ export type HomePayload = {
   recent: WallpaperCard[];
   tablet: WallpaperCard[];
   categories: Category[];
-  collections: Collection[];
-  pairs: WallpaperPair[];
   creators: CreatorCard[];
   unreadCount: number;
   hasTaste: boolean;
@@ -243,8 +157,6 @@ export type DownloadRequestResult =
       stillFilename: string | null;
     }
   | { status: "needs_auth" }
-  | { status: "needs_ad" }
-  | { status: "needs_premium" }
   | { status: "rate_limited" }
   | { status: "error"; message: string };
 
@@ -357,19 +269,9 @@ export type OpsCategoryRow = {
   robots: string;
 };
 
-export type OpsCollectionRow = {
-  id: string;
-  slug: string;
-  name: string;
-  isVisible: boolean;
-  wallpaperCount: number;
-};
-
 export type OpsSettings = {
-  freeDownloadMode: "direct" | "rewarded_ad";
   maintenanceMode: boolean;
   adsEnabled: boolean;
-  rewardedDownloadsEnabled: boolean;
   dailyDownloadLimit: number;
   creatorSharePercent: number;
   platformSharePercent: number;
@@ -379,7 +281,6 @@ export type OpsSettings = {
   adsenseFeedSlot: string;
   adsenseAnchorSlot: string;
   displayEcpm: number;
-  rewardedEcpm: number;
   mediation: AdNetworkConfig[];
   storageBackend: "r2" | "supabase" | "database";
   supabaseUrl: string;
@@ -393,16 +294,6 @@ export type OpsSettings = {
   gaId: string;
   gscVerification: string;
   ogImage: string;
-};
-
-export type OpsCreatorRow = {
-  userId: string;
-  slug: string;
-  displayName: string;
-  bio: string;
-  status: string;
-  appliedAt: string;
-  pieceCount: number;
 };
 
 export type OpsSubmissionRow = {
