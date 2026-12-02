@@ -186,7 +186,7 @@ export const getOpsOverview = createServerFn({ method: "GET" })
                 count(*) filter (where access_type = 'premium')::int as premium,
                 count(*) filter (where status in ('pending', 'draft'))::int as pending
          from wallpapers
-         where canonical_path is null or canonical_path not like '/pfp/%'`,
+         where canonical_path is null or (canonical_path not like '/pfp/%' and canonical_path not like '/banner/%')`,
       ),
       sql.query<{ today: number; yesterday: number; all: number }>(
         `select
@@ -244,7 +244,7 @@ export const getOpsOverview = createServerFn({ method: "GET" })
                   where a.wallpaper_id = w.id and a.kind = 'thumbnail' limit 1) as thumbnail_url
          from wallpapers w
          where w.status = 'approved'
-           and (w.canonical_path is null or w.canonical_path not like '/pfp/%')
+           and (w.canonical_path is null or (w.canonical_path not like '/pfp/%' and w.canonical_path not like '/banner/%'))
          order by w.download_count desc
          limit 6`,
       ),
@@ -360,11 +360,13 @@ export const listOpsWallpapers = createServerFn({ method: "GET" })
       canonical_path?: string | null;
       robots?: string | null;
       is_pfp: boolean | number;
+      is_banner: boolean | number;
     }>(
       `select w.id, w.slug, w.title, c.name as category_name, w.access_type, w.status,
               w.download_count, w.favorite_count, w.device_type,
               w.seo_title, w.seo_description, w.alt_text, w.canonical_path, w.robots,
               (w.canonical_path like '/pfp/%') as is_pfp,
+              (w.canonical_path like '/banner/%') as is_banner,
               (select a.path from wallpaper_assets a
                 where a.wallpaper_id = w.id and a.kind = 'thumbnail' limit 1) as thumbnail_url
        from wallpapers w
@@ -391,7 +393,12 @@ export const listOpsWallpapers = createServerFn({ method: "GET" })
         downloadCount: Number(r.download_count) || 0,
         favoriteCount: Number(r.favorite_count) || 0,
         deviceType: parseDeviceType(r.device_type),
-        contentType: r.is_pfp === true || r.is_pfp === 1 ? "pfp" : "wallpaper",
+        contentType:
+          r.is_pfp === true || r.is_pfp === 1
+            ? ("pfp" as const)
+            : r.is_banner === true || r.is_banner === 1
+              ? ("banner" as const)
+              : ("wallpaper" as const),
         seoTitle: r.seo_title || "",
         seoDescription: r.seo_description || "",
         altText: r.alt_text || "",
@@ -447,8 +454,8 @@ export const updateWallpaperOps = createServerFn({ method: "POST" })
       );
     }
     if (data.slug !== undefined) {
-      const current = await sql.query<{ slug: string | null; is_pfp: boolean | number }>(
-        `select w.slug, (w.canonical_path like '/pfp/%') as is_pfp
+      const current = await sql.query<{ slug: string | null; canonical_path: string | null }>(
+        `select w.slug, w.canonical_path
          from wallpapers w
          where w.id = $1
          limit 1`,
@@ -456,15 +463,17 @@ export const updateWallpaperOps = createServerFn({ method: "POST" })
       );
       const next = await uniqueWallpaperSlug(slugify(data.slug || "wallpaper"), data.wallpaperId);
       const prev = current[0]?.slug;
+      // PFPs and banners keep their own URL prefix; wallpapers live at /wallpaper/.
+      const path = current[0]?.canonical_path ?? "";
+      const kindBase = path.startsWith("/pfp/") ? "/pfp/" : path.startsWith("/banner/") ? "/banner/" : null;
+      const base = kindBase ?? "/wallpaper/";
       if (prev && prev !== next) {
-        const base = current[0]?.is_pfp === true || current[0]?.is_pfp === 1 ? "/pfp/" : "/wallpaper/";
         await recordSeoRedirect(`${base}${prev}`, `${base}${next}`);
       }
-      const isPfp = current[0]?.is_pfp === true || current[0]?.is_pfp === 1;
-      if (isPfp) {
+      if (kindBase) {
         await sql.query(
           `update wallpapers set slug = $1, canonical_path = $2, updated_at = now() where id = $3`,
-          [next, `/pfp/${next}`, data.wallpaperId],
+          [next, `${kindBase}${next}`, data.wallpaperId],
         );
       } else {
         await sql.query(`update wallpapers set slug = $1, updated_at = now() where id = $2`, [

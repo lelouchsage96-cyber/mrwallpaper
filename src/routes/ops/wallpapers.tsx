@@ -79,7 +79,7 @@ function CatalogRow({
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <OpsThumb src={w.thumbnailUrl} alt={w.title} id={w.id} />
           <a
-            href={w.contentType === "pfp" ? `/pfp/${w.slug || w.id}` : `/wallpaper/${w.slug || w.id}`}
+            href={w.contentType === "pfp" ? `/pfp/${w.slug || w.id}` : w.contentType === "banner" ? `/banner/${w.slug || w.id}` : `/wallpaper/${w.slug || w.id}`}
             className="min-w-0 flex-1"
           >
             <span className="flex min-w-0 items-center gap-2">
@@ -89,7 +89,7 @@ function CatalogRow({
             <span className="mt-0.5 block truncate text-xs text-muted">
               {w.categoryName}
               {" · "}
-              {w.contentType === "pfp" ? "PFP" : t.ops.device[w.deviceType]}
+              {w.contentType === "pfp" ? "PFP" : w.contentType === "banner" ? "Banner" : t.ops.device[w.deviceType]}
               {" · "}
               {formatCount(w.downloadCount)} {t.wallpaper.downloads}
             </span>
@@ -192,7 +192,7 @@ function CatalogRow({
               defaultValue={w.canonicalPath}
               placeholder={t.ops.seoCanonical}
               aria-label={t.ops.seoCanonical}
-              disabled={w.contentType === "pfp"}
+              disabled={w.contentType !== "wallpaper"}
               onBlur={(e) => {
                 if (w.contentType === "wallpaper") onPatch({ canonicalPath: e.target.value });
               }}

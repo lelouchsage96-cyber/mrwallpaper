@@ -51,6 +51,11 @@ function wallpaperDescriptor(title: string, keyword: string): string {
   return "";
 }
 
+function bannerDescriptor(title: string): string {
+  if (/\b(?:banner|header|profile background)\b/i.test(title)) return "";
+  return " TikTok Banner";
+}
+
 function pfpDescriptor(title: string): string {
   if (/\b(?:pfp|profile picture|avatar|display picture)\b/i.test(title)) return "";
   return " PFP";
@@ -61,7 +66,7 @@ export function buildWallpaperSeoFields(input: {
   description: string;
   primaryKeyword: string;
   brandName?: string;
-  contentType?: "wallpaper" | "pfp";
+  contentType?: "wallpaper" | "pfp" | "banner";
 }) {
   const title = input.title.replace(/\s+/g, " ").trim();
   const description = input.description.replace(/\s+/g, " ").trim();
@@ -76,7 +81,11 @@ export function buildWallpaperSeoFields(input: {
   // Keep the search title anchored to the human-visible page title (H1).
   // This also preserves apostrophes/capitalization instead of turning "It's" into "It'S".
   const descriptor =
-    input.contentType === "pfp" ? pfpDescriptor(title || keyword) : wallpaperDescriptor(title, keyword);
+    input.contentType === "pfp"
+      ? pfpDescriptor(title || keyword)
+      : input.contentType === "banner"
+        ? bannerDescriptor(title || keyword)
+        : wallpaperDescriptor(title, keyword);
   const subjectWithDescriptor = `${title || keyword}${descriptor}`
     .replace(/\bwallpaper\s+(?:phone\s+)?wallpaper\b/gi, "phone wallpaper")
     .replace(/\s+/g, " ")
@@ -91,6 +100,8 @@ export function buildWallpaperSeoFields(input: {
     description ||
       (input.contentType === "pfp"
         ? `Download ${keyword || title} as a free profile picture or PFP.`
+        : input.contentType === "banner"
+        ? `Download ${keyword || title} as a free TikTok profile banner, full size or split into three posts.`
         : `Download ${keyword || title} for phone and tablet.`),
   );
   return { seoTitle, seoDescription, primaryKeyword: keyword };

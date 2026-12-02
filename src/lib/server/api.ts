@@ -740,6 +740,114 @@ export const getPfp = createServerFn({ method: "GET" })
       : cachedPublicRead(`pfp:${data.id}`, PUBLIC_READ_TTL_MS, run);
   });
 
+/*
+ * TikTok banners: same table and queries as PFPs, told apart by the /banner/
+ * canonical path (kind "banner"). Public reads share the hour-long cache.
+ */
+export const getBannerIndex = createServerFn({ method: "GET" })
+  .middleware([optionalAuthMiddleware])
+  .validator(
+    z.object({
+      sort: z.enum(["trending", "latest", "popular"]).optional(),
+      page: z.number().int().min(1).optional(),
+    }).optional(),
+  )
+  .handler(async ({ context, data }) => {
+    const page = data?.page ?? 1;
+    const sort = data?.sort ?? "trending";
+    const offset = (page - 1) * PAGE_SIZE;
+    const run = async () => {
+      const [categories, rows, total] = await Promise.all([
+        fetchPfpCategories("banner"),
+        fetchPfpCardList(context.userId, {
+          order: catalogOrder(sort),
+          limit: PAGE_SIZE + 1,
+          offset,
+          kind: "banner",
+        }),
+        countKind("banner"),
+      ]);
+      const hasMore = rows.length > PAGE_SIZE;
+      const items = hasMore ? rows.slice(0, PAGE_SIZE) : rows;
+      return { categories, items, page, sort, hasMore, total };
+    };
+    return context.userId
+      ? run()
+      : cachedPublicRead(`banners:index:${JSON.stringify(data ?? {})}`, PUBLIC_READ_TTL_MS, run);
+  });
+
+export const getBannerCategoryPage = createServerFn({ method: "GET" })
+  .middleware([optionalAuthMiddleware])
+  .validator(
+    z.object({
+      slug: z.string(),
+      sort: z.enum(["trending", "latest", "popular"]).optional(),
+      page: z.number().int().min(1).optional(),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    const page = data.page ?? 1;
+    const sort = data.sort ?? "trending";
+    const offset = (page - 1) * PAGE_SIZE;
+    const run = async () => {
+      // Banner categories are only those that have banners; an empty list is a
+      // real answer here, so unlike wallpapers it is not treated as an outage.
+      const categories = await fetchPfpCategories("banner");
+      const category = categories.find((item) => item.slug === data.slug) ?? null;
+      if (!category) return { category: null, categories, items: [] as WallpaperCard[], page, sort, hasMore: false, total: 0 };
+      const [rows, total] = await Promise.all([
+        fetchPfpCardList(context.userId, {
+          order: catalogOrder(sort),
+          limit: PAGE_SIZE + 1,
+          offset,
+          categoryId: category.id,
+          kind: "banner",
+        }),
+        countKind("banner", category.id),
+      ]);
+      const hasMore = rows.length > PAGE_SIZE;
+      const items = hasMore ? rows.slice(0, PAGE_SIZE) : rows;
+      return { category, categories, items, page, sort, hasMore, total };
+    };
+    return context.userId
+      ? run()
+      : cachedPublicRead(`banners:category:${data.slug}:${page}:${sort}`, PUBLIC_READ_TTL_MS, run);
+  });
+
+export const getBanner = createServerFn({ method: "GET" })
+  .middleware([optionalAuthMiddleware])
+  .validator(z.object({ id: z.string() }))
+  .handler(async ({ context, data }) => {
+    const run = async () => {
+      const ref = await lookupPfpRef(data.id, "banner");
+      if (!ref) return { banner: null, related: [] as WallpaperCard[], status: "missing" as const };
+      if (ref.status === "removed" || ref.status === "rejected") {
+        return { banner: null, related: [] as WallpaperCard[], status: "gone" as const };
+      }
+      const banner = await fetchPfpDetail(ref.id, context.userId, "banner");
+      if (!banner) return { banner: null, related: [] as WallpaperCard[], status: "missing" as const };
+      const related = await fetchSimilarPfpCards(context.userId, banner, 6, "banner");
+      return { banner, related, status: "ok" as const, canonicalSlug: ref.slug || ref.id };
+    };
+    return context.userId ? run() : cachedPublicRead(`banner:${data.id}`, PUBLIC_READ_TTL_MS, run);
+  });
+
+export const getBannerSitemapData = createServerFn({ method: "GET" }).handler(async () =>
+  cachedPublicRead("banner-sitemap", PUBLIC_READ_TTL_MS, () => fetchPfpSitemapEntries("banner")),
+);
+
+/** Approved banners (optionally in one category), for the "not enough yet" gate. */
+async function countKind(kind: "banner", categoryId?: string): Promise<number> {
+  const sql = await getSql();
+  const rows = await sql.query<{ n: number }>(
+    `select count(*)::int as n from wallpapers w
+     where w.status = 'approved' and w.canonical_path like '/banner/%'
+       and ($1::text is null or w.category_id = $1)`,
+    [categoryId ?? null],
+  );
+  return Number(rows[0]?.n) || 0;
+}
+
 export const getPfpSitemapData = createServerFn({ method: "GET" }).handler(async () =>
   cachedPublicRead("pfp-sitemap", PUBLIC_READ_TTL_MS, fetchPfpSitemapEntries),
 );

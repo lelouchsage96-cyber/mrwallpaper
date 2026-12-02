@@ -71,6 +71,16 @@ export function pfpCategoryPath(slug: string): string {
   return `/pfps/${slug}`;
 }
 
+export function bannerPath(slug: string | null | undefined): string {
+  const safeSlug = typeof slug === "string" ? slug.trim() : "";
+  if (!safeSlug || safeSlug === "null" || safeSlug === "undefined") return "/banners";
+  return `/banner/${safeSlug}`;
+}
+
+export function bannerCategoryPath(slug: string): string {
+  return `/banners/${slug}`;
+}
+
 function normalizeMetaText(input: string): string {
   return input.replace(/\s+/g, " ").trim();
 }

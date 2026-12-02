@@ -4,6 +4,7 @@ import { showActionToast } from "@/components/action-toast";
 import { Button } from "@/components/ui/button";
 import { trackEvent } from "@/lib/analytics";
 import { brand } from "@/lib/brand";
+import { splitBannerIntoTiles } from "@/lib/banner-tiles";
 import { t } from "@/lib/i18n/en";
 import { injectLiveJpeg, injectLiveMov, liveAssetId, zipStore } from "@/lib/live-photo";
 import { createAdSession, requestDownload } from "@/lib/server/api";
@@ -133,6 +134,8 @@ export function DownloadSheet({
   isPremiumUser,
   isLive = false,
   deviceType = "phone",
+  splitTiles = false,
+  variant = "wallpaper",
 }: {
   open: boolean;
   onClose: () => void;
@@ -141,12 +144,17 @@ export function DownloadSheet({
   isPremiumUser: boolean;
   isLive?: boolean;
   deviceType?: DeviceType;
+  /** Banners: deliver three 3:4 tiles for a pinned 3-post TikTok banner. */
+  splitTiles?: boolean;
+  /** Changes the after-save instructions; the download itself is the same. */
+  variant?: "wallpaper" | "banner";
 }) {
   const navigate = useNavigate();
   const [phase, setPhase] = useState<"idle" | "saving" | "ready" | "done" | "guide" | "auth" | "error">("idle");
   const [adSessionId, setAdSessionId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [readyFile, setReadyFile] = useState<DownloadFile | null>(null);
+  const [readyFiles, setReadyFiles] = useState<DownloadFile[]>([]);
+  const readyFile = readyFiles[0] ?? null;
   const autoStartedRef = useRef(false);
 
   void accessType;
@@ -164,10 +172,10 @@ export function DownloadSheet({
 
     try {
       if (isIOSDevice()) {
-        const file = toBrowserFile(readyFile);
-        if (canShareFile(file)) {
+        const files = readyFiles.map(toBrowserFile);
+        if (files.every(canShareFile)) {
           try {
-            await navigator.share({ files: [file] });
+            await navigator.share({ files });
             recordDownload("ios");
             setPhase("done");
             return;
@@ -177,7 +185,7 @@ export function DownloadSheet({
         }
       }
 
-      await saveFiles([readyFile]);
+      await saveFiles(readyFiles);
       recordDownload(isMobileDevice() ? "mobile" : "browser");
       showActionToast("Download started");
       setPhase("done");
@@ -273,15 +281,16 @@ export function DownloadSheet({
         filename: res.filename,
         mime: res.mime || "image/jpeg",
       };
+      const files = splitTiles ? await splitBannerIntoTiles(file.data, file.mime, file.filename) : [file];
 
       if (isMobileDevice()) {
-        setReadyFile(file);
+        setReadyFiles(files);
         setPhase("ready");
         showActionToast("Download ready");
         return;
       }
 
-      await saveFiles([file]);
+      await saveFiles(files);
       recordDownload("browser");
       showActionToast("Download started");
       onClose();
@@ -301,7 +310,7 @@ export function DownloadSheet({
       setPhase("idle");
       setMessage(null);
       setAdSessionId(null);
-      setReadyFile(null);
+      setReadyFiles([]);
       return;
     }
 
@@ -348,6 +357,31 @@ export function DownloadSheet({
               <p className="text-sm text-muted">Preparing the full-quality file…</p>
               <p className="mt-1 text-xs text-subtle">Keep this open for a moment.</p>
             </div>
+          </div>
+        ) : phase === "done" && variant === "banner" ? (
+          <div className="mt-4 space-y-4">
+            {splitTiles ? (
+              <>
+                <p className="text-sm text-fg">Saved 3 tiles. To make a pinned banner:</p>
+                <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted">
+                  <li>Post the tiles as three photo posts: 3-right first, then 2-middle, then 1-left.</li>
+                  <li>Pin all three posts on your profile.</li>
+                  <li>Check your profile; if the order looks swapped, unpin and pin them again.</li>
+                </ol>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-fg">Saved. To use it as your profile banner:</p>
+                <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted">
+                  <li>In TikTok, open your profile and tap Edit profile.</li>
+                  <li>Set this image as your profile background and adjust the crop.</li>
+                  <li>No background option yet? TikTok is still rolling it out; use the 3-tile download instead.</li>
+                </ol>
+              </>
+            )}
+            <Button className="w-full" onClick={onClose}>
+              {t.done}
+            </Button>
           </div>
         ) : phase === "done" ? (
           <div className="mt-4 space-y-4">

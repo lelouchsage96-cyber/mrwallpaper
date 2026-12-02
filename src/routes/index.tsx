@@ -231,6 +231,13 @@ function HomePage() {
       {categories.length > 0 ? (
         <nav aria-label="All wallpaper collections" className="-mx-4 mt-8 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:mx-0 lg:overflow-visible lg:px-0">
           <div className="flex w-max gap-2 lg:w-auto lg:flex-wrap">
+            <a
+              href="/banners"
+              className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-fg px-4 text-sm font-medium text-bg transition-opacity hover:opacity-90"
+            >
+              TikTok banners
+              <span className="rounded-full bg-bg/15 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase">New</span>
+            </a>
             {categories.map((category) => (
               <a
                 key={category.id}

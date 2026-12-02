@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getSql } from "@/lib/db";
 import type { ExploreMeta, WallpaperCard } from "@/lib/types";
-import { fetchCardsByIds, fetchCategories, RECENT_DOWNLOADS_SQL } from "./queries";
+import { fetchCardsByIds, fetchCategories, RECENT_DOWNLOADS_SQL, WALLPAPER_ONLY_SQL } from "./queries";
 import { optionalAuthMiddleware } from "./optional-auth";
 import { buildVocabulary, normalizeQuery, searchGroups, suggestCorrection, type Vocabulary } from "@/lib/search-terms";
 
@@ -138,7 +138,7 @@ export const searchWallpapersV2 = createServerFn({ method: "GET" })
       const where = [
         "w.status = 'approved'",
         "(w.format is null or w.format not in ('mp4', 'mov', 'webm'))",
-        "(w.canonical_path is null or w.canonical_path not like '/pfp/%')",
+        WALLPAPER_ONLY_SQL,
       ];
 
       if (data.categorySlug) {

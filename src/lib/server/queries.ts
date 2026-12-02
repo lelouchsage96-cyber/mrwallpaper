@@ -59,8 +59,19 @@ const CARD_SELECT = `
 `;
 
 const STILL_ONLY = `(w.format is null or w.format not in ('mp4', 'mov', 'webm'))`;
-const PFP_ONLY = `w.canonical_path like '/pfp/%'`;
-const WALLPAPER_ONLY = `(w.canonical_path is null or w.canonical_path not like '/pfp/%')`;
+/**
+ * Catalogue item kinds share one table and are told apart by canonical_path:
+ * PFPs live at /pfp/<slug>, banners at /banner/<slug>, wallpapers have neither.
+ */
+export type CatalogKind = "pfp" | "banner";
+const KIND_PREFIX: Record<CatalogKind, string> = { pfp: "/pfp/", banner: "/banner/" };
+export function kindOnlySql(kind: CatalogKind): string {
+  return `w.canonical_path like '${KIND_PREFIX[kind]}%'`;
+}
+const PFP_ONLY = kindOnlySql("pfp");
+/** Wallpapers only: neither a PFP nor a banner. Shared with search and Ops. */
+export const WALLPAPER_ONLY_SQL = `(w.canonical_path is null or (w.canonical_path not like '/pfp/%' and w.canonical_path not like '/banner/%'))`;
+const WALLPAPER_ONLY = WALLPAPER_ONLY_SQL;
 
 async function tryRows<T>(label: string, run: () => Promise<T[]>, fallback: T[] = []): Promise<T[]> {
   try {
@@ -494,16 +505,18 @@ export async function fetchPfpCardList(
     offset?: number;
     categoryId?: string;
     search?: string;
+    kind?: CatalogKind;
   },
 ): Promise<WallpaperCard[]> {
   const sql = await getSql();
+  const kind = opts.kind ?? "pfp";
   const params: unknown[] = [];
   let fav = "false as is_favorite";
   if (userId) {
     params.push(userId);
     fav = `exists(select 1 from favorites f where f.wallpaper_id = w.id and f.user_id = $${params.length}) as is_favorite`;
   }
-  const where = [`w.status = 'approved'`, STILL_ONLY, PFP_ONLY];
+  const where = [`w.status = 'approved'`, STILL_ONLY, kindOnlySql(kind)];
   if (opts.categoryId) {
     params.push(opts.categoryId);
     where.push(`w.category_id = $${params.length}`);
@@ -542,15 +555,16 @@ export async function fetchPfpCardList(
     params,
   );
   const premiumOn = await premiumEnabled();
-  return rows.map((row) => mapPfpCard(row, premiumOn));
+  return rows.map((row) => mapPfpCard(row, premiumOn, kind));
 }
 
-function mapPfpCard(row: CardRow, premiumOn = true): WallpaperCard {
+function mapPfpCard(row: CardRow, premiumOn = true, kind: CatalogKind = "pfp"): WallpaperCard {
   const card = mapCard(row, premiumOn);
   const customAlt = row.alt_text?.trim();
+  const noun = kind === "banner" ? "TikTok profile banner" : "profile picture";
   return {
     ...card,
-    altText: customAlt || `${row.title} profile picture in ${row.category_name}`,
+    altText: customAlt || `${row.title} ${noun} in ${row.category_name}`,
   };
 }
 
@@ -576,7 +590,11 @@ export async function fetchPfpCardsByIds(ids: string[], userId: string | null): 
   return ids.map((id) => byId.get(id)).filter((item): item is WallpaperCard => Boolean(item));
 }
 
-export async function fetchPfpDetail(id: string, userId: string | null): Promise<WallpaperDetail | null> {
+export async function fetchPfpDetail(
+  id: string,
+  userId: string | null,
+  kind: CatalogKind = "pfp",
+): Promise<WallpaperDetail | null> {
   const sql = await getSql();
   const params: unknown[] = [id];
   let fav = "false as is_favorite";
@@ -601,7 +619,7 @@ export async function fetchPfpDetail(id: string, userId: string | null): Promise
      join categories c on c.id = w.category_id
      left join creator_profiles cp
        on cp.user_id = w.creator_id and cp.status = 'approved'
-     where w.status = 'approved' and ${STILL_ONLY} and ${PFP_ONLY}
+     where w.status = 'approved' and ${STILL_ONLY} and ${kindOnlySql(kind)}
        and (w.id = $1 or w.slug = $1)
      limit 1`,
     params,
@@ -616,7 +634,7 @@ export async function fetchPfpDetail(id: string, userId: string | null): Promise
   );
   const premiumOn = await premiumEnabled();
   return {
-    ...mapPfpCard(row, premiumOn),
+    ...mapPfpCard(row, premiumOn, kind),
     description: row.description,
     previewUrl: resolvePreview(row.id, row.preview_url, row.slug),
     previewWidth: Number(row.preview_width) || Number(row.width),
@@ -641,6 +659,7 @@ export async function fetchSimilarPfpCards(
   userId: string | null,
   source: WallpaperDetail,
   limit = 8,
+  kind: CatalogKind = "pfp",
 ): Promise<WallpaperCard[]> {
   const sql = await getSql();
   const params: unknown[] = [source.id, source.categoryId];
@@ -655,7 +674,7 @@ export async function fetchSimilarPfpCards(
     `select ${CARD_SELECT}, ${fav}
      from wallpapers w
      join categories c on c.id = w.category_id
-     where w.status = 'approved' and ${STILL_ONLY} and ${PFP_ONLY}
+     where w.status = 'approved' and ${STILL_ONLY} and ${kindOnlySql(kind)}
        and w.id <> $1
      order by case when w.category_id = $2 then 0 else 1 end,
               w.download_count desc, w.favorite_count desc, w.published_at desc
@@ -663,7 +682,7 @@ export async function fetchSimilarPfpCards(
     params,
   );
   const premiumOn = await premiumEnabled();
-  return rows.map((row) => mapPfpCard(row, premiumOn));
+  return rows.map((row) => mapPfpCard(row, premiumOn, kind));
 }
 
 export async function fetchCategories(): Promise<Category[]> {
@@ -738,16 +757,17 @@ export async function fetchCategories(): Promise<Category[]> {
   ).map(map);
 }
 
-export async function fetchPfpCategories(): Promise<Category[]> {
+export async function fetchPfpCategories(kind: CatalogKind = "pfp"): Promise<Category[]> {
   const sql = await getSql();
   const base = await fetchCategories();
+  const only = kindOnlySql(kind);
   const rows = await sql.query<{ id: string; cover_url: string | null }>(
     `select c.id,
             (select a.path
              from wallpapers w
              join wallpaper_assets a on a.wallpaper_id = w.id and a.kind = 'thumbnail'
              where w.category_id = c.id and w.status = 'approved' and ${STILL_ONLY}
-               and ${PFP_ONLY}
+               and ${only}
              order by w.download_count desc, w.published_at desc nulls last
              limit 1) as cover_url
      from categories c
@@ -756,7 +776,7 @@ export async function fetchPfpCategories(): Promise<Category[]> {
          select 1
          from wallpapers w
          where w.category_id = c.id and w.status = 'approved' and ${STILL_ONLY}
-           and ${PFP_ONLY}
+           and ${only}
        )`,
   );
   const covers = new Map(rows.map((row) => [row.id, row.cover_url]));
@@ -1053,12 +1073,12 @@ export async function lookupWallpaperRef(key: string) {
   return rows[0] ?? null;
 }
 
-export async function lookupPfpRef(key: string) {
+export async function lookupPfpRef(key: string, kind: CatalogKind = "pfp") {
   const sql = await getSql();
   const rows = await sql.query<{ id: string; slug: string | null; status: string }>(
     `select w.id, w.slug, w.status
      from wallpapers w
-     where (w.id = $1 or w.slug = $1) and ${PFP_ONLY}
+     where (w.id = $1 or w.slug = $1) and ${kindOnlySql(kind)}
      limit 1`,
     [key],
   );
@@ -1187,7 +1207,7 @@ export async function fetchSitemapEntries(): Promise<{
   };
 }
 
-export async function fetchPfpSitemapEntries(): Promise<{
+export async function fetchPfpSitemapEntries(kind: CatalogKind = "pfp"): Promise<{
   pfps: { slug: string; updated: string; image: string; title: string }[];
   categories: { slug: string }[];
 }> {
@@ -1209,11 +1229,11 @@ export async function fetchPfpSitemapEntries(): Promise<{
      where w.status = 'approved'
        and (w.robots is null or w.robots = 'index')
        and ${STILL_ONLY}
-       and ${PFP_ONLY}
+       and ${kindOnlySql(kind)}
      order by w.updated_at desc
      limit 5000`,
   );
-  const categories = await fetchPfpCategories();
+  const categories = await fetchPfpCategories(kind);
   // Count PFPs per category from the rows already loaded: thin categories
   // render "noindex, follow" (seo-discovery.ts) and stay out of the sitemap.
   const pfpCountByCategory = new Map<string, number>();
