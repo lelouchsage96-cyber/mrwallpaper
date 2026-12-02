@@ -2,7 +2,7 @@ import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Clock3, LoaderCircle, Search, TrendingUp, X } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { getPfpIndex } from "@/lib/server/api";
+import { getBannerIndex, getPfpIndex } from "@/lib/server/api";
 import { getSearchMetaV2, searchWallpapersV2 } from "@/lib/server/search-v2";
 import type { Category, WallpaperCard } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -10,7 +10,14 @@ import { cn } from "@/lib/utils";
 const RECENT_SEARCH_KEY = "mrwallpaper.search.recent.v1";
 const MAX_RECENT_SEARCHES = 6;
 const FALLBACK_POPULAR = ["motivational", "bible verse", "amoled", "anime", "cars", "nature"];
-type SearchMode = "wallpaper" | "pfp";
+type SearchMode = "wallpaper" | "pfp" | "banner";
+
+/** Which catalogue the desktop search bar searches, from the page you are on. */
+function searchModeFor(pathname: string): SearchMode {
+  if (pathname === "/pfps" || pathname.startsWith("/pfps/") || pathname.startsWith("/pfp/")) return "pfp";
+  if (pathname === "/banners" || pathname.startsWith("/banners/") || pathname.startsWith("/banner/")) return "banner";
+  return "wallpaper";
+}
 
 function readRecentSearches(): string[] {
   if (typeof window === "undefined") return [];
@@ -53,7 +60,7 @@ function useDiscovery(active: boolean, query: string, mode: SearchMode = "wallpa
   useEffect(() => {
     if (!active || loadedMeta.current === mode) return;
     loadedMeta.current = mode;
-    if (mode === "pfp") {
+    if (mode !== "wallpaper") {
       setCategories([]);
       setPopular([]);
     }
@@ -64,13 +71,18 @@ function useDiscovery(active: boolean, query: string, mode: SearchMode = "wallpa
             categories: meta.categories,
             popular: [] as string[],
           }))
-        : getSearchMetaV2();
+        : mode === "banner"
+          ? getBannerIndex({ data: { page: 1 } }).then((meta) => ({
+              categories: meta.categories as Category[],
+              popular: [] as string[],
+            }))
+          : getSearchMetaV2();
 
     void request
       .then((meta) => {
         if (cancelled) return;
         setCategories(meta.categories);
-        setPopular(mode === "pfp" ? [] : meta.popular.length ? meta.popular : FALLBACK_POPULAR);
+        setPopular(mode !== "wallpaper" ? [] : meta.popular.length ? meta.popular : FALLBACK_POPULAR);
       })
       .catch(() => undefined);
     return () => {
@@ -92,7 +104,9 @@ function useDiscovery(active: boolean, query: string, mode: SearchMode = "wallpa
       const request =
         mode === "pfp"
           ? getPfpIndex({ data: { q: term, page: 1 } }).then((response) => response.items)
-          : searchWallpapersV2({
+          : mode === "banner"
+            ? getBannerIndex({ data: { q: term, page: 1 } }).then((response) => response.items)
+            : searchWallpapersV2({
               data: { q: term, sort: "trending", offset: 0, device: "all" },
             }).then((response) => response.items);
 
@@ -122,11 +136,13 @@ function ResultRow({
   active = false,
   onSelect,
   square = false,
+  wide = false,
 }: {
   wallpaper: WallpaperCard;
   active?: boolean;
   onSelect: () => void;
   square?: boolean;
+  wide?: boolean;
 }) {
   return (
     <button
@@ -142,10 +158,16 @@ function ResultRow({
       <img
         src={wallpaper.thumbnailUrl || `/wallpapers/${wallpaper.id}.jpg`}
         alt=""
-        width={48}
-        height={square ? 48 : 72}
+        width={wide ? 96 : 48}
+        height={square ? 48 : wide ? 40 : 72}
         loading="lazy"
-        className={square ? "size-12 shrink-0 rounded-md bg-surface object-cover" : "h-16 w-11 shrink-0 rounded-md bg-surface object-cover"}
+        className={
+          wide
+            ? "h-10 w-24 shrink-0 rounded-md bg-surface object-cover"
+            : square
+              ? "size-12 shrink-0 rounded-md bg-surface object-cover"
+              : "h-16 w-11 shrink-0 rounded-md bg-surface object-cover"
+        }
       />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium text-fg">{wallpaper.title}</span>
@@ -253,10 +275,7 @@ function Discovery({
 export function DesktopSearch() {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const mode: SearchMode =
-    pathname === "/pfps" || pathname.startsWith("/pfps/") || pathname.startsWith("/pfp/")
-      ? "pfp"
-      : "wallpaper";
+  const mode = searchModeFor(pathname);
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
@@ -284,6 +303,8 @@ export function DesktopSearch() {
     setOpen(false);
     if (mode === "pfp") {
       void navigate({ to: "/pfps", search: { q: clean } });
+    } else if (mode === "banner") {
+      void navigate({ to: "/banners", search: { q: clean } });
     } else {
       void navigate({ to: "/app/explore", search: { q: clean, device: "all" } });
     }
@@ -294,6 +315,8 @@ export function DesktopSearch() {
     setOpen(false);
     if (mode === "pfp") {
       void navigate({ to: "/pfp/$id", params: { id: wallpaper.slug || wallpaper.id } });
+    } else if (mode === "banner") {
+      void navigate({ to: "/banner/$id", params: { id: wallpaper.slug || wallpaper.id } });
     } else {
       void navigate({ to: "/wallpaper/$id", params: { id: wallpaper.slug || wallpaper.id } });
     }
@@ -303,6 +326,8 @@ export function DesktopSearch() {
     setOpen(false);
     if (mode === "pfp") {
       void navigate({ to: "/pfps/$slug", params: { slug: category.slug } });
+    } else if (mode === "banner") {
+      void navigate({ to: "/banners/$slug", params: { slug: category.slug } });
     } else {
       void navigate({ to: "/app/explore", search: { category: category.slug } });
     }
@@ -354,8 +379,8 @@ export function DesktopSearch() {
             setOpen(true);
           }}
           onKeyDown={onKeyDown}
-          placeholder={mode === "pfp" ? "Search PFPs..." : "Search wallpapers, styles, quotes..."}
-          aria-label={mode === "pfp" ? "Search PFPs" : "Search wallpapers"}
+          placeholder={mode === "pfp" ? "Search PFPs..." : mode === "banner" ? "Search TikTok banners..." : "Search wallpapers, styles, quotes..."}
+          aria-label={mode === "pfp" ? "Search PFPs" : mode === "banner" ? "Search TikTok banners" : "Search wallpapers"}
           aria-expanded={open}
           className="min-w-0 flex-1 bg-transparent px-3 text-sm text-fg outline-none placeholder:text-subtle"
         />
@@ -391,6 +416,7 @@ export function DesktopSearch() {
                       active={index === highlighted}
                       onSelect={() => openWallpaper(wallpaper)}
                       square={mode === "pfp"}
+                      wide={mode === "banner"}
                     />
                   ))}
                 </div>
@@ -402,7 +428,7 @@ export function DesktopSearch() {
                 onClick={() => runSearch(query)}
                 className="mt-2 flex min-h-11 w-full items-center justify-between rounded-lg px-2 text-sm font-medium text-fg hover:bg-surface"
               >
-                <span>{mode === "pfp" ? "See all PFPs" : "See all results"} for “{term}”</span>
+                <span>{mode === "pfp" ? "See all PFPs" : mode === "banner" ? "See all banners" : "See all results"} for “{term}”</span>
                 <ArrowRight className="size-4" />
               </button>
             </div>

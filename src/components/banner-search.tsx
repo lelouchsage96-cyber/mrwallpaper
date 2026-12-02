@@ -2,12 +2,14 @@ import { Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 
 /**
- * Search box for TikTok banners. A plain GET form to /banners?q=, so it works
- * before JavaScript loads and the result URL can be shared.
+ * Search box for TikTok banners on phones and tablets. A plain GET form to
+ * /banners?q=, so it works before JavaScript loads and the result URL can be
+ * shared. On desktop the search bar in the top navigation searches banners
+ * instead (see DesktopSearch), the same as on PFP pages.
  */
 export function BannerSearch({ q }: { q?: string }) {
   return (
-    <form action="/banners" method="get" role="search" className="relative mt-6 max-w-xl">
+    <form action="/banners" method="get" role="search" className="relative mt-6 max-w-xl lg:hidden">
       <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
       <Input
         type="search"
