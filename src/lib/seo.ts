@@ -250,9 +250,9 @@ export function categoryMeta(opts: {
   return { title, description };
 }
 
-export const HOME_TITLE = "MrWallpaper – Free HD & 4K Wallpapers & PFPs";
+export const HOME_TITLE = "MrWallpaper – Free 4K Wallpapers, PFPs & TikTok Banners";
 export const HOME_DESCRIPTION =
-  "Free HD & 4K wallpapers and PFPs for iPhone, Android, iPad and more. Browse aesthetic, anime, motivational, Bible verse and minimal designs on MrWallpaper.";
+  "Free HD & 4K wallpapers, PFPs and TikTok profile banners for iPhone, Android and iPad. Aesthetic, anime, motivational, Bible verse and minimal designs.";
 
 export const DEVICE_HUBS: Record<
   string,
@@ -301,7 +301,7 @@ export const DEVICE_HUBS: Record<
 export function pageHead(page: SeoPage) {
   const canonical = canonicalPath(page.path);
   const url = absUrl(canonical);
-  const image = absUrl(page.image || "/og.jpg");
+  const image = absUrl(page.image || "/og-v2.jpg");
   const isAppRoute = canonical === "/app" || canonical.startsWith("/app/");
   const robots = page.noindex
     ? "noindex, nofollow"
@@ -312,7 +312,7 @@ export function pageHead(page: SeoPage) {
   const links: Array<Record<string, string>> = [{ rel: "canonical", href: url }];
   if (page.prev) links.push({ rel: "prev", href: absUrl(canonicalPath(page.prev)) });
   if (page.next) links.push({ rel: "next", href: absUrl(canonicalPath(page.next)) });
-  const imageDimensions = !page.image || page.image === "/og.jpg"
+  const imageDimensions = !page.image || page.image === "/og-v2.jpg"
     ? [
         { property: "og:image:width", content: "1200" },
         { property: "og:image:height", content: "630" },

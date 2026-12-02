@@ -797,7 +797,7 @@ export const updateOpsSettings = createServerFn({ method: "POST" })
       await put("seo", {
         gaId: data.gaId !== undefined ? data.gaId.trim() : current.gaId,
         gscVerification: data.gscVerification !== undefined ? data.gscVerification.trim() : current.gscVerification,
-        ogImage: data.ogImage !== undefined ? data.ogImage.trim() || "/og.jpg" : current.ogImage,
+        ogImage: data.ogImage !== undefined ? data.ogImage.trim() || "/og-v2.jpg" : current.ogImage,
       });
     }
     return { ok: true as const };

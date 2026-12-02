@@ -1257,7 +1257,7 @@ export async function fetchPfpSitemapEntries(kind: CatalogKind = "pfp"): Promise
 
 export async function readSeoSettings(): Promise<{ gaId: string; gscVerification: string; ogImage: string }> {
   const sql = await getSql();
-  const fallback = { gaId: "", gscVerification: "", ogImage: "/og.jpg" };
+  const fallback = { gaId: "", gscVerification: "", ogImage: "/og-v2.jpg" };
   try {
     const raw = (await sql.query<{ value: unknown }>(`select value from app_settings where key = 'seo' limit 1`))[0]
       ?.value;
