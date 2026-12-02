@@ -3,7 +3,6 @@ import { useRouterState } from "@tanstack/react-router";
 
 export type ClientAnalyticsEvent =
   | "page_view"
-  | "campaign_visit"
   | "wallpaper_view"
   | "category_view"
   | "search"
@@ -47,7 +46,6 @@ const SOURCE_KEY = "mrwallpapers.analytics.source.v1";
 const ATTRIBUTION_KEY = "mrwallpapers.analytics.attribution.v1";
 
 const FIRST_PARTY_DB_EVENTS = new Set<ClientAnalyticsEvent>([
-  "campaign_visit",
   "download",
   "favorite_add",
   "favorite_remove",
@@ -245,21 +243,6 @@ export function AnalyticsRouteTracker() {
     trackEvent("page_view");
 
     const params = new URLSearchParams(location.searchStr || "");
-    const campaignSource = params.get("utm_source")?.trim();
-    if (campaignSource) {
-      const campaign = params.get("utm_campaign")?.trim();
-      const medium = params.get("utm_medium")?.trim();
-      const content = params.get("utm_content")?.trim();
-      trackEvent("campaign_visit", {
-        source: campaignSource,
-        metadata: {
-          ...(medium ? { utm_medium: medium } : {}),
-          ...(campaign ? { utm_campaign: campaign } : {}),
-          ...(content ? { utm_content: content } : {}),
-        },
-      });
-    }
-
     const category = /^\/wallpapers\/([^/?#]+)\/?$/.exec(pathname)?.[1];
     if (category) trackEvent("category_view", { categorySlug: decodeURIComponent(category) });
 

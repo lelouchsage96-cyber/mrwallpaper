@@ -33,24 +33,12 @@ export type AnalyticsOverview = {
     searches: number;
     searchMisses: number;
     searchMissRate: number;
-    campaignClicks: number;
-    campaignVisitors: number;
   };
-  daily: Array<{ day: string; downloads: number; campaignClicks: number }>;
+  daily: Array<{ day: string; downloads: number }>;
   topWallpapers: Array<{ id: string; slug: string; title: string; downloads: number; favorites: number; shares: number }>;
   topSearches: Array<{ query: string; searches: number }>;
   missedSearches: Array<{ query: string; searches: number }>;
   topCategories: Array<{ category: string; actions: number; downloads: number; favorites: number; shares: number }>;
-  sources: Array<{ source: string; visits: number }>;
-  devices: Array<{ device: string; visits: number }>;
-  campaigns: Array<{
-    source: string;
-    campaign: string;
-    medium: string;
-    clicks: number;
-    visitors: number;
-    downloads: number;
-  }>;
 };
 
 export const getOpsAnalytics = createServerFn({ method: "GET" })
@@ -62,7 +50,7 @@ export const getOpsAnalytics = createServerFn({ method: "GET" })
     const params = [days];
     const windowSql = `occurred_at >= now() - ($1::int * interval '1 day')`;
 
-    const [metricRows, dailyRows, wallpaperRows, searchRows, missedSearchRows, categoryRows, sourceRows, deviceRows, campaignRows] = await Promise.all([
+    const [metricRows, dailyRows, wallpaperRows, searchRows, missedSearchRows, categoryRows] = await Promise.all([
       sql.query<{
         downloads: number;
         favorites: number;
@@ -70,8 +58,6 @@ export const getOpsAnalytics = createServerFn({ method: "GET" })
         shares: number;
         searches: number;
         search_misses: number;
-        campaign_clicks: number;
-        campaign_visitors: number;
       }>(
         `select
            count(*) filter (where event_name = 'download')::int as downloads,
@@ -79,20 +65,15 @@ export const getOpsAnalytics = createServerFn({ method: "GET" })
            count(*) filter (where event_name = 'favorite_remove')::int as favorite_removes,
            count(*) filter (where event_name = 'share')::int as shares,
            count(*) filter (where event_name = 'search')::int as searches,
-           count(*) filter (where event_name = 'search_zero_results')::int as search_misses,
-           count(*) filter (where event_name = 'campaign_visit')::int as campaign_clicks,
-           count(distinct visitor_id) filter (
-             where event_name = 'campaign_visit' and visitor_id is not null
-           )::int as campaign_visitors
+           count(*) filter (where event_name = 'search_zero_results')::int as search_misses
          from analytics_events where ${windowSql}`,
         params,
       ),
-      sql.query<{ day: string; downloads: number; campaign_clicks: number }>(
+      sql.query<{ day: string; downloads: number }>(
         `select to_char(date_trunc('day', occurred_at), 'YYYY-MM-DD') as day,
-                count(*) filter (where event_name = 'download')::int as downloads,
-                count(*) filter (where event_name = 'campaign_visit')::int as campaign_clicks
+                count(*)::int as downloads
          from analytics_events
-         where ${windowSql}
+         where ${windowSql} and event_name = 'download'
          group by 1 order by 1 asc`,
         params,
       ),
@@ -139,40 +120,6 @@ export const getOpsAnalytics = createServerFn({ method: "GET" })
          limit 10`,
         params,
       ),
-      sql.query<{ source: string; visits: number }>(
-        `select coalesce(nullif(source, ''), 'unknown') as source, count(*)::int as visits
-         from analytics_events
-         where ${windowSql} and event_name = 'campaign_visit'
-         group by 1 order by visits desc limit 10`,
-        params,
-      ),
-      sql.query<{ device: string; visits: number }>(
-        `select coalesce(nullif(device_type, ''), 'unknown') as device, count(*)::int as visits
-         from analytics_events
-         where ${windowSql} and event_name = 'campaign_visit'
-         group by 1 order by visits desc`,
-        params,
-      ),
-      sql.query<{ source: string; campaign: string; medium: string; clicks: number; visitors: number; downloads: number }>(
-        `select
-           coalesce(nullif(source, ''), 'unknown') as source,
-           coalesce(nullif(metadata->>'utm_campaign', ''), 'unassigned') as campaign,
-           coalesce(nullif(metadata->>'utm_medium', ''), 'unknown') as medium,
-           count(*) filter (where event_name = 'campaign_visit')::int as clicks,
-           count(distinct visitor_id) filter (
-             where event_name = 'campaign_visit' and visitor_id is not null
-           )::int as visitors,
-           count(*) filter (where event_name = 'download')::int as downloads
-         from analytics_events
-         where ${windowSql}
-           and event_name in ('campaign_visit', 'download')
-           and nullif(metadata->>'utm_campaign', '') is not null
-         group by 1, 2, 3
-         having count(*) filter (where event_name = 'campaign_visit') > 0
-         order by clicks desc
-         limit 20`,
-        params,
-      ),
     ]);
 
     const m = metricRows[0];
@@ -187,13 +134,10 @@ export const getOpsAnalytics = createServerFn({ method: "GET" })
         searches: Number(m?.searches) || 0,
         searchMisses: Number(m?.search_misses) || 0,
         searchMissRate: Number(m?.searches) > 0 ? ((Number(m?.search_misses) || 0) / Number(m?.searches)) * 100 : 0,
-        campaignClicks: Number(m?.campaign_clicks) || 0,
-        campaignVisitors: Number(m?.campaign_visitors) || 0,
       },
       daily: dailyRows.map((r) => ({
         day: r.day,
         downloads: Number(r.downloads) || 0,
-        campaignClicks: Number(r.campaign_clicks) || 0,
       })),
       topWallpapers: wallpaperRows.map((r) => ({
         id: r.id,
@@ -211,16 +155,6 @@ export const getOpsAnalytics = createServerFn({ method: "GET" })
         downloads: Number(r.downloads) || 0,
         favorites: Number(r.favorites) || 0,
         shares: Number(r.shares) || 0,
-      })),
-      sources: sourceRows.map((r) => ({ source: r.source, visits: Number(r.visits) || 0 })),
-      devices: deviceRows.map((r) => ({ device: r.device, visits: Number(r.visits) || 0 })),
-      campaigns: campaignRows.map((r) => ({
-        source: r.source,
-        campaign: r.campaign,
-        medium: r.medium,
-        clicks: Number(r.clicks) || 0,
-        visitors: Number(r.visitors) || 0,
-        downloads: Number(r.downloads) || 0,
       })),
     };
   });
