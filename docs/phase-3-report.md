@@ -176,14 +176,14 @@ Nothing in the database was modified: no tables, columns, rows or migrations.
 
 **Limits of the test**
 - It ran against a fresh local database with test content. Production data was not used.
-- Logging in with Google or X couldn't be tested here.
+- Signing in with Google couldn't be tested here. Email/password sign-up, sign-in and sign-out were tested.
 - To get a fresh local database running, I patched three demo-seed migrations in a throwaway copy of the branch. Those patches were not committed; see §5.
 
 ---
 
 ## 5. Remaining issues and technical debt
 
-1. **Merging deploys straight to production.** `vercel.json` only deploys `main`, so this branch has no preview. Consider enabling previews for this branch, or check the site right after merging: downloads, Google/X sign-in, submit, and Admin → Submissions and Settings.
+1. **Merging deploys straight to production.** `vercel.json` only deploys `main`, so this branch has no preview. Consider enabling previews for this branch, or check the site right after merging: downloads, Google sign-in, submit, and Admin → Submissions and Settings.
 2. **Local development on a fresh database was already broken on `main`.** Seed migrations `0014_trending`, `0018_device` and `0100_clean_imported_wallpaper_metadata` hit foreign-key errors on demo rows that no longer exist. Fixing that means editing migrations, which needs your approval. Production isn't affected, because those migrations already ran there.
 3. **A test that failed before this branch** (`migration-plan.test.mjs`): "the auth schema ships outside the globbed directory" checks a Grok template rule that this site has always broken. It isn't run in CI. I'd delete or rewrite it.
 4. **Old lint errors:** 7 errors (`prefer-const`, `no-useless-escape`, an empty catch) and 17 warnings, all of which were there before this branch.
@@ -191,7 +191,17 @@ Nothing in the database was modified: no tables, columns, rows or migrations.
    - **Tables:** `collections`, `collection_wallpapers`, `wallpaper_pairs`, `push_subscriptions`, `subscriptions`, `download_authorizations`, `ad_impressions`, `search_events`, `creator_profiles`, `reports` (empty)
    - **`app_settings` keys:** `web_push_vapid`, `free_download_mode`, `rewarded_downloads_enabled`, `ads_rewarded_ecpm`
    - **`analytics_events`:** 179 `campaign_visit` rows
-6. **Sign-in still depends on Grok's sign-in broker** (`auth.grok.me`), plus Grok gate sessions and the dev-only `/auth/popup`. These were left alone because sign-in wasn't to be changed. The `better-auth` 1.7 upgrade is also still pending for the same reason.
+6. **Sign-in — correction to the earlier version of this report.** Production sign-in does **not** depend on any Grok service. This was checked read-only:
+   - **Production `account` rows:** 64 `google` and 8 `credential` (email/password). There are 0 `grok-google`, `grok-x` or `grok-gate` accounts.
+   - **Production Vercel environment (names only):** `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `VITE_GOOGLE_AUTH_ENABLED` are set. No `GROK_AUTH_*`, `VITE_GROK_AUTH_ENABLED`, `GROK_PREVIEW_CLIENT_SECRET` or `GROK_PROJECT_ID`.
+   - **So Google sign-in** goes directly to Google, using your own Google OAuth app through Better Auth's built-in Google provider (callback `/api/auth/callback/google`).
+   - **What remains is inactive Grok App Builder code** in `src/lib/auth/`, left untouched because sign-in was not to be changed:
+     - the "auth broker" client for `auth.grok.me`, the shared Google/X sign-in service Grok App Builder provides to its apps
+     - "gate" identity sessions (`gate.grok.me`), used when an app runs inside Grok's hosting
+     - the dev-only `/auth/popup` helper
+
+     None of these can switch on without those environment variables. X sign-in only worked through the broker, so X sign-in isn't available in production; the login page only shows the X button when `VITE_GROK_AUTH_ENABLED` is `true`.
+   - **This also changes the earlier `better-auth` 1.7 advice.** The 1.7 breaking change affects the broker's generic-OAuth plugin, which production doesn't use. The upgrade still needs code changes in `src/lib/auth/`, but its risk to Google sign-in is much lower than I first said.
 7. **Neon compute** was awake about 70% of the time, and the cause isn't confirmed. Earlier estimate: about 130 CU-hours a month at this rate, against the Free plan's 100 CU-hours. Phase 3 removes per-request queries, but the main cost is wake-ups, so watch the Neon usage page after merging.
 8. **A second Neon project** (`mrwallpaper`, in your other organization) has been idle since 12 October.
 9. **Small leftovers:**
@@ -206,4 +216,4 @@ Nothing in the database was modified: no tables, columns, rows or migrations.
 - Drop the unused tables and settings keys listed above, once you're comfortable. That would be one migration, after a backup.
 - Delete the Grok-only migration test, and fix the 7 old lint errors.
 - Find what wakes Neon, using Vercel request logs on a paid plan or a short temporary log line.
-- Plan the `better-auth` 1.7 and Grok sign-in broker migration together.
+- Remove the inactive Grok sign-in code (broker, gate and popup) in a separate, auth-only PR, then do the `better-auth` 1.7 upgrade.
