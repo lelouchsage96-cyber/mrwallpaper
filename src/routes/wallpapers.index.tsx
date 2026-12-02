@@ -6,7 +6,7 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { WallpaperGrid } from "@/components/wallpaper-grid";
-import { brand } from "@/lib/brand";
+import { brand, HOME_PATH } from "@/lib/brand";
 import {
   breadcrumbJsonLd,
   categoryPath,
@@ -133,7 +133,7 @@ function WallpapersIndex() {
     <>
       <DesktopNav />
     <main className="mx-auto max-w-7xl px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:pb-20 lg:pt-6">
-      <Breadcrumbs items={[{ name: "Home", href: "/" }, { name: "Wallpapers" }]} />
+      <Breadcrumbs items={[{ name: "Home", href: HOME_PATH }, { name: "Wallpapers" }]} />
       <h1 className="mt-6 font-display text-4xl text-fg">
         {q ? `${q} wallpapers` : "Wallpaper collections"}
       </h1>

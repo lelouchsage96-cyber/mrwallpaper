@@ -1,4 +1,5 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
+import { HOME_PATH } from "@/lib/brand";
 import { PUBLIC_DOCUMENT_CACHE } from "@/lib/cache-headers";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
@@ -108,7 +109,7 @@ function PfpCategoryPage() {
       <div className="hidden lg:block">
         <Breadcrumbs
           items={[
-            { name: "Home", href: "/app" },
+            { name: "Home", href: HOME_PATH },
             { name: "PFPs", href: "/pfps" },
             { name: category.name },
           ]}

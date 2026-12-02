@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { Bell, ChevronLeft, ChevronRight, CircleUserRound, Compass, Heart, Home, PanelTop, User } from "lucide-react";
 import { useRef } from "react";
 import { DesktopSearch } from "@/components/smart-search";
-import { brand } from "@/lib/brand";
+import { brand, HOME_PATH } from "@/lib/brand";
 import { t } from "@/lib/i18n/en";
 import { cn } from "@/lib/utils";
 
@@ -19,29 +19,27 @@ function useActivePath() {
 }
 
 /**
- * The public, indexable pages (/, /wallpapers…, /wallpaper/…) and the in-app
- * screens (/app…) are two views of the same catalogue. Off /app, Home and Explore
- * stay on the public pages, so a visitor isn't switched into a second interface;
- * inside the installed app they keep pointing at /app.
+ * /app is the site's home. Home (and the logo) always open it, from every page.
+ *
+ * Explore differs by context: inside the app it opens /app/explore; on the
+ * public, indexable pages (/wallpapers…, /wallpaper/…, /pfps…, /banners…) it
+ * opens the public /wallpapers catalogue, so search engines keep a crawlable
+ * path through the catalogue.
  */
 function isPublicPath(pathname: string) {
-  if (pathname === "/app" || pathname.startsWith("/app/")) return false;
-  // On TikTok banner pages, Home and Explore open the app (/app) instead of
-  // the public landing page.
-  if (pathname === "/banners" || pathname.startsWith("/banners/") || pathname.startsWith("/banner/")) return false;
-  return true;
+  return !(pathname === "/app" || pathname.startsWith("/app/"));
 }
 
 function hrefFor(pathname: string, item: (typeof items)[number]) {
+  if (item.to === "/app") return HOME_PATH;
   if (!isPublicPath(pathname)) return item.to;
-  if (item.to === "/app") return "/" as const;
   if (item.to === "/app/explore") return "/wallpapers" as const;
   return item.to;
 }
 
 function isActivePath(pathname: string, item: (typeof items)[number]) {
+  if (item.to === "/app") return pathname === HOME_PATH;
   if (isPublicPath(pathname)) {
-    if (item.to === "/app") return pathname === "/";
     if (item.to === "/app/explore") {
       return pathname === "/wallpapers" || pathname.startsWith("/wallpapers/") || pathname.startsWith("/wallpaper/");
     }
@@ -72,7 +70,7 @@ export function DesktopNav() {
       className="mw-glass mw-glass-nav sticky top-0 z-40 hidden lg:block"
     >
       <div className="mx-auto flex h-16 max-w-[90rem] items-center gap-6 px-6 xl:px-8">
-        <Link to={isPublicPath(pathname) ? "/" : "/app"} activeOptions={{ exact: true }} className="shrink-0 font-display text-2xl text-fg">
+        <Link to={HOME_PATH} activeOptions={{ exact: true }} className="shrink-0 font-display text-2xl text-fg">
           {brand.name}
         </Link>
         <div className="mx-auto min-w-0 max-w-2xl flex-1">

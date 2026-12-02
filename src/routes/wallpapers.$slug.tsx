@@ -1,4 +1,5 @@
 import { createFileRoute, notFound, redirect, useRouter } from "@tanstack/react-router";
+import { HOME_PATH } from "@/lib/brand";
 import { PUBLIC_DOCUMENT_CACHE } from "@/lib/cache-headers";
 import { useEffect } from "react";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
@@ -137,7 +138,7 @@ function HubPage() {
     <main className="mx-auto max-w-7xl px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:pb-20 lg:pt-6">
       <Breadcrumbs
         items={[
-          { name: "Home", href: "/" },
+          { name: "Home", href: HOME_PATH },
           { name: "Wallpapers", href: "/wallpapers" },
           { name },
         ]}

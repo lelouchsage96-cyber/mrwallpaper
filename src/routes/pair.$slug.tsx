@@ -2,7 +2,7 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { DevicePreview } from "@/components/device-preview";
-import { brand } from "@/lib/brand";
+import { brand, HOME_PATH } from "@/lib/brand";
 import { t } from "@/lib/i18n/en";
 import { resolveHero } from "@/lib/media";
 import { breadcrumbJsonLd, itemListJsonLd, pageHead, wallpaperPath } from "@/lib/seo";
@@ -54,13 +54,13 @@ function PairPage() {
   if (!pair) return null;
   return (
     <main className="mx-auto max-w-5xl px-4 pb-16 pt-4">
-      <a href="/" className="mb-4 flex min-h-11 items-center gap-1 text-sm text-muted">
+      <a href={HOME_PATH} className="mb-4 flex min-h-11 items-center gap-1 text-sm text-muted">
         <ChevronLeft className="size-4" />
         {t.nav.home}
       </a>
       <Breadcrumbs
         items={[
-          { name: "Home", href: "/" },
+          { name: "Home", href: HOME_PATH },
           { name: "Wallpapers", href: "/wallpapers" },
           { name: pair.name },
         ]}

@@ -2,6 +2,10 @@
  * Central brand configuration for MrWallpaper.
  * Change identity here — do not scatter name, tagline, or links in widgets.
  */
+/** The site's home screen. Every visible "Home" link goes here; structured data
+ * (breadcrumb JSON-LD) keeps "/" because /app is not indexed. */
+export const HOME_PATH = "/app" as const;
+
 export const brand = {
   name: "MrWallpaper",
   shortName: "MW",

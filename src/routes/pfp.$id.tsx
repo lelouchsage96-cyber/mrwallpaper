@@ -9,7 +9,7 @@ import { PfpGrid } from "@/components/pfp-grid";
 import { SiteFooter } from "@/components/site-footer";
 import { Button } from "@/components/ui/button";
 import { showActionToast } from "@/components/action-toast";
-import { brand } from "@/lib/brand";
+import { brand, HOME_PATH } from "@/lib/brand";
 import {
   breadcrumbJsonLd,
   imageObjectJsonLd,
@@ -187,7 +187,7 @@ function PfpDetailPage() {
           <div className="mt-3 hidden lg:block">
             <Breadcrumbs
               items={[
-                { name: "Home", href: "/app" },
+                { name: "Home", href: HOME_PATH },
                 { name: "PFPs", href: "/pfps" },
                 { name: pfp.categoryName, href: pfpCategoryPath(pfp.categorySlug) },
                 { name: pfp.title },

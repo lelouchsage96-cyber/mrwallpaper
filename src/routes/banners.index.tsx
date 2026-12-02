@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { HOME_PATH } from "@/lib/brand";
 import { BannerGrid } from "@/components/banner-grid";
 import { BannerNav } from "@/components/banner-nav";
 import { BannerSearch } from "@/components/banner-search";
@@ -61,7 +62,7 @@ function BannersPage() {
     <>
       <DesktopNav />
       <main className="mx-auto max-w-7xl px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:pb-20 lg:pt-6">
-        <Breadcrumbs items={[{ name: "Home", href: "/" }, { name: "TikTok banners" }]} />
+        <Breadcrumbs items={[{ name: "Home", href: HOME_PATH }, { name: "TikTok banners" }]} />
         <h1 className="mt-4 font-display text-4xl text-fg sm:text-5xl">TikTok banners</h1>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">
           Wide banners for your TikTok profile background. Every banner also downloads as three tiles for a pinned
