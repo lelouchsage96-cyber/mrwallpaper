@@ -1,19 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { WallpaperFeedPage } from "@/components/wallpaper-feed-page";
-import { noindexHead } from "@/lib/seo";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+// "Fresh" is Explore sorted by Latest. Old links and bookmarks land there.
 export const Route = createFileRoute("/app/fresh")({
-  head: () => noindexHead("Fresh Wallpapers", "/app/fresh"),
-  component: FreshPage,
+  beforeLoad: () => {
+    throw redirect({ to: "/app/explore", search: { sort: "latest" }, replace: true });
+  },
 });
-
-function FreshPage() {
-  return (
-    <WallpaperFeedPage
-      title="Fresh Wallpapers"
-      description="The newest phone wallpapers added to MrWallpaper, with the latest uploads shown first."
-      sort="latest"
-      device="phone"
-    />
-  );
-}

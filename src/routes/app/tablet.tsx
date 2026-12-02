@@ -1,19 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { WallpaperFeedPage } from "@/components/wallpaper-feed-page";
-import { noindexHead } from "@/lib/seo";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+// "For iPad & Tablets" is Explore filtered to tablets, newest first. Old links land there.
 export const Route = createFileRoute("/app/tablet")({
-  head: () => noindexHead("iPad & Tablet Wallpapers", "/app/tablet"),
-  component: TabletPage,
+  beforeLoad: () => {
+    throw redirect({ to: "/app/explore", search: { device: "tablet", sort: "latest" }, replace: true });
+  },
 });
-
-function TabletPage() {
-  return (
-    <WallpaperFeedPage
-      title="For iPad & Tablets"
-      description="Fresh wallpapers made for iPad and Android tablets, including portrait and landscape layouts."
-      sort="latest"
-      device="tablet"
-    />
-  );
-}

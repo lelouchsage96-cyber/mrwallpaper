@@ -173,7 +173,7 @@ function HomePage() {
           ) : null}
 
           <section>
-            <SectionHeader title={t.home.fresh} to="/app/fresh" />
+            <SectionHeader title={t.home.fresh} to="/app/explore" search={{ sort: "latest" }} />
             <WallpaperGrid items={homeDisplay.fresh} onFavorite={onFavorite} eager={2} mobileLimit={8} feature={data.wotd ? { id: data.wotd.id, label: "Wallpaper of the Day" } : undefined} />
           </section>
 
@@ -191,7 +191,7 @@ function HomePage() {
           ) : null}
 
           {homeDisplay.tablet.length > 0 ? (
-            <section><SectionHeader title="For iPad & Tablets" to="/app/tablet" /><WallpaperGrid items={homeDisplay.tablet} onFavorite={onFavorite} mobileLimit={4} /></section>
+            <section><SectionHeader title="For iPad & Tablets" to="/app/explore" search={{ device: "tablet", sort: "latest" }} /><WallpaperGrid items={homeDisplay.tablet} onFavorite={onFavorite} mobileLimit={4} /></section>
           ) : null}
 
           <section>
