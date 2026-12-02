@@ -13,7 +13,7 @@ export function BannerSearch({ q }: { q?: string }) {
         type="search"
         name="q"
         defaultValue={q || ""}
-        placeholder="Search banners: anime, quotes, sunset…"
+        placeholder="Search banners: anime, quotes, cats…"
         aria-label="Search TikTok banners"
         maxLength={80}
         enterKeyHint="search"
