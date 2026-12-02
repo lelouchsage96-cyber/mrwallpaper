@@ -2,6 +2,7 @@ import type { ErrorComponentProps } from "@tanstack/react-router";
 import { RefreshCw, TriangleAlert, WifiOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import { t } from "@/lib/i18n/en";
+import { HOME_PATH } from "@/lib/brand";
 
 const RELOAD_KEY = "mrwallpapers.error-reload";
 
@@ -64,7 +65,7 @@ export function AppErrorComponent({ error, reset }: ErrorComponentProps) {
           {stale ? "Reload" : t.errors.retry}
         </button>
         <a
-          href="/"
+          href={HOME_PATH}
           className="grid h-11 place-items-center rounded-full bg-elevated px-5 text-sm font-medium text-fg"
         >
           {t.nav.home}
