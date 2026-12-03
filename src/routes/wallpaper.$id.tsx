@@ -1,8 +1,9 @@
 import { createFileRoute, notFound, redirect, useNavigate } from "@tanstack/react-router";
 import { publicDocumentHeaders } from "@/lib/cache-headers";
-import { ArrowRight, ChevronLeft, Coffee, Download, Flag, Layers, Share2, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronLeft, Coffee, Download, Flag, Layers, Share2, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { trackEvent } from "@/lib/analytics";
+import { cn } from "@/lib/utils";
 import { showActionToast } from "@/components/action-toast";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { DevicePreview, type PreviewMode } from "@/components/device-preview";
@@ -163,6 +164,8 @@ function DetailsPage() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [screenFit, setScreenFit] = useState<DownloadSize | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
+  // Details stay folded away until someone asks for them.
+  const [infoOpen, setInfoOpen] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [viewerQueue, setViewerQueue] = useState<Array<{ id: string; slug: string }>>([]);
   const [viewerIndex, setViewerIndex] = useState(0);
@@ -432,30 +435,37 @@ function DetailsPage() {
             </div>
 
             {fittedSizes.length > 0 ? (
-              <div className="mt-5">
-                <h2 id="download-heading" className="flex items-center gap-2 text-sm font-medium text-fg">
+              <div className="mt-3 lg:mt-5">
+                {/* Phones and tablets download from the sticky bar, whose sizes
+                    button opens the same list; inline rows only on desktop. */}
+                <h2 id="download-heading" className="sr-only lg:not-sr-only lg:flex lg:items-center lg:gap-2 lg:text-sm lg:font-medium lg:text-fg">
                   <Layers className="size-4 text-muted" aria-hidden="true" />
                   Download by size
                 </h2>
-                <p className="mt-1 text-xs text-subtle">
-                  Cropped to fit each screen exactly. Never upscaled.
-                </p>
-                <DownloadSizeList
-                  className="mt-3"
-                  sizes={fittedSizes.slice(0, 5)}
-                  fileSizeBytes={wallpaper.fileSizeBytes}
-                  onPick={startDownload}
-                />
-                {fittedSizes.length > 5 ? (
-                  <button
-                    type="button"
-                    onClick={() => setPickerOpen(true)}
-                    className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-fg"
-                  >
-                    All {fittedSizes.length} sizes
-                    <ArrowRight className="size-3.5" aria-hidden="true" />
-                  </button>
-                ) : null}
+                <div className="hidden lg:block">
+                  <p className="mt-1 text-xs text-subtle">
+                    Cropped to fit each screen exactly. Never upscaled.
+                  </p>
+                  <DownloadSizeList
+                    className="mt-3"
+                    sizes={fittedSizes.slice(0, 5)}
+                    fileSizeBytes={wallpaper.fileSizeBytes}
+                    onPick={startDownload}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPickerOpen(true)}
+                  className={cn(
+                    "inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-fg lg:mt-2",
+                    fittedSizes.length <= 5 && "lg:hidden",
+                  )}
+                >
+                  <Layers className="size-4 lg:hidden" aria-hidden="true" />
+                  <span className="lg:hidden">{fittedSizes.length} more sizes</span>
+                  <span className="hidden lg:inline">All {fittedSizes.length} sizes</span>
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                </button>
               </div>
             ) : (
               <h2 id="download-heading" className="sr-only">Download</h2>
@@ -463,7 +473,27 @@ function DetailsPage() {
           </section>
 
           <section className="mt-8 border-t border-border pt-6" aria-labelledby="info-heading">
-            <h2 id="info-heading" className="text-sm font-medium text-fg">Wallpaper information</h2>
+            <h2 id="info-heading" className="text-sm font-medium text-fg">
+              <button
+                type="button"
+                aria-expanded={infoOpen}
+                aria-controls="info-body"
+                onClick={() => setInfoOpen((open) => !open)}
+                className="-my-2 flex min-h-11 w-full items-center justify-between gap-3 text-left"
+              >
+                <span>
+                  Wallpaper information
+                  <span className="ml-2 font-normal text-subtle">
+                    {wallpaper.width > 0 ? `${wallpaper.width} × ${wallpaper.height}` : null}
+                  </span>
+                </span>
+                <ChevronDown
+                  className={cn("size-4 shrink-0 text-subtle transition-transform", infoOpen && "rotate-180")}
+                  aria-hidden="true"
+                />
+              </button>
+            </h2>
+            <div id="info-body" className={infoOpen ? "block" : "hidden"}>
             {wallpaper.description ? (
               <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted lg:text-base">{wallpaper.description}</p>
             ) : null}
@@ -544,6 +574,7 @@ function DetailsPage() {
                 </div>
               </div>
             ) : null}
+            </div>
           </section>
         </div>
       </div>
