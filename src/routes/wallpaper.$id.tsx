@@ -1,16 +1,6 @@
 import { createFileRoute, notFound, redirect, useNavigate } from "@tanstack/react-router";
 import { publicDocumentHeaders } from "@/lib/cache-headers";
-import {
-  ArrowRight,
-  ChevronDown,
-  ChevronLeft,
-  Coffee,
-  Download,
-  Flag,
-  Layers,
-  Share2,
-  SlidersHorizontal,
-} from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronLeft, Coffee, Download, Flag, Layers, Share2, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { trackEvent } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
@@ -83,13 +73,7 @@ export const Route = createFileRoute("/wallpaper/$id")({
   staleTime: 30_000,
   head: ({ loaderData }) => {
     const w = loaderData?.wallpaper;
-    if (!w)
-      return pageHead({
-        title: brand.name,
-        description: brand.positioning,
-        path: "/",
-        noindex: true,
-      });
+    if (!w) return pageHead({ title: brand.name, description: brand.positioning, path: "/", noindex: true });
     const meta = wallpaperMeta({
       title: w.title,
       categoryName: w.categoryName,
@@ -210,16 +194,12 @@ function DetailsPage() {
     // after hydration, without making shared HTML depend on session cookies.
     if (!user?.id) return;
     let cancelled = false;
-    void getWallpaper({ data: { id } })
-      .then((next: DetailPayload) => {
-        if (cancelled || !next.wallpaper) return;
-        setWallpaper(next.wallpaper);
-        setSections(sectionsFrom(next));
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
+    void getWallpaper({ data: { id } }).then((next: DetailPayload) => {
+      if (cancelled || !next.wallpaper) return;
+      setWallpaper(next.wallpaper);
+      setSections(sectionsFrom(next));
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
   }, [id, user?.id]);
 
   useEffect(() => {
@@ -233,12 +213,7 @@ function DetailsPage() {
 
   useEffect(() => {
     if (!viewerOpen || !initial.wallpaper) return;
-    const incoming = [
-      initial.wallpaper,
-      ...sectionsFrom(initial).similar,
-      ...sectionsFrom(initial).moreInCategory,
-      ...sectionsFrom(initial).related,
-    ];
+    const incoming = [initial.wallpaper, ...sectionsFrom(initial).similar, ...sectionsFrom(initial).moreInCategory, ...sectionsFrom(initial).related];
     setViewerQueue((current) => {
       const next = [...current];
       const seen = new Set(next.map((item) => item.id));
@@ -278,9 +253,7 @@ function DetailsPage() {
     if (typeof window !== "undefined" && window.history.length > 1) {
       let sameOrigin = false;
       try {
-        sameOrigin =
-          Boolean(document.referrer) &&
-          new URL(document.referrer).origin === window.location.origin;
+        sameOrigin = Boolean(document.referrer) && new URL(document.referrer).origin === window.location.origin;
       } catch {
         sameOrigin = false;
       }
@@ -324,11 +297,7 @@ function DetailsPage() {
 
   if (!wallpaper) return <EmptyState title={t.errors.notFound} />;
 
-  const sizes = downloadSizes({
-    width: wallpaper.width,
-    height: wallpaper.height,
-    deviceType: wallpaper.deviceType,
-  });
+  const sizes = downloadSizes({ width: wallpaper.width, height: wallpaper.height, deviceType: wallpaper.deviceType });
   const originalSize = sizes[0]!;
   const allSizes = screenFit ? [screenFit, ...sizes] : sizes;
   // The main button already downloads the original; the list shows the rest.
@@ -343,39 +312,23 @@ function DetailsPage() {
           { label: "Resolution", value: `${wallpaper.width} × ${wallpaper.height}` },
           { label: "Quality", value: quality },
           { label: "Aspect ratio", value: aspectLabel(wallpaper.width, wallpaper.height) },
-          {
-            label: "Orientation",
-            value:
-              orientationOf(wallpaper.width, wallpaper.height) === "landscape"
-                ? "Landscape"
-                : "Portrait",
-          },
+          { label: "Orientation", value: orientationOf(wallpaper.width, wallpaper.height) === "landscape" ? "Landscape" : "Portrait" },
         ]
       : []),
-    ...(wallpaper.fileSizeBytes > 0
-      ? [{ label: "File size", value: formatBytes(wallpaper.fileSizeBytes) }]
-      : []),
+    ...(wallpaper.fileSizeBytes > 0 ? [{ label: "File size", value: formatBytes(wallpaper.fileSizeBytes) }] : []),
     { label: "Format", value: (wallpaper.format || "jpg").toUpperCase() },
-    {
-      label: "Made for",
-      value: designedFor(wallpaper.deviceType).replace(/^(Designed for|Available for) /, ""),
-    },
+    { label: "Made for", value: designedFor(wallpaper.deviceType).replace(/^(Designed for|Available for) /, "") },
     {
       label: "Category",
       value: (
-        <a
-          href={categoryPath(wallpaper.categorySlug)}
-          className="underline-offset-2 hover:text-fg hover:underline"
-        >
+        <a href={categoryPath(wallpaper.categorySlug)} className="underline-offset-2 hover:text-fg hover:underline">
           {wallpaper.categoryName}
         </a>
       ),
     },
     { label: "Downloads", value: formatCount(wallpaper.downloadCount) },
     { label: "Favorites", value: formatCount(wallpaper.favoriteCount) },
-    ...(wallpaper.publishedAt
-      ? [{ label: "Added", value: formatDate(wallpaper.publishedAt) }]
-      : []),
+    ...(wallpaper.publishedAt ? [{ label: "Added", value: formatDate(wallpaper.publishedAt) }] : []),
   ];
 
   return (
@@ -462,16 +415,11 @@ function DetailsPage() {
 
           <section className="mt-6" aria-labelledby="download-heading">
             <div className="flex items-center gap-2">
-              <Button
-                className="h-12 flex-1 sm:flex-none sm:min-w-60"
-                onClick={() => startDownload(originalSize)}
-              >
+              <Button className="h-12 flex-1 sm:flex-none sm:min-w-60" onClick={() => startDownload(originalSize)}>
                 <Download className="size-4" />
                 Download {quality}
                 {wallpaper.fileSizeBytes > 0 ? (
-                  <span className="font-normal opacity-70">
-                    · {formatBytes(wallpaper.fileSizeBytes)}
-                  </span>
+                  <span className="font-normal opacity-70">· {formatBytes(wallpaper.fileSizeBytes)}</span>
                 ) : null}
               </Button>
               <a
@@ -488,10 +436,7 @@ function DetailsPage() {
 
             {fittedSizes.length > 0 ? (
               <div className="mt-5">
-                <h2
-                  id="download-heading"
-                  className="flex items-center gap-2 text-sm font-medium text-fg"
-                >
+                <h2 id="download-heading" className="flex items-center gap-2 text-sm font-medium text-fg">
                   <Layers className="size-4 text-muted" aria-hidden="true" />
                   Download by size
                 </h2>
@@ -516,9 +461,7 @@ function DetailsPage() {
                 ) : null}
               </div>
             ) : (
-              <h2 id="download-heading" className="sr-only">
-                Download
-              </h2>
+              <h2 id="download-heading" className="sr-only">Download</h2>
             )}
           </section>
 
@@ -538,101 +481,93 @@ function DetailsPage() {
                   </span>
                 </span>
                 <ChevronDown
-                  className={cn(
-                    "size-4 shrink-0 text-subtle transition-transform lg:hidden",
-                    infoOpen && "rotate-180",
-                  )}
+                  className={cn("size-4 shrink-0 text-subtle transition-transform", infoOpen && "rotate-180")}
                   aria-hidden="true"
                 />
               </button>
               <span className="hidden lg:inline">Wallpaper information</span>
             </h2>
             <div id="info-body" className={cn(infoOpen ? "block" : "hidden", "lg:block")}>
-              {wallpaper.description ? (
-                <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted lg:text-base">
-                  {wallpaper.description}
-                </p>
-              ) : null}
-              <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
-                {info.map((item) => (
-                  <div key={item.label} className="min-w-0">
-                    <dt className="text-xs text-subtle">{item.label}</dt>
-                    <dd className="mt-0.5 truncate text-sm text-fg">{item.value}</dd>
-                  </div>
-                ))}
-              </dl>
+            {wallpaper.description ? (
+              <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted lg:text-base">{wallpaper.description}</p>
+            ) : null}
+            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+              {info.map((item) => (
+                <div key={item.label} className="min-w-0">
+                  <dt className="text-xs text-subtle">{item.label}</dt>
+                  <dd className="mt-0.5 truncate text-sm text-fg">{item.value}</dd>
+                </div>
+              ))}
+            </dl>
 
-              {wallpaper.tags.length > 0 ? (
-                <div className="mt-5">
-                  <h3 className="text-xs text-subtle">Tags</h3>
-                  <ul className="mt-2 flex flex-wrap gap-2">
-                    {wallpaper.tags.map((tag: string) => (
-                      <li key={tag}>
-                        {/* Public search, not the client-only Explore filter
+            {wallpaper.tags.length > 0 ? (
+              <div className="mt-5">
+                <h3 className="text-xs text-subtle">Tags</h3>
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {wallpaper.tags.map((tag: string) => (
+                    <li key={tag}>
+                      {/* Public search, not the client-only Explore filter
                           that robots.txt blocks. Results are noindex. */}
-                        <a
-                          href={`/wallpapers?q=${encodeURIComponent(tag)}`}
-                          rel="nofollow"
-                          className="inline-flex min-h-9 items-center rounded-full bg-elevated px-3 text-xs text-muted hover:text-fg"
-                        >
-                          {tag}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-
-              <button
-                type="button"
-                className="mt-4 inline-flex min-h-11 items-center gap-2 text-xs text-subtle hover:text-fg"
-                onClick={() => {
-                  if (!user) {
-                    void navigate({
-                      to: "/login",
-                      search: { next: wallpaperPath(wallpaper.slug || wallpaper.id) },
-                    });
-                    return;
-                  }
-                  setReportOpen((open) => !open);
-                }}
-              >
-                <Flag className="size-4" />
-                {t.wallpaper.report}
-              </button>
-
-              {reportOpen ? (
-                <div className="mt-2 rounded-[16px] bg-elevated p-4">
-                  <p className="text-sm font-medium text-fg">{t.report.title}</p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {Object.entries(t.report.reasons).map(([key, label]) => (
-                      <Button
-                        key={key}
-                        size="sm"
-                        variant="secondary"
-                        onClick={async () => {
-                          await submitReport({
-                            data: {
-                              wallpaperId: wallpaper.id,
-                              reason: key as
-                                | "copyright"
-                                | "offensive"
-                                | "spam"
-                                | "duplicate"
-                                | "misleading"
-                                | "other",
-                            },
-                          });
-                          setReportOpen(false);
-                          showActionToast(t.report.thanks);
-                        }}
+                      <a
+                        href={`/wallpapers?q=${encodeURIComponent(tag)}`}
+                        rel="nofollow"
+                        className="inline-flex min-h-9 items-center rounded-full bg-elevated px-3 text-xs text-muted hover:text-fg"
                       >
-                        {label}
-                      </Button>
-                    ))}
-                  </div>
+                        {tag}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            <button
+              type="button"
+              className="mt-4 inline-flex min-h-11 items-center gap-2 text-xs text-subtle hover:text-fg"
+              onClick={() => {
+                if (!user) {
+                  void navigate({ to: "/login", search: { next: wallpaperPath(wallpaper.slug || wallpaper.id) } });
+                  return;
+                }
+                setReportOpen((open) => !open);
+              }}
+            >
+              <Flag className="size-4" />
+              {t.wallpaper.report}
+            </button>
+
+            {reportOpen ? (
+              <div className="mt-2 rounded-[16px] bg-elevated p-4">
+                <p className="text-sm font-medium text-fg">{t.report.title}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {Object.entries(t.report.reasons).map(([key, label]) => (
+                    <Button
+                      key={key}
+                      size="sm"
+                      variant="secondary"
+                      onClick={async () => {
+                        await submitReport({
+                          data: {
+                            wallpaperId: wallpaper.id,
+                            reason: key as
+                              | "copyright"
+                              | "offensive"
+                              | "spam"
+                              | "duplicate"
+                              | "misleading"
+                              | "other",
+                          },
+                        });
+                        setReportOpen(false);
+                        showActionToast(t.report.thanks);
+                      }}
+                    >
+                      {label}
+                    </Button>
+                  ))}
                 </div>
-              ) : null}
+              </div>
+            ) : null}
             </div>
           </section>
         </div>
@@ -724,9 +659,7 @@ function DetailsPage() {
         onDownload={() => startDownload(screenFit ?? originalSize)}
         onShare={() => void share()}
         onFavoriteChange={(next) =>
-          setWallpaper((current: WallpaperDetail | null) =>
-            current ? { ...current, isFavorite: next } : current,
-          )
+          setWallpaper((current: WallpaperDetail | null) => (current ? { ...current, isFavorite: next } : current))
         }
       />
 
@@ -736,9 +669,7 @@ function DetailsPage() {
             wallpaperId={wallpaper.id}
             isFavorite={wallpaper.isFavorite}
             onChange={(next) =>
-              setWallpaper((current: WallpaperDetail | null) =>
-                current ? { ...current, isFavorite: next } : current,
-              )
+              setWallpaper((current: WallpaperDetail | null) => (current ? { ...current, isFavorite: next } : current))
             }
             className="size-12 shrink-0"
           />
@@ -758,9 +689,7 @@ function DetailsPage() {
               onClick={() => startDownload(screenFit ?? originalSize)}
             >
               <Download className="size-4 shrink-0" />
-              <span className="truncate">
-                {screenFit ? "Download · fit my screen" : `Download ${quality}`}
-              </span>
+              <span className="truncate">{screenFit ? "Download · fit my screen" : `Download ${quality}`}</span>
             </Button>
             {allSizes.length > 1 ? (
               <Button
@@ -815,16 +744,11 @@ function BrowseSection({
     <section className="mt-10 px-4 lg:mt-14 lg:px-6" aria-labelledby={id}>
       <div className="mb-4 flex items-end justify-between gap-3 border-t border-border pt-8">
         <div className="min-w-0">
-          <h2 id={id} className="font-display text-xl text-fg lg:text-2xl">
-            {title}
-          </h2>
+          <h2 id={id} className="font-display text-xl text-fg lg:text-2xl">{title}</h2>
           <p className="mt-0.5 truncate text-xs text-subtle">{subtitle}</p>
         </div>
         {link ? (
-          <a
-            href={link.href}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm text-muted hover:text-fg"
-          >
+          <a href={link.href} className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm text-muted hover:text-fg">
             {link.label}
             <ArrowRight className="size-3.5" aria-hidden="true" />
           </a>
