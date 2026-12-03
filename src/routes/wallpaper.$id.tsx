@@ -413,8 +413,9 @@ function DetailsPage() {
             </ul>
           ) : null}
 
-          <section className="mt-6" aria-labelledby="download-heading">
-            <div className="flex items-center gap-2">
+          <section className="mt-3 lg:mt-6" aria-labelledby="download-heading">
+            {/* Phones and tablets download from the sticky bar at the bottom. */}
+            <div className="hidden items-center gap-2 lg:flex">
               <Button className="h-12 flex-1 sm:flex-none sm:min-w-60" onClick={() => startDownload(originalSize)}>
                 <Download className="size-4" />
                 Download {quality}
@@ -435,7 +436,7 @@ function DetailsPage() {
             </div>
 
             {fittedSizes.length > 0 ? (
-              <div className="mt-3 lg:mt-5">
+              <div className="lg:mt-5">
                 {/* Phones and tablets download from the sticky bar, whose sizes
                     button opens the same list; inline rows only on desktop. */}
                 <h2 id="download-heading" className="sr-only lg:not-sr-only lg:flex lg:items-center lg:gap-2 lg:text-sm lg:font-medium lg:text-fg">
@@ -472,7 +473,7 @@ function DetailsPage() {
             )}
           </section>
 
-          <section className="mt-8 border-t border-border pt-6" aria-labelledby="info-heading">
+          <section className="mt-4 border-t border-border pt-3 lg:mt-8 lg:pt-6" aria-labelledby="info-heading">
             <h2 id="info-heading" className="text-sm font-medium text-fg">
               <button
                 type="button"
@@ -695,7 +696,16 @@ function DetailsPage() {
               onClick={() => startDownload(screenFit ?? originalSize)}
             >
               <Download className="size-4 shrink-0" />
-              <span className="truncate">{screenFit ? "Download · fit my screen" : `Download ${quality}`}</span>
+              <span className="flex min-w-0 flex-col items-start leading-tight">
+                <span>Download</span>
+                <span className="truncate text-[11px] font-normal opacity-70">
+                  {screenFit
+                    ? "Fits your screen"
+                    : wallpaper.fileSizeBytes > 0
+                      ? `${quality} · ${formatBytes(wallpaper.fileSizeBytes)}`
+                      : quality}
+                </span>
+              </span>
             </Button>
             {allSizes.length > 1 ? (
               <Button
@@ -747,8 +757,8 @@ function BrowseSection({
   children?: ReactNode;
 }) {
   return (
-    <section className="mt-10 px-4 lg:mt-14 lg:px-6" aria-labelledby={id}>
-      <div className="mb-4 flex items-end justify-between gap-3 border-t border-border pt-8">
+    <section className="mt-6 px-4 lg:mt-14 lg:px-6" aria-labelledby={id}>
+      <div className="mb-4 flex items-end justify-between gap-3 border-t border-border pt-6 lg:pt-8">
         <div className="min-w-0">
           <h2 id={id} className="font-display text-xl text-fg lg:text-2xl">{title}</h2>
           <p className="mt-0.5 truncate text-xs text-subtle">{subtitle}</p>
