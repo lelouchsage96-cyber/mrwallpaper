@@ -38,6 +38,8 @@ export type WallpaperDetail = WallpaperCard & {
   primaryKeyword: string | null;
   canonicalPath: string | null;
   robots: string;
+  /** ISO timestamp, or null for wallpapers that were never published. */
+  publishedAt: string | null;
 };
 
 export type AppNotification = {

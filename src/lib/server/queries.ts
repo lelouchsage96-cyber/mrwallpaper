@@ -42,7 +42,14 @@ type DetailRow = CardRow & {
   primary_keyword?: string | null;
   canonical_path?: string | null;
   robots?: string | null;
+  published_at?: string | Date | null;
 };
+
+function isoDate(value: string | Date | null | undefined): string | null {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
 
 const CARD_SELECT = `
   w.id, w.slug, w.title, w.category_id, w.alt_text,
@@ -228,7 +235,7 @@ export async function fetchDetail(id: string, userId: string | null): Promise<Wa
   const rows = await sql.query<DetailRow>(
     `select ${CARD_SELECT}, ${fav},
             w.description, w.width, w.height, w.file_size_bytes, w.format, w.creator_id,
-            w.seo_title, w.seo_description, w.primary_keyword, w.canonical_path, w.robots,
+            w.seo_title, w.seo_description, w.primary_keyword, w.canonical_path, w.robots, w.published_at,
             (select a.path from wallpaper_assets a
               where a.wallpaper_id = w.id and a.kind = 'preview' limit 1) as preview_url,
             (select a.width from wallpaper_assets a
@@ -270,6 +277,7 @@ export async function fetchDetail(id: string, userId: string | null): Promise<Wa
     primaryKeyword: row.primary_keyword ?? null,
     canonicalPath: row.canonical_path ?? null,
     robots: row.robots === "noindex" ? "noindex" : "index",
+    publishedAt: isoDate(row.published_at),
   };
 }
 
@@ -575,7 +583,7 @@ export async function fetchPfpDetail(
   const rows = await sql.query<DetailRow>(
     `select ${CARD_SELECT}, ${fav},
             w.description, w.width, w.height, w.file_size_bytes, w.format, w.creator_id,
-            w.seo_title, w.seo_description, w.primary_keyword, w.canonical_path, w.robots,
+            w.seo_title, w.seo_description, w.primary_keyword, w.canonical_path, w.robots, w.published_at,
             (select a.path from wallpaper_assets a
               where a.wallpaper_id = w.id and a.kind = 'preview' limit 1) as preview_url,
             (select a.width from wallpaper_assets a
@@ -617,6 +625,7 @@ export async function fetchPfpDetail(
     primaryKeyword: row.primary_keyword ?? null,
     canonicalPath: row.canonical_path ?? null,
     robots: row.robots === "noindex" ? "noindex" : "index",
+    publishedAt: isoDate(row.published_at),
   };
 }
 

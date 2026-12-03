@@ -9,6 +9,7 @@ import { t } from "@/lib/i18n/en";
 import { injectLiveJpeg, injectLiveMov, liveAssetId, zipStore } from "@/lib/live-photo";
 import { requestDownload } from "@/lib/server/api";
 import type { DeviceType } from "@/lib/device";
+import { coverCrop, fitsWithoutUpscale, sizedFilename, type DownloadSize } from "@/lib/download-sizes";
 
 type DownloadFile = { data: Uint8Array; filename: string; mime: string };
 
@@ -56,7 +57,11 @@ function wait(ms: number) {
  * cross-origin read, the fetch throws and the proxied URL behind it still
  * works, so nothing breaks while R2 CORS is being set up.
  */
-async function fetchBytes(sources: string | Array<string | null | undefined>, attempts = 2): Promise<Uint8Array> {
+async function fetchBytes(
+  sources: string | Array<string | null | undefined>,
+  attempts = 2,
+  onProgress?: (fraction: number | null) => void,
+): Promise<Uint8Array> {
   const urls = (Array.isArray(sources) ? sources : [sources]).filter(
     (value): value is string => typeof value === "string" && value.length > 0,
   );
@@ -70,7 +75,7 @@ async function fetchBytes(sources: string | Array<string | null | undefined>, at
         // bytes can safely reuse the browser/CDN cache, including on retries.
         const res = await fetch(url);
         if (!res.ok) throw new Error(`fetch:${res.status}`);
-        return new Uint8Array(await res.arrayBuffer());
+        return await readWithProgress(res, onProgress);
       } catch (error) {
         lastError = error;
         if (attempt + 1 < attempts) await wait(350);
@@ -79,6 +84,102 @@ async function fetchBytes(sources: string | Array<string | null | undefined>, at
   }
 
   throw lastError;
+}
+
+/** Reads a response body, reporting progress when the size is known. */
+async function readWithProgress(
+  res: Response,
+  onProgress?: (fraction: number | null) => void,
+): Promise<Uint8Array> {
+  const total = Number(res.headers.get("content-length")) || 0;
+  if (!onProgress || !res.body || total <= 0) {
+    onProgress?.(null);
+    return new Uint8Array(await res.arrayBuffer());
+  }
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  onProgress(0);
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    received += value.byteLength;
+    onProgress(Math.min(1, received / total));
+  }
+  const out = new Uint8Array(received);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
+}
+
+function canvasBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob | null> {
+  return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+}
+
+/**
+ * Crop and resize the original in the browser to an exact screen size. Large
+ * reductions are done in halving steps, which keeps fine detail sharp in
+ * browsers whose single-pass scaling is plain bilinear. Returns null when the
+ * original is smaller than the target (no upscaling) or the browser can't do it.
+ */
+async function resizeFile(file: DownloadFile, size: DownloadSize): Promise<DownloadFile | null> {
+  if (typeof createImageBitmap !== "function") return null;
+  const bitmap = await createImageBitmap(new Blob([new Uint8Array(file.data)], { type: file.mime }));
+  try {
+    if (!fitsWithoutUpscale(bitmap.width, bitmap.height, size.width, size.height)) return null;
+    const crop = coverCrop(bitmap.width, bitmap.height, size.width, size.height);
+
+    let source: CanvasImageSource = bitmap;
+    let sx = crop.sx;
+    let sy = crop.sy;
+    let sw = crop.sw;
+    let sh = crop.sh;
+    while (sw / 2 >= size.width && sh / 2 >= size.height) {
+      const step = document.createElement("canvas");
+      step.width = Math.round(sw / 2);
+      step.height = Math.round(sh / 2);
+      const stepCtx = step.getContext("2d");
+      if (!stepCtx) return null;
+      stepCtx.imageSmoothingEnabled = true;
+      stepCtx.imageSmoothingQuality = "high";
+      stepCtx.drawImage(source, sx, sy, sw, sh, 0, 0, step.width, step.height);
+      source = step;
+      sx = 0;
+      sy = 0;
+      sw = step.width;
+      sh = step.height;
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = size.width;
+    canvas.height = size.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(source, sx, sy, sw, sh, 0, 0, size.width, size.height);
+    const blob = await canvasBlob(canvas, "image/jpeg", 0.92);
+    if (!blob) return null;
+    return {
+      data: new Uint8Array(await blob.arrayBuffer()),
+      filename: sizedFilename(file.filename, size),
+      mime: "image/jpeg",
+    };
+  } finally {
+    bitmap.close();
+  }
+}
+
+function haptic() {
+  try {
+    navigator.vibrate?.(12);
+  } catch {
+    // Not supported; purely cosmetic.
+  }
 }
 
 function toBrowserFile(item: DownloadFile): File {
@@ -133,6 +234,7 @@ export function DownloadSheet({
   deviceType = "phone",
   splitTiles = false,
   variant = "wallpaper",
+  size = null,
 }: {
   open: boolean;
   onClose: () => void;
@@ -143,6 +245,8 @@ export function DownloadSheet({
   splitTiles?: boolean;
   /** Changes the after-save instructions; the download itself is the same. */
   variant?: "wallpaper" | "banner";
+  /** Wallpapers: a resolution to crop and resize to. Null or original = as uploaded. */
+  size?: DownloadSize | null;
 }) {
   const navigate = useNavigate();
   const [phase, setPhase] = useState<"idle" | "saving" | "ready" | "done" | "guide" | "auth" | "error">("idle");
@@ -150,11 +254,20 @@ export function DownloadSheet({
   const [readyFiles, setReadyFiles] = useState<DownloadFile[]>([]);
   const readyFile = readyFiles[0] ?? null;
   const autoStartedRef = useRef(false);
+  const [progress, setProgress] = useState<number | null>(null);
+  const [stage, setStage] = useState<"fetch" | "resize">("fetch");
+  const resize = size && !size.original ? size : null;
 
   function recordDownload(delivery: "ios" | "mobile" | "browser", live = false, pack = false) {
     trackEvent("download", {
       wallpaperId,
-      metadata: { device: deviceType, live, pack, delivery },
+      metadata: {
+        device: deviceType,
+        live,
+        pack,
+        delivery,
+        size: size ? (size.original ? "original" : `${size.width}x${size.height}`) : "original",
+      },
     });
   }
 
@@ -168,6 +281,7 @@ export function DownloadSheet({
           try {
             await navigator.share({ files });
             recordDownload("ios");
+            haptic();
             setPhase("done");
             return;
           } catch (error) {
@@ -178,6 +292,7 @@ export function DownloadSheet({
 
       await saveFiles(readyFiles);
       recordDownload(isMobileDevice() ? "mobile" : "browser");
+      haptic();
       showActionToast("Download started");
       setPhase("done");
     } catch {
@@ -194,6 +309,8 @@ export function DownloadSheet({
     }
     setPhase("saving");
     setMessage(null);
+    setProgress(null);
+    setStage("fetch");
 
     try {
       const res = await requestDownload({
@@ -250,12 +367,18 @@ export function DownloadSheet({
         return;
       }
 
-      const bytes = await fetchBytes([res.cdnUrl, res.url], 2);
-      const file: DownloadFile = {
+      const bytes = await fetchBytes([res.cdnUrl, res.url], 2, setProgress);
+      let file: DownloadFile = {
         data: bytes,
         filename: res.filename,
         mime: res.mime || "image/jpeg",
       };
+      if (resize) {
+        setStage("resize");
+        const sized = await resizeFile(file, resize).catch(() => null);
+        if (sized) file = sized;
+        else showActionToast("Saving the original size instead");
+      }
       const files = splitTiles ? await splitBannerIntoTiles(file.data, file.mime, file.filename) : [file];
 
       if (isMobileDevice()) {
@@ -277,7 +400,7 @@ export function DownloadSheet({
 
   useEffect(() => {
     autoStartedRef.current = false;
-  }, [wallpaperId]);
+  }, [wallpaperId, size?.id]);
 
   useEffect(() => {
     if (!open) {
@@ -292,7 +415,7 @@ export function DownloadSheet({
       autoStartedRef.current = true;
       void finish();
     }
-  }, [open, isLive, wallpaperId]);
+  }, [open, isLive, wallpaperId, size?.id]);
 
   if (!open) return null;
 
@@ -315,21 +438,46 @@ export function DownloadSheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby="download-title"
-        className="mw-sheet relative z-10 w-full max-w-md rounded-t-[24px] bg-surface p-6 shadow-[var(--shadow-border)] sm:rounded-[24px]"
+        className="mw-sheet relative z-10 w-full max-w-md rounded-t-[24px] bg-surface p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-border)] sm:rounded-[24px] sm:pb-6"
       >
+        <div className="mx-auto -mt-2 mb-4 h-1 w-10 rounded-full bg-border sm:hidden" aria-hidden="true" />
         <h2 id="download-title" className="font-display text-2xl text-fg">
           {isLive ? t.download.liveTitle : t.download.title}
         </h2>
+        {size ? (
+          <p className="mt-1 text-xs text-subtle">
+            {size.label} · {size.width} × {size.height}
+          </p>
+        ) : null}
 
         {preparing ? (
-          <div className="mt-4 flex items-center gap-3 py-4" role="status" aria-live="polite">
-            <span
-              className="size-5 shrink-0 animate-spin rounded-full border-2 border-border border-t-fg"
-              aria-hidden="true"
-            />
-            <div>
-              <p className="text-sm text-muted">Preparing the full-quality file…</p>
-              <p className="mt-1 text-xs text-subtle">Keep this open for a moment.</p>
+          <div className="mt-4 py-4" role="status" aria-live="polite">
+            <div className="min-w-0">
+              <p className="text-sm text-muted">
+                {stage === "resize"
+                  ? `Fitting it to ${resize?.width} × ${resize?.height}…`
+                  : resize
+                    ? "Downloading the full-quality original…"
+                    : "Preparing the full-quality file…"}
+              </p>
+              <div
+                className="mt-2 h-1.5 overflow-hidden rounded-full bg-elevated"
+                role="progressbar"
+                aria-label="Download progress"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={stage === "fetch" && progress !== null ? Math.round(progress * 100) : undefined}
+              >
+                <div
+                  className={
+                    stage === "fetch" && progress !== null
+                      ? "h-full rounded-full bg-fg transition-[width] duration-150"
+                      : "h-full w-1/3 animate-pulse rounded-full bg-fg/60"
+                  }
+                  style={stage === "fetch" && progress !== null ? { width: `${Math.max(4, progress * 100)}%` } : undefined}
+                />
+              </div>
+              <p className="mt-2 text-xs text-subtle">Keep this open for a moment.</p>
             </div>
           </div>
         ) : phase === "done" && variant === "banner" ? (
