@@ -195,6 +195,16 @@ function isIOSDevice(): boolean {
   );
 }
 
+/** Which desktop system's steps to show after saving. */
+function desktopSystem(): "mac" | "windows" | "chromeos" | "other" {
+  if (typeof navigator === "undefined") return "other";
+  const ua = navigator.userAgent;
+  if (/CrOS/.test(ua)) return "chromeos";
+  if (/Windows/.test(ua)) return "windows";
+  if (/Macintosh|Mac OS X/.test(ua)) return "mac";
+  return "other";
+}
+
 function isMobileDevice(): boolean {
   if (typeof navigator === "undefined" || typeof window === "undefined") return false;
   return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
@@ -520,6 +530,23 @@ export function DownloadSheet({
                   <li>Open Photos or Gallery and tap the wallpaper.</li>
                   <li>Tap the ⋮ menu, then Set as wallpaper (or Use as).</li>
                   <li>Choose Home screen, Lock screen or both.</li>
+                </>
+              ) : desktopSystem() === "windows" ? (
+                <>
+                  <li>Open your Downloads folder.</li>
+                  <li>Right-click the wallpaper and choose Set as desktop background.</li>
+                  <li>For the lock screen: Settings → Personalization → Lock screen → Picture.</li>
+                </>
+              ) : desktopSystem() === "mac" ? (
+                <>
+                  <li>Open your Downloads folder in Finder.</li>
+                  <li>Right-click the wallpaper and choose Set Desktop Picture.</li>
+                  <li>To fit or fill the screen: System Settings → Wallpaper.</li>
+                </>
+              ) : desktopSystem() === "chromeos" ? (
+                <>
+                  <li>Open the Files app and go to Downloads.</li>
+                  <li>Right-click the wallpaper and choose Set as wallpaper.</li>
                 </>
               ) : (
                 <>
