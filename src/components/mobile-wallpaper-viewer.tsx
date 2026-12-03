@@ -89,7 +89,7 @@ export function MobileWallpaperViewer({
 
   return (
     <div
-      className="fixed inset-0 z-[45] bg-black text-white lg:hidden"
+      className="fixed inset-0 z-[45] bg-black text-white"
       role="dialog"
       aria-modal="true"
       aria-label="Full-screen wallpaper viewer"
@@ -151,7 +151,8 @@ export function MobileWallpaperViewer({
 
       <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/90 via-black/65 to-transparent px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-10">
         <p className="mb-3 text-center text-xs text-white/70">
-          Swipe left/right to browse · Swipe down to close
+          <span className="lg:hidden">Swipe left/right to browse · Swipe down to close</span>
+          <span className="hidden lg:inline">← → to browse · Esc to close</span>
         </p>
         <div className="mx-auto flex max-w-md items-center gap-2">
           <button
@@ -169,7 +170,7 @@ export function MobileWallpaperViewer({
             className="flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-black active:scale-[0.99]"
           >
             <Download className="size-4" />
-            Download 4K
+            Download
           </button>
           <button
             type="button"
