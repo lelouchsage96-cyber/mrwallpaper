@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound, redirect, useNavigate, useRouter } from "@tanstack/react-router";
 import { publicDocumentHeaders } from "@/lib/cache-headers";
-import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Coffee, Download, Flag, Layers, Share2, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Coffee, Laptop, Tablet, Download, Flag, Layers, Share2, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type TouchEvent } from "react";
 import { trackEvent } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
@@ -177,6 +177,9 @@ function DetailsPage() {
   const [viewerQueue, setViewerQueue] = useState<Array<{ id: string; slug: string }>>([]);
   const [viewerIndex, setViewerIndex] = useState(0);
   const [mode, setMode] = useState<PreviewMode>("lock");
+  // Landscape wallpapers can be previewed on a tablet or a laptop. "auto"
+  // picks by screen width in CSS, so the server HTML needs no guess.
+  const [frame, setFrame] = useState<"auto" | "tablet" | "laptop">("auto");
 
   const router = useRouter();
   const neighbors = initial.neighbors ?? { previous: null, next: null };
@@ -243,6 +246,7 @@ function DetailsPage() {
     setWallpaper(initial.wallpaper);
     setSections(sectionsFrom(initial));
     setMode("lock");
+    setFrame("auto");
     setDownloadSize(null);
   }, [id, initial]);
 
@@ -445,15 +449,69 @@ function DetailsPage() {
         >
           <NeighborArrow card={neighbors.previous} direction="previous" categoryName={wallpaper.categoryName} />
           <NeighborArrow card={neighbors.next} direction="next" categoryName={wallpaper.categoryName} />
-          <DevicePreview
-            src={wallpaper.previewUrl}
-            alt={wallpaper.altText || wallpaper.title}
-            mode={mode}
-            onModeChange={setMode}
-            onPreviewClick={openViewer}
-            variant={wallpaper.deviceType === "tablet" ? "tablet" : "phone"}
-            landscape={isLandscape(wallpaper.width, wallpaper.height)}
-          />
+          {isLandscape(wallpaper.width, wallpaper.height) ? (
+            <>
+              {(["tablet", "laptop"] as const).map((variant) => (
+                <div
+                  key={variant}
+                  className={
+                    frame === "auto"
+                      ? variant === "tablet"
+                        ? "lg:hidden"
+                        : "hidden lg:block"
+                      : frame === variant
+                        ? undefined
+                        : "hidden"
+                  }
+                >
+                  <DevicePreview
+                    src={wallpaper.previewUrl}
+                    alt={wallpaper.altText || wallpaper.title}
+                    mode={mode}
+                    onModeChange={setMode}
+                    onPreviewClick={openViewer}
+                    variant={variant}
+                    landscape
+                  />
+                </div>
+              ))}
+              <div
+                role="radiogroup"
+                aria-label="Preview on"
+                className="mx-auto mt-3 flex w-fit items-center gap-1 rounded-full bg-elevated p-1 text-xs"
+              >
+                {(["tablet", "laptop"] as const).map((variant) => {
+                  const Icon = variant === "tablet" ? Tablet : Laptop;
+                  const autoActive = variant === "tablet" ? "bg-fg text-bg lg:bg-transparent lg:text-muted" : "lg:bg-fg lg:text-bg";
+                  return (
+                    <button
+                      key={variant}
+                      type="button"
+                      role="radio"
+                      aria-checked={frame === variant}
+                      onClick={() => setFrame(variant)}
+                      className={cn(
+                        "inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-muted transition-colors",
+                        frame === "auto" ? autoActive : frame === variant && "bg-fg text-bg",
+                      )}
+                    >
+                      <Icon className="size-3.5" aria-hidden="true" />
+                      {variant === "tablet" ? "Tablet" : "Laptop"}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <DevicePreview
+              src={wallpaper.previewUrl}
+              alt={wallpaper.altText || wallpaper.title}
+              mode={mode}
+              onModeChange={setMode}
+              onPreviewClick={openViewer}
+              variant={wallpaper.deviceType === "tablet" ? "tablet" : "phone"}
+            />
+          )}
           {neighbors.previous || neighbors.next ? (
             <nav
               aria-label={`Browse ${wallpaper.categoryName}`}
@@ -832,6 +890,7 @@ function DetailsPage() {
         wallpaperId={wallpaper.id}
         deviceType={wallpaper.deviceType}
         size={downloadSize}
+        previewedScreen={mode}
       />
     </div>
   );

@@ -134,7 +134,8 @@ export function DevicePreview({
   mode: PreviewMode;
   onModeChange?: (mode: PreviewMode) => void;
   hideToggle?: boolean;
-  variant?: "phone" | "tablet";
+  /** "laptop" is for landscape wallpapers shown as a desktop background. */
+  variant?: "phone" | "tablet" | "laptop";
   landscape?: boolean;
   onPreviewClick?: () => void;
 }) {
@@ -200,6 +201,93 @@ export function DevicePreview({
               />
             );
 
+  const toggle = hideToggle ? null : (
+    <div className="mx-auto mt-5 grid max-w-xs grid-cols-2 gap-2">
+      {(["lock", "home"] as const).map((m) => (
+        <button
+          key={m}
+          type="button"
+          onClick={() => onModeChange?.(m)}
+          className={cn("h-11 rounded-full text-sm", mode === m ? "bg-fg text-bg" : "bg-elevated text-muted")}
+        >
+          {m === "lock" ? t.preview.lock : t.preview.home}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (variant === "laptop") {
+    return (
+      <div>
+        <div className="mx-auto w-full max-w-[640px] px-1">
+          {/* Lid: thin bezel around a 16:10 screen. */}
+          <div className="rounded-t-[18px] rounded-b-[6px] bg-[#0c0c0e] p-[1.6%] shadow-[0_30px_60px_-30px_rgba(0,0,0,0.8)] ring-1 ring-white/10">
+            <div className="relative aspect-[16/10] overflow-hidden rounded-[6px] bg-black">
+              {plate}
+              {mode === "lock" ? (
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center text-on-photo">
+                  <p className="mt-[7%] text-[clamp(10px,1.6vw,14px)] font-medium tracking-wide">{date}</p>
+                  <p className="font-sans text-[clamp(40px,8vw,84px)] font-light leading-none tracking-tight tabular-nums">
+                    {time}
+                  </p>
+                  <span className="mt-auto mb-[6%] size-[clamp(22px,4vw,36px)] rounded-full bg-white/25 ring-1 ring-white/30 backdrop-blur-md" />
+                </div>
+              ) : (
+                <div className="pointer-events-none absolute inset-0 flex flex-col text-white">
+                  <div className="flex h-[clamp(14px,2.6vw,20px)] items-center justify-between bg-black/25 px-[2%] text-[clamp(8px,1.2vw,11px)] font-medium backdrop-blur-md">
+                    <span className="flex items-center gap-[clamp(6px,1.4vw,12px)] opacity-90">
+                      <span className="size-[clamp(6px,1vw,8px)] rounded-full bg-white/80" />
+                      <span>File</span>
+                      <span>Edit</span>
+                      <span>View</span>
+                    </span>
+                    <span className="flex items-center gap-1.5 tabular-nums opacity-90">
+                      <Wifi className="size-[clamp(8px,1.2vw,11px)]" strokeWidth={2.4} />
+                      <Battery className="size-[clamp(9px,1.4vw,13px)]" strokeWidth={2.2} />
+                      {time}
+                    </span>
+                  </div>
+                  <div className="mt-auto mb-[2.5%] flex justify-center">
+                    <div className="flex origin-bottom scale-[0.72] items-center gap-2 rounded-[20px] bg-white/15 p-2 ring-1 ring-white/20 backdrop-blur-xl sm:scale-90">
+                      <GlassIcon>
+                        <SafariGlyph />
+                      </GlassIcon>
+                      <GlassIcon>
+                        <Mail className="size-5" fill="currentColor" strokeWidth={1.6} />
+                      </GlassIcon>
+                      <GlassIcon>
+                        <PhotosGlyph />
+                      </GlassIcon>
+                      <GlassIcon>
+                        <Music2 className="size-5" fill="currentColor" strokeWidth={1.6} />
+                      </GlassIcon>
+                      <GlassIcon>
+                        <Settings className="size-5" strokeWidth={1.8} />
+                      </GlassIcon>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {onPreviewClick ? (
+                <button
+                  type="button"
+                  onClick={onPreviewClick}
+                  aria-label="View wallpaper full screen"
+                  className="absolute inset-0 z-[8] cursor-zoom-in"
+                />
+              ) : null}
+            </div>
+          </div>
+          {/* Base: a little wider than the lid, with the opening notch. */}
+          <div className="relative -mx-[6%] h-[clamp(8px,1.6vw,14px)] rounded-b-[14px] bg-gradient-to-b from-[#2a2a2e] to-[#141416] ring-1 ring-white/10">
+            <span className="absolute left-1/2 top-0 h-[40%] w-[14%] -translate-x-1/2 rounded-b-md bg-black/50" />
+          </div>
+        </div>
+        {toggle}
+      </div>
+    );
+  }
+
   if (variant === "tablet") {
     return (
       <div>
@@ -264,7 +352,7 @@ export function DevicePreview({
                   type="button"
                   onClick={onPreviewClick}
                   aria-label="View wallpaper full screen"
-                  className="absolute inset-0 z-[8] lg:hidden"
+                  className="absolute inset-0 z-[8] cursor-zoom-in"
                 />
               ) : null}
             </div>
@@ -454,7 +542,7 @@ export function DevicePreview({
                 type="button"
                 onClick={onPreviewClick}
                 aria-label="View wallpaper full screen"
-                className="absolute inset-0 z-[8] touch-manipulation cursor-zoom-in lg:hidden"
+                className="absolute inset-0 z-[8] touch-manipulation cursor-zoom-in"
               />
             ) : null}
           </div>

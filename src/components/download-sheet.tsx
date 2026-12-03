@@ -245,6 +245,7 @@ export function DownloadSheet({
   splitTiles = false,
   variant = "wallpaper",
   size = null,
+  previewedScreen = null,
 }: {
   open: boolean;
   onClose: () => void;
@@ -257,6 +258,8 @@ export function DownloadSheet({
   variant?: "wallpaper" | "banner";
   /** Wallpapers: a resolution to crop and resize to. Null or original = as uploaded. */
   size?: DownloadSize | null;
+  /** The screen the visitor previewed it on, so the steps can point there. */
+  previewedScreen?: "lock" | "home" | null;
 }) {
   const navigate = useNavigate();
   const [phase, setPhase] = useState<"idle" | "saving" | "ready" | "done" | "guide" | "auth" | "error">("idle");
@@ -524,12 +527,21 @@ export function DownloadSheet({
                   <li>Open Photos and tap the wallpaper.</li>
                   <li>Tap Share, then Use as Wallpaper.</li>
                   <li>Pinch to adjust, then tap Add.</li>
+                  {previewedScreen ? (
+                    <li>Tap Set as Wallpaper Pair to use it on both the lock and home screens.</li>
+                  ) : null}
                 </>
               ) : android ? (
                 <>
                   <li>Open Photos or Gallery and tap the wallpaper.</li>
                   <li>Tap the ⋮ menu, then Set as wallpaper (or Use as).</li>
-                  <li>Choose Home screen, Lock screen or both.</li>
+                  <li>
+                    {previewedScreen === "lock"
+                      ? "Choose Lock screen (as you previewed it), Home screen or both."
+                      : previewedScreen === "home"
+                        ? "Choose Home screen (as you previewed it), Lock screen or both."
+                        : "Choose Home screen, Lock screen or both."}
+                  </li>
                 </>
               ) : desktopSystem() === "windows" ? (
                 <>
