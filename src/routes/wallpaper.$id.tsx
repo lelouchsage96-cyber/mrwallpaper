@@ -164,7 +164,7 @@ function DetailsPage() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [screenFit, setScreenFit] = useState<DownloadSize | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
-  // Phones keep the details folded away; desktop always shows them.
+  // Details stay folded away until someone asks for them.
   const [infoOpen, setInfoOpen] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [viewerQueue, setViewerQueue] = useState<Array<{ id: string; slug: string }>>([]);
@@ -472,7 +472,7 @@ function DetailsPage() {
                 aria-expanded={infoOpen}
                 aria-controls="info-body"
                 onClick={() => setInfoOpen((open) => !open)}
-                className="-my-2 flex min-h-11 w-full items-center justify-between gap-3 text-left lg:hidden"
+                className="-my-2 flex min-h-11 w-full items-center justify-between gap-3 text-left"
               >
                 <span>
                   Wallpaper information
@@ -485,9 +485,8 @@ function DetailsPage() {
                   aria-hidden="true"
                 />
               </button>
-              <span className="hidden lg:inline">Wallpaper information</span>
             </h2>
-            <div id="info-body" className={cn(infoOpen ? "block" : "hidden", "lg:block")}>
+            <div id="info-body" className={infoOpen ? "block" : "hidden"}>
             {wallpaper.description ? (
               <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted lg:text-base">{wallpaper.description}</p>
             ) : null}
