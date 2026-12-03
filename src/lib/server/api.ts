@@ -23,6 +23,7 @@ import {
   fetchPfpSitemapEntries,
   fetchSeoRedirect,
   fetchSimilarCards,
+  fetchCollectionNeighbors,
   fetchSimilarPfpCards,
   fetchSitemapEntries,
   lookupPfpRef,
@@ -556,7 +557,8 @@ export const getWallpaper = createServerFn({ method: "GET" })
     const relatedCategories = relatedCategoriesFrom(similar, detail.categoryId, 3);
     const device = detail.deviceType === "tablet" ? "tablet" : "phone";
     const none: WallpaperCard[] = [];
-    const [categoryPool, relatedPool] = await Promise.all([
+    const noNeighbors = { previous: null, next: null };
+    const [categoryPool, relatedPool, neighbors] = await Promise.all([
       settle(
         "detail:category",
         fetchCardList(context.userId, { order: "trending", limit: 24, categoryId: detail.categoryId, device }),
@@ -574,6 +576,7 @@ export const getWallpaper = createServerFn({ method: "GET" })
             none,
           )
         : Promise.resolve(none),
+      settle("detail:neighbors", fetchCollectionNeighbors(context.userId, detail), noNeighbors),
     ]);
     const sections = buildRelatedSections({
       currentId: detail.id,
@@ -589,6 +592,8 @@ export const getWallpaper = createServerFn({ method: "GET" })
       moreInCategory: sections.sameCategory,
       relatedWallpapers: sections.related,
       relatedCategories: relatedCategories.map(({ name, slug }) => ({ name, slug })),
+      // Previous/next in the same collection, newest first.
+      neighbors,
       status: "ok" as const,
       canonicalSlug: canonical,
     };

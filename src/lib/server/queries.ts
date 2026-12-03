@@ -224,6 +224,47 @@ export async function fetchCardsByIds(ids: string[], userId: string | null): Pro
   return ids.map((id) => byId.get(id)).filter((w): w is WallpaperCard => Boolean(w));
 }
 
+/**
+ * The wallpapers either side of this one in its collection, newest first (the
+ * order of the collection's "Newest" sort), for previous/next on the detail
+ * page. Previous is the next-newer wallpaper, next the next-older one.
+ */
+export async function fetchCollectionNeighbors(
+  userId: string | null,
+  source: { id: string; categoryId: string; deviceType: string },
+): Promise<{ previous: WallpaperCard | null; next: WallpaperCard | null }> {
+  const sql = await getSql();
+  const params: unknown[] = [source.id, source.categoryId];
+  let fav = "false as is_favorite";
+  if (userId) {
+    params.push(userId);
+    fav = `exists(select 1 from favorites f where f.wallpaper_id = w.id and f.user_id = $${params.length}) as is_favorite`;
+  }
+  const where = [`w.status = 'approved'`, STILL_ONLY, WALLPAPER_ONLY, `w.category_id = $2`, `w.id <> $1`];
+  const deviceSql = deviceWhere(source.deviceType === "tablet" ? "tablet" : "phone");
+  if (deviceSql) where.push(deviceSql);
+  const key = `(coalesce(w.published_at, w.created_at), w.id::text)`;
+  const current = `(select coalesce(published_at, created_at), id::text from wallpapers where id = $1)`;
+  const side = (direction: "previous" | "next") =>
+    `(select ${CARD_SELECT}, ${fav}, '${direction}' as side
+      from wallpapers w
+      join categories c on c.id = w.category_id
+      where ${where.join(" and ")} and ${key} ${direction === "previous" ? ">" : "<"} ${current}
+      order by coalesce(w.published_at, w.created_at) ${direction === "previous" ? "asc" : "desc"},
+               w.id::text ${direction === "previous" ? "asc" : "desc"}
+      limit 1)`;
+  const rows = await sql.query<CardRow & { side: "previous" | "next" }>(
+    `${side("previous")} union all ${side("next")}`,
+    params,
+  );
+  const premiumOn = await premiumEnabled();
+  const pick = (direction: "previous" | "next") => {
+    const row = rows.find((r) => r.side === direction);
+    return row ? mapCard(row, premiumOn) : null;
+  };
+  return { previous: pick("previous"), next: pick("next") };
+}
+
 export async function fetchDetail(id: string, userId: string | null): Promise<WallpaperDetail | null> {
   const sql = await getSql();
   const params: unknown[] = [id];

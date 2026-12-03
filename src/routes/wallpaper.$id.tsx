@@ -1,7 +1,7 @@
-import { createFileRoute, notFound, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, redirect, useNavigate, useRouter } from "@tanstack/react-router";
 import { publicDocumentHeaders } from "@/lib/cache-headers";
-import { ArrowRight, ChevronDown, ChevronLeft, Coffee, Download, Flag, Layers, Share2, SlidersHorizontal } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Coffee, Download, Flag, Layers, Share2, SlidersHorizontal } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type TouchEvent } from "react";
 import { trackEvent } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 import { showActionToast } from "@/components/action-toast";
@@ -117,7 +117,14 @@ type DetailPayload = {
   moreInCategory?: WallpaperCard[];
   relatedWallpapers?: WallpaperCard[];
   relatedCategories?: Array<{ name: string; slug: string }>;
+  neighbors?: { previous: WallpaperCard | null; next: WallpaperCard | null };
 };
+
+/** Keys typed into a field should never flip to another wallpaper. */
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+}
 
 type Sections = {
   similar: WallpaperCard[];
@@ -170,6 +177,62 @@ function DetailsPage() {
   const [viewerQueue, setViewerQueue] = useState<Array<{ id: string; slug: string }>>([]);
   const [viewerIndex, setViewerIndex] = useState(0);
   const [mode, setMode] = useState<PreviewMode>("lock");
+
+  const router = useRouter();
+  const neighbors = initial.neighbors ?? { previous: null, next: null };
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const swipedAt = useRef(0);
+
+  function goToNeighbor(card: WallpaperCard | null) {
+    if (!card) return;
+    // Replace, so Back leaves the wallpaper page instead of stepping through
+    // every wallpaper flipped past (the full-screen viewer does the same).
+    void navigate({ to: "/wallpaper/$id", params: { id: card.slug || card.id }, replace: true });
+  }
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (viewerOpen || pickerOpen || downloadOpen || isTypingTarget(event.target)) return;
+      const card = event.key === "ArrowLeft" ? neighbors.previous : neighbors.next;
+      if (!card) return;
+      event.preventDefault();
+      goToNeighbor(card);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  useEffect(() => {
+    // Load the neighbours' data ahead of time so a swipe feels instant.
+    const cards = [neighbors.next, neighbors.previous].filter((card): card is WallpaperCard => Boolean(card));
+    if (!cards.length) return;
+    const timer = window.setTimeout(() => {
+      for (const card of cards) {
+        void router.preloadRoute({ to: "/wallpaper/$id", params: { id: card.slug || card.id } }).catch(() => undefined);
+      }
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [neighbors.next?.id, neighbors.previous?.id]);
+
+  function onPreviewTouchStart(event: TouchEvent) {
+    const touch = event.touches[0];
+    swipeStart.current = touch && event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
+  }
+
+  function onPreviewTouchEnd(event: TouchEvent) {
+    const start = swipeStart.current;
+    swipeStart.current = null;
+    const touch = event.changedTouches[0];
+    if (!start || !touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    // A clear sideways flick; vertical drags keep scrolling the page.
+    if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    swipedAt.current = Date.now();
+    goToNeighbor(dx < 0 ? neighbors.next : neighbors.previous);
+  }
 
   const browseList = useMemo(
     () => [...sections.similar, ...sections.moreInCategory, ...sections.related],
@@ -228,6 +291,8 @@ function DetailsPage() {
 
   function openViewer() {
     if (!wallpaper) return;
+    // A swipe on the preview is not a tap.
+    if (Date.now() - swipedAt.current < 400) return;
     const queue = [wallpaper, ...browseList].map((item) => ({
       id: item.id,
       slug: item.slug || item.id,
@@ -372,7 +437,14 @@ function DetailsPage() {
       </div>
 
       <div className="mt-4 px-4 lg:mt-8 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)] lg:items-start lg:gap-12 lg:px-6 xl:gap-20">
-        <div className="min-w-0 lg:sticky lg:top-6">
+        <div
+          className="relative min-w-0 lg:sticky lg:top-6"
+          onTouchStart={onPreviewTouchStart}
+          onTouchEnd={onPreviewTouchEnd}
+          onTouchCancel={() => (swipeStart.current = null)}
+        >
+          <NeighborArrow card={neighbors.previous} direction="previous" categoryName={wallpaper.categoryName} />
+          <NeighborArrow card={neighbors.next} direction="next" categoryName={wallpaper.categoryName} />
           <DevicePreview
             src={wallpaper.previewUrl}
             alt={wallpaper.altText || wallpaper.title}
@@ -382,6 +454,32 @@ function DetailsPage() {
             variant={wallpaper.deviceType === "tablet" ? "tablet" : "phone"}
             landscape={isLandscape(wallpaper.width, wallpaper.height)}
           />
+          {neighbors.previous || neighbors.next ? (
+            <nav
+              aria-label={`Browse ${wallpaper.categoryName}`}
+              className="mt-2 flex items-center justify-between gap-2 text-xs text-subtle lg:hidden"
+            >
+              <button
+                type="button"
+                aria-label={neighbors.previous ? `Previous: ${neighbors.previous.title}` : "No previous wallpaper"}
+                disabled={!neighbors.previous}
+                onClick={() => goToNeighbor(neighbors.previous)}
+                className="grid size-11 place-items-center rounded-full text-muted disabled:opacity-30"
+              >
+                <ChevronLeft className="size-5" aria-hidden="true" />
+              </button>
+              <span className="min-w-0 truncate">Swipe for more {wallpaper.categoryName}</span>
+              <button
+                type="button"
+                aria-label={neighbors.next ? `Next: ${neighbors.next.title}` : "No next wallpaper"}
+                disabled={!neighbors.next}
+                onClick={() => goToNeighbor(neighbors.next)}
+                className="grid size-11 place-items-center rounded-full text-muted disabled:opacity-30"
+              >
+                <ChevronRight className="size-5" aria-hidden="true" />
+              </button>
+            </nav>
+          ) : null}
         </div>
 
         <div className="pt-6 lg:pt-4">
@@ -736,6 +834,37 @@ function DetailsPage() {
         size={downloadSize}
       />
     </div>
+  );
+}
+
+/** Desktop arrow beside the preview, linking to the neighbouring wallpaper. */
+function NeighborArrow({
+  card,
+  direction,
+  categoryName,
+}: {
+  card: WallpaperCard | null;
+  direction: "previous" | "next";
+  categoryName: string;
+}) {
+  if (!card) return null;
+  const Icon = direction === "previous" ? ChevronLeft : ChevronRight;
+  const label = `${direction === "previous" ? "Previous" : "Next"} in ${categoryName}: ${card.title}`;
+  return (
+    <Link
+      to="/wallpaper/$id"
+      params={{ id: card.slug || card.id }}
+      replace
+      preload="intent"
+      aria-label={label}
+      title={`${label} (${direction === "previous" ? "←" : "→"})`}
+      className={cn(
+        "mw-glass-button absolute top-1/2 z-10 hidden size-12 -translate-y-1/2 place-items-center rounded-full text-fg transition-transform hover:scale-105 lg:grid",
+        direction === "previous" ? "left-0" : "right-0",
+      )}
+    >
+      <Icon className="size-5" aria-hidden="true" />
+    </Link>
   );
 }
 
