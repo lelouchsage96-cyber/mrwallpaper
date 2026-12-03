@@ -230,7 +230,7 @@ export const getHomeFeed = createServerFn({ method: "GET" })
         // index an empty site. The optional strips below still degrade quietly.
         fetchCategories(),
         fetchCardList(userId, { order: "trending", limit: 24, device: "phone" }),
-        settle("fresh", fetchCardList(userId, { order: "fresh", limit: 12, device: "phone" }), none),
+        settle("fresh", fetchCardList(userId, { order: "fresh", limit: 18, device: "phone" }), none),
         settle("tablet", fetchCardList(userId, { order: "fresh", limit: 6, device: "tablet" }), none),
         settle("editors", fetchFeaturedIds("editors_choice"), []),
         settle("loved", fetchCardList(userId, { order: "favorites", limit: 12, device: "phone" }), none),

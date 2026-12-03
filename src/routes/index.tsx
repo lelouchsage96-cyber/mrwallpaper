@@ -12,16 +12,13 @@ import {
   Search,
   Shuffle,
   Smartphone,
-  Sparkles,
   Star,
   Tablet,
-  TrendingUp,
-  UserRound,
   type LucideIcon,
 } from "lucide-react";
 import { SiteFooter } from "@/components/site-footer";
 import { BottomNav } from "@/components/bottom-nav";
-import { WallpaperGrid } from "@/components/wallpaper-grid";
+import { WallpaperGrid, WallpaperRow } from "@/components/wallpaper-grid";
 import { WallpaperCard as WallpaperTile } from "@/components/wallpaper-card";
 import { LazyImage } from "@/components/lazy";
 import { CatalogSearchBox } from "@/components/catalog-search-box";
@@ -109,8 +106,8 @@ function HomePage() {
     if (!isPending && user?.id) void router.invalidate();
   }, [router, isPending, user?.id]);
   const trending = (data.trending ?? []).slice(0, 16);
-  const fresh = (data.fresh ?? []).slice(0, 8);
-  const tablet = (data.tablet ?? []).slice(0, 4);
+  const fresh = (data.fresh ?? []).slice(0, 16);
+  const tablet = (data.tablet ?? []).slice(0, 6);
   const categories = data.categories ?? [];
   const popularCategories = rankPopularCategories(categories, data.categoryStats ?? [], 6);
 
@@ -150,9 +147,10 @@ function HomePage() {
     }
     return out;
   };
-  const trendingRow = takeUnseen(trending, 8);
-  const freshRow = takeUnseen(fresh, 8);
-  const tabletRow = takeUnseen(tablet, 4);
+  // Two full desktop rows (12 at 6 columns); on phones these swipe sideways.
+  const trendingRow = takeUnseen(trending, 12);
+  const freshRow = takeUnseen(fresh, 12);
+  const tabletRow = takeUnseen(tablet, 6);
 
   // "Surprise me" draws from everything the page loaded. The server-rendered
   // link points at the top trending wallpaper; the click picks at random.
@@ -356,7 +354,7 @@ function HomePage() {
             href="/wallpapers"
             linkLabel="See all"
           />
-          <WallpaperGrid items={trendingRow} />
+          <WallpaperRow items={trendingRow} rows={2} label="Trending wallpapers" />
         </section>
       ) : null}
 
@@ -369,7 +367,7 @@ function HomePage() {
             href="/wallpapers"
             linkLabel="All categories"
           />
-          <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <ol className="grid grid-cols-2 gap-2 lg:grid-cols-3">
             {popularCategories.map(({ category, wallpaperCount }, index) => {
               const cover = displayImage(category.coverUrl || categoryPreview(category.slug), 1080, 85);
               return (
@@ -378,7 +376,7 @@ function HomePage() {
                     href={`/wallpapers/${category.slug}`}
                     className="group relative block overflow-hidden rounded-lg bg-elevated ring-1 ring-border"
                   >
-                    <div className="aspect-[16/7] overflow-hidden sm:aspect-video">
+                    <div className="aspect-[4/3] overflow-hidden sm:aspect-video">
                       <img
                         src={cover}
                         alt={`${category.name} wallpaper collection`}
@@ -388,19 +386,19 @@ function HomePage() {
                       />
                     </div>
                     <div className="absolute inset-0 bg-gradient-to-t from-bg via-transparent to-transparent" aria-hidden="true" />
-                    <span className="absolute left-3 top-3 grid size-8 place-items-center rounded-full bg-bg/70 text-xs font-semibold text-on-photo backdrop-blur-sm">
+                    <span className="absolute left-2 top-2 grid size-7 place-items-center sm:left-3 sm:top-3 sm:size-8 rounded-full bg-bg/70 text-xs font-semibold text-on-photo backdrop-blur-sm">
                       <span className="sr-only">Rank </span>
                       {index + 1}
                     </span>
-                    <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 p-4">
+                    <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 p-3 sm:p-4">
                       <div className="min-w-0">
                         <span className="sr-only">{category.description}</span>
-                        <h3 className="font-display text-2xl text-on-photo">{category.name}</h3>
+                        <h3 className="truncate font-display text-lg text-on-photo sm:text-2xl">{category.name}</h3>
                         {wallpaperCount > 0 ? (
                           <p className="mt-0.5 text-xs text-on-photo-muted">{compactCount(wallpaperCount)} wallpapers</p>
                         ) : null}
                       </div>
-                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-bg/70 text-on-photo backdrop-blur-sm transition-transform group-hover:translate-x-0.5">
+                      <span className="hidden size-9 shrink-0 place-items-center rounded-full sm:grid bg-bg/70 text-on-photo backdrop-blur-sm transition-transform group-hover:translate-x-0.5">
                         <ArrowRight className="size-4" aria-hidden="true" />
                       </span>
                     </div>
@@ -423,13 +421,13 @@ function HomePage() {
             linkLabel="See all"
             nofollow
           />
-          <WallpaperGrid items={freshRow} />
+          <WallpaperRow items={freshRow} rows={2} label="Recently added wallpapers" />
         </section>
       ) : null}
 
       <section className="mt-14" aria-labelledby="more-ways-title">
         <SectionHeading id="more-ways-title" eyebrow="Keep exploring" title="More ways to discover" />
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-2.5 sm:grid-cols-2">
           <DiscoverPanel title="By device" icon={Smartphone}>
             <div className="grid grid-cols-2 gap-2">
               <DiscoverLink href="/wallpapers/iphone" icon={Smartphone} label="iPhone" />
@@ -452,24 +450,14 @@ function HomePage() {
                   </a>
                 </li>
               ))}
+              {surpriseFallback ? (
+                <li>
+                  <SurpriseLink pool={surprisePool} fallback={surpriseFallback} />
+                </li>
+              ) : null}
             </ul>
           </DiscoverPanel>
 
-          <DiscoverPanel title="Sort the catalogue" icon={TrendingUp}>
-            <div className="grid gap-2">
-              <DiscoverLink href="/wallpapers" icon={Flame} label="Trending this month" />
-              <DiscoverLink href={catalogHref("/wallpapers", { sort: "popular" })} icon={Star} label="All-time popular" nofollow />
-              <DiscoverLink href={catalogHref("/wallpapers", { sort: "latest" })} icon={Clock} label="Newest first" nofollow />
-            </div>
-          </DiscoverPanel>
-
-          <DiscoverPanel title="Something different" icon={Sparkles}>
-            <div className="grid gap-2">
-              {surpriseFallback ? <SurpriseLink pool={surprisePool} fallback={surpriseFallback} /> : null}
-              <DiscoverLink href="/pfps" icon={UserRound} label="Profile pictures" />
-              <DiscoverLink href="/banners" icon={Sparkles} label="TikTok banners" />
-            </div>
-          </DiscoverPanel>
         </div>
       </section>
 
@@ -483,7 +471,7 @@ function HomePage() {
             href="/wallpapers/ipad"
             linkLabel="See all"
           />
-          <WallpaperGrid items={tabletRow} />
+          <WallpaperRow items={tabletRow} label="iPad and tablet wallpapers" />
         </section>
       ) : null}
 
@@ -625,7 +613,7 @@ function SurpriseLink({ pool, fallback }: { pool: WallpaperCard[]; fallback: Wal
         event.preventDefault();
         window.location.assign(wallpaperPath(pick.slug || pick.id));
       }}
-      className="flex min-h-11 items-center gap-2 rounded-xl bg-fg px-3 text-sm font-medium text-bg transition-opacity hover:opacity-90"
+      className="inline-flex h-11 items-center gap-2 rounded-full bg-fg px-3.5 text-sm font-medium text-bg transition-opacity hover:opacity-90"
     >
       <Shuffle className="size-4 shrink-0" aria-hidden="true" />
       Surprise me

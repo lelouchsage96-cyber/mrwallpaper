@@ -47,3 +47,46 @@ export function WallpaperGridSkeleton({ count = 6 }: { count?: number }) {
     </div>
   );
 }
+
+/**
+ * A homepage strip. Below desktop width it is one row you swipe sideways, so
+ * a section costs half a screen instead of several; on desktop it is a grid
+ * cut to whole rows (5 columns at lg, 6 at xl) so no row is left half empty.
+ */
+export function WallpaperRow({ items, rows = 1, label }: { items: Card[]; rows?: number; label: string }) {
+  const lgSlots = rows * 5;
+  const xlSlots = rows * 6;
+  let used = 0;
+  return (
+    <div
+      role="list"
+      aria-label={label}
+      className={cn(
+        "-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-2.5 overflow-x-auto overscroll-x-contain px-4 pb-1",
+        "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        "lg:mx-0 lg:grid lg:snap-none lg:grid-cols-5 lg:overflow-visible lg:px-0 lg:pb-0 xl:grid-cols-6",
+      )}
+    >
+      {items.map((w) => {
+        const landscape = w.width > w.height;
+        const start = used;
+        used += landscape ? 2 : 1;
+        const end = used;
+        return (
+          <div
+            key={w.id}
+            role="listitem"
+            className={cn(
+              "shrink-0 snap-start lg:w-auto",
+              landscape ? "w-[78%] sm:w-[52%] lg:col-span-2" : "w-[40%] sm:w-[26%]",
+              end > xlSlots ? "lg:hidden" : end > lgSlots ? "lg:hidden xl:block" : undefined,
+              start >= xlSlots && "lg:hidden",
+            )}
+          >
+            <WallpaperCard wallpaper={w} className={landscape ? "col-span-1" : undefined} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
