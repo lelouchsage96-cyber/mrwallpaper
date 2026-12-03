@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isNavActive, navHref, type NavTarget, searchModeFor, siteSectionFor } from "./site-section.ts";
+import { isNavActive, navHref, type NavTarget, searchModeFor, siteSectionFor, wallpaperSearchTarget } from "./site-section.ts";
 
 const PAGES = {
   appHome: "/app",
@@ -96,4 +96,12 @@ test("search searches the catalogue of the page you are on", () => {
   for (const page of [PAGES.appHome, PAGES.catalogue, PAGES.wallpaper, PAGES.landing]) {
     assert.equal(searchModeFor(page), "wallpaper");
   }
+});
+
+test("top-bar wallpaper search stays public outside the app", () => {
+  assert.equal(wallpaperSearchTarget("/app"), "/app/explore");
+  assert.equal(wallpaperSearchTarget("/app/favorites"), "/app/explore");
+  assert.equal(wallpaperSearchTarget("/"), "/wallpapers");
+  assert.equal(wallpaperSearchTarget("/wallpaper/moon-glow"), "/wallpapers");
+  assert.equal(wallpaperSearchTarget("/faq"), "/wallpapers");
 });

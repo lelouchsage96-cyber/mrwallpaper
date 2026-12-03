@@ -1,4 +1,4 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { publicDocumentHeaders } from "@/lib/cache-headers";
 import { useEffect, useState } from "react";
 import { readRecentlyViewed } from "@/lib/recently-viewed";
@@ -24,6 +24,8 @@ import { BottomNav } from "@/components/bottom-nav";
 import { WallpaperGrid } from "@/components/wallpaper-grid";
 import { WallpaperCard as WallpaperTile } from "@/components/wallpaper-card";
 import { LazyImage } from "@/components/lazy";
+import { CatalogSearchBox } from "@/components/catalog-search-box";
+import { rememberSearch } from "@/lib/recent-searches";
 import { MwMark } from "@/components/mw-mark";
 import { brand, HOME_PATH } from "@/lib/brand";
 import { categoryPreview } from "@/lib/media";
@@ -93,6 +95,7 @@ export const Route = createFileRoute("/")({
 function HomePage() {
   const data: HomePayload = Route.useLoaderData();
   const router = useRouter();
+  const navigate = useNavigate();
   const { user, isPending } = useCurrentUserState();
   // Returning visitors: what they opened last time, straight from this browser.
   // Read after mount so the cached, shared HTML stays the same for everyone.
@@ -207,29 +210,26 @@ function HomePage() {
           <h1 className="mt-3 font-display text-4xl text-fg sm:text-6xl">HD & 4K wallpapers for every screen</h1>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">{HOME_DESCRIPTION}</p>
 
-          {/* Plain GET form: works before JavaScript loads and lands on the ranked search. */}
-          <form action="/wallpapers" method="get" role="search" className="mt-6 max-w-xl">
-            <label htmlFor="home-search" className="sr-only">
-              Search wallpapers
-            </label>
-            <div className="flex h-12 items-center gap-2 rounded-full bg-elevated pl-4 pr-1.5 ring-1 ring-border focus-within:ring-fg/40">
-              <Search className="size-4 shrink-0 text-subtle" aria-hidden="true" />
-              <input
-                id="home-search"
-                name="q"
-                type="search"
-                enterKeyHint="search"
-                autoComplete="off"
-                placeholder="Search anime, cars, quotes…"
-                className="h-full min-w-0 flex-1 bg-transparent text-base text-fg placeholder:text-subtle focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="grid h-9 shrink-0 place-items-center rounded-full bg-fg px-4 text-sm font-medium text-bg transition-opacity hover:opacity-90"
-              >
-                Search
-              </button>
-            </div>
+          {/* Plain GET form: works before JavaScript loads and lands on the ranked search.
+              Once hydrated it suggests terms, collections and wallpapers as you type. */}
+          <form
+            action="/wallpapers"
+            method="get"
+            role="search"
+            className="mt-6 max-w-xl"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const value = String(new FormData(event.currentTarget).get("q") ?? "").trim();
+              if (value) rememberSearch(value);
+              void navigate({ to: "/wallpapers", search: value ? { q: value } : {} });
+            }}
+          >
+            <CatalogSearchBox
+              placeholder="Search anime, cars, quotes…"
+              onSearch={(value) => void navigate({ to: "/wallpapers", search: { q: value } })}
+              onCategory={(slug) => void navigate({ to: "/wallpapers/$slug", params: { slug } })}
+              onWallpaper={(slug) => void navigate({ to: "/wallpaper/$id", params: { id: slug } })}
+            />
           </form>
 
           <div className="mt-4 flex flex-wrap items-center gap-2">

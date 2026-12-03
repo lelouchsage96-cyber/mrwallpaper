@@ -22,10 +22,56 @@ export function catalogOrder(sort: CatalogSort | undefined): "trending" | "fresh
   return "trending";
 }
 
-/** Builds `/path?sort=…&page=…`, leaving out defaults so the indexable URL stays clean. */
-export function catalogHref(path: string, opts: { sort?: CatalogSort; page?: number; q?: string }): string {
+/**
+ * Device filter on the public catalogue. "phone" covers iPhone and Android,
+ * "tablet" covers iPad and Android tablets; wallpapers made for both appear
+ * under either.
+ */
+export type CatalogDevice = "phone" | "tablet";
+
+export const CATALOG_DEVICES: Array<{ id: CatalogDevice | undefined; label: string; hint: string }> = [
+  { id: undefined, label: "All devices", hint: "Phones and tablets" },
+  { id: "phone", label: "Phone", hint: "iPhone and Android" },
+  { id: "tablet", label: "Tablet", hint: "iPad and Android tablets" },
+];
+
+export function parseCatalogDevice(value: unknown): CatalogDevice | undefined {
+  return value === "phone" || value === "tablet" ? value : undefined;
+}
+
+/** Category slugs are lowercase words joined by hyphens; anything else is ignored. */
+export function parseCatalogCategory(value: unknown): string | undefined {
+  return typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 60
+    ? value
+    : undefined;
+}
+
+/**
+ * Sort labels depend on whether there is a search: with one, the default
+ * order is relevance ("Best match"); without, it is trending.
+ */
+export function catalogSortOptions(hasQuery: boolean): Array<{ id: CatalogSort; label: string; hint: string }> {
+  return CATALOG_SORTS.map((option) =>
+    option.id === "trending" && hasQuery
+      ? { ...option, label: "Best match", hint: "Closest matches first" }
+      : option.id === "latest"
+        ? { ...option, label: "Newest" }
+        : option,
+  );
+}
+
+/**
+ * Builds `/path?q=…&category=…&device=…&sort=…&page=…`, leaving out defaults
+ * so the indexable URL stays clean.
+ */
+export function catalogHref(
+  path: string,
+  opts: { sort?: CatalogSort; page?: number; q?: string; category?: string; device?: CatalogDevice },
+): string {
   const params = new URLSearchParams();
   if (opts.q) params.set("q", opts.q);
+  if (opts.category) params.set("category", opts.category);
+  if (opts.device) params.set("device", opts.device);
   if (opts.sort && opts.sort !== "trending") params.set("sort", opts.sort);
   if (opts.page && opts.page > 1) params.set("page", String(opts.page));
   const qs = params.toString();
