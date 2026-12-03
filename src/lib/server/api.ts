@@ -13,6 +13,7 @@ import {
   fetchCardsByIds,
   fetchCategories,
   fetchDetail,
+  fetchCategoryStats,
   fetchFeaturedIds,
   fetchPfpCardList,
   fetchPfpCardsByIds,
@@ -219,7 +220,7 @@ export const getHomeFeed = createServerFn({ method: "GET" })
     const none: WallpaperCard[] = [];
     const marketOn = await marketplaceEnabled();
     const creators: HomePayload["creators"] = [];
-    const [categories, trendingRaw, freshRaw, tabletRaw, editorIds] =
+    const [categories, trendingRaw, freshRaw, tabletRaw, editorIds, loved, categoryStats] =
       await Promise.all([
         // Categories and trending carry the page. If they fail, the database is
         // in trouble and this must throw: a hollow but "successful" payload
@@ -230,6 +231,8 @@ export const getHomeFeed = createServerFn({ method: "GET" })
         settle("fresh", fetchCardList(userId, { order: "fresh", limit: 12, device: "phone" }), none),
         settle("tablet", fetchCardList(userId, { order: "fresh", limit: 6, device: "tablet" }), none),
         settle("editors", fetchFeaturedIds("editors_choice"), []),
+        settle("loved", fetchCardList(userId, { order: "favorites", limit: 12, device: "phone" }), none),
+        settle("categoryStats", fetchCategoryStats(), []),
       ]);
     if (userId) {
       try {
@@ -305,11 +308,13 @@ export const getHomeFeed = createServerFn({ method: "GET" })
       fresh,
       recommended: dailyRecommended,
       editors,
+      loved,
       premium: [],
       live: [],
       recent,
       tablet: tabletRaw,
       categories,
+      categoryStats,
       creators: marketOn ? creators : [],
       unreadCount,
       hasTaste,

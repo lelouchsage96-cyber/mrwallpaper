@@ -3,6 +3,7 @@ import { parseDeviceType, deviceWhere, type DeviceFilter } from "@/lib/device";
 import { asCardThumb, isLiveFormat, resolveThumb, resolvePreview } from "@/lib/media";
 import { wallpaperAlt } from "@/lib/seo";
 import { MIN_INDEXABLE_CATEGORY_SIZE } from "@/lib/seo-discovery";
+import type { CategoryStat } from "@/lib/home-discovery";
 import type {
   Category,
   WallpaperCard,
@@ -750,6 +751,29 @@ export async function fetchPfpCategories(kind: CatalogKind = "pfp"): Promise<Cat
       ...category,
       coverUrl: asCardThumb(covers.get(category.id) || category.coverUrl),
     }));
+}
+
+/**
+ * Size and 30-day download momentum per category, for the homepage's "Popular
+ * categories". One grouped scan over approved still wallpapers; the downloads
+ * subquery is the same one Trending already uses.
+ */
+export async function fetchCategoryStats(): Promise<CategoryStat[]> {
+  const sql = await getSql();
+  const rows = await sql.query<{ category_id: string; wallpaper_count: number | string; recent_downloads: number | string }>(
+    `select w.category_id,
+            count(*)::int as wallpaper_count,
+            coalesce(sum(rd.recent), 0)::int as recent_downloads
+     from wallpapers w
+     left join ${RECENT_DOWNLOADS_SQL} rd on rd.wallpaper_id = w.id
+     where w.status = 'approved' and ${STILL_ONLY} and ${WALLPAPER_ONLY}
+     group by w.category_id`,
+  );
+  return rows.map((row) => ({
+    categoryId: row.category_id,
+    wallpaperCount: Number(row.wallpaper_count) || 0,
+    recentDownloads: Number(row.recent_downloads) || 0,
+  }));
 }
 
 export async function fetchFeaturedIds(slot: string): Promise<string[]> {
