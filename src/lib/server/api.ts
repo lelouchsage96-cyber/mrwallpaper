@@ -8,11 +8,13 @@ import { publicServerFnCache } from "./public-cache";
 import { PUBLIC_EDGE_CACHE, SETTINGS_EDGE_CACHE } from "@/lib/cache-headers";
 import { mergeMediation } from "@/lib/ads";
 import { downloadExt, resolveOriginal, resolveThumb } from "@/lib/media";
+import { buildRelatedSections, relatedCategoriesFrom } from "@/lib/related-sections";
 import {
   fetchCardList,
   fetchCardsByIds,
   fetchCategories,
   fetchDetail,
+  fetchCategoryStats,
   fetchFeaturedIds,
   fetchPfpCardList,
   fetchPfpCardsByIds,
@@ -219,7 +221,7 @@ export const getHomeFeed = createServerFn({ method: "GET" })
     const none: WallpaperCard[] = [];
     const marketOn = await marketplaceEnabled();
     const creators: HomePayload["creators"] = [];
-    const [categories, trendingRaw, freshRaw, tabletRaw, editorIds] =
+    const [categories, trendingRaw, freshRaw, tabletRaw, editorIds, loved, categoryStats] =
       await Promise.all([
         // Categories and trending carry the page. If they fail, the database is
         // in trouble and this must throw: a hollow but "successful" payload
@@ -230,6 +232,8 @@ export const getHomeFeed = createServerFn({ method: "GET" })
         settle("fresh", fetchCardList(userId, { order: "fresh", limit: 12, device: "phone" }), none),
         settle("tablet", fetchCardList(userId, { order: "fresh", limit: 6, device: "tablet" }), none),
         settle("editors", fetchFeaturedIds("editors_choice"), []),
+        settle("loved", fetchCardList(userId, { order: "favorites", limit: 12, device: "phone" }), none),
+        settle("categoryStats", fetchCategoryStats(), []),
       ]);
     if (userId) {
       try {
@@ -305,11 +309,13 @@ export const getHomeFeed = createServerFn({ method: "GET" })
       fresh,
       recommended: dailyRecommended,
       editors,
+      loved,
       premium: [],
       live: [],
       recent,
       tablet: tabletRaw,
       categories,
+      categoryStats,
       creators: marketOn ? creators : [],
       unreadCount,
       hasTaste,
@@ -544,10 +550,45 @@ export const getWallpaper = createServerFn({ method: "GET" })
     const canonical = ref.slug || ref.id;
     const detail = await fetchDetail(ref.id, context.userId);
     if (!detail) return { wallpaper: null, related: [] as WallpaperCard[], status: "missing" as const };
-    const related = await fetchSimilarCards(context.userId, detail, 8);
+    // Similar = tag and category overlap. It also tells us which other
+    // categories are related, for the third strip and the category chips.
+    const similar = await fetchSimilarCards(context.userId, detail, 16);
+    const relatedCategories = relatedCategoriesFrom(similar, detail.categoryId, 3);
+    const device = detail.deviceType === "tablet" ? "tablet" : "phone";
+    const none: WallpaperCard[] = [];
+    const [categoryPool, relatedPool] = await Promise.all([
+      settle(
+        "detail:category",
+        fetchCardList(context.userId, { order: "trending", limit: 24, categoryId: detail.categoryId, device }),
+        none,
+      ),
+      relatedCategories.length > 0
+        ? settle(
+            "detail:related",
+            fetchCardList(context.userId, {
+              order: "trending",
+              limit: 24,
+              categoryIds: relatedCategories.map((category) => category.id),
+              device,
+            }),
+            none,
+          )
+        : Promise.resolve(none),
+    ]);
+    const sections = buildRelatedSections({
+      currentId: detail.id,
+      similar,
+      sameCategory: categoryPool,
+      relatedCategories: relatedPool,
+      limits: { similar: 12, sameCategory: 8, related: 8 },
+    });
     return {
       wallpaper: detail,
-      related,
+      // `related` keeps its old meaning (similar wallpapers) for the viewer queue.
+      related: sections.similar,
+      moreInCategory: sections.sameCategory,
+      relatedWallpapers: sections.related,
+      relatedCategories: relatedCategories.map(({ name, slug }) => ({ name, slug })),
       status: "ok" as const,
       canonicalSlug: canonical,
     };

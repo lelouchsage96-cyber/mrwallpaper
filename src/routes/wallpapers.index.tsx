@@ -1,6 +1,7 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { PRIVATE_DOCUMENT_CACHE, publicDocumentHeaders } from "@/lib/cache-headers";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { SlidersHorizontal, X } from "lucide-react";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
@@ -18,12 +19,27 @@ import {
 } from "@/lib/seo";
 import { getExploreMeta, searchWallpapers } from "@/lib/server/api";
 import { searchWallpapersV2 } from "@/lib/server/search-v2";
-import { CatalogNav } from "@/components/catalog-nav";
-import { CATALOG_SORTS, catalogHref, catalogOrder, parseCatalogSort, type CatalogSort } from "@/lib/catalog-sort";
+import { CatalogSearchBox } from "@/components/catalog-search-box";
+import { rememberSearch } from "@/lib/recent-searches";
+import {
+  CATALOG_DEVICES,
+  catalogHref,
+  catalogOrder,
+  catalogSortOptions,
+  parseCatalogCategory,
+  parseCatalogDevice,
+  parseCatalogSort,
+  type CatalogDevice,
+  type CatalogSort,
+} from "@/lib/catalog-sort";
+import { cn } from "@/lib/utils";
+import type { Category, WallpaperCard } from "@/lib/types";
 import { categoryPreview } from "@/lib/media";
 import { resolveCuratedCollections } from "@/lib/seo-discovery";
 
-type Search = { q?: string; page?: number; sort?: CatalogSort };
+type Search = { q?: string; page?: number; sort?: CatalogSort; category?: string; device?: CatalogDevice };
+
+type Filters = { q?: string; category?: string; device?: CatalogDevice; sort?: CatalogSort };
 
 const DEVICE_LINKS = [
   { href: "/wallpapers/iphone", label: "iPhone" },
@@ -39,24 +55,53 @@ export const Route = createFileRoute("/wallpapers/")({
     q: typeof s.q === "string" && s.q.trim() ? s.q.trim().slice(0, 80) : undefined,
     page: typeof s.page === "number" && s.page > 1 ? Math.floor(s.page) : undefined,
     sort: parseCatalogSort(s.sort),
+    category: parseCatalogCategory(s.category),
+    device: parseCatalogDevice(s.device),
   }),
-  loaderDeps: ({ search }) => ({ q: search.q, page: search.page ?? 1, sort: search.sort }),
+  loaderDeps: ({ search }) => ({
+    q: search.q,
+    page: search.page ?? 1,
+    sort: search.sort,
+    category: search.category,
+    device: search.device,
+  }),
   loader: async ({ deps }) => {
     const page = deps.page ?? 1;
     const sort = deps.sort ?? "trending";
     const order = catalogOrder(sort);
     const apiSort = order === "fresh" ? "latest" : order;
     const offset = (page - 1) * PAGE_SIZE;
-    const [meta, catalog] = await Promise.all([
-      getExploreMeta(),
-      // Searches use the ranked search (synonyms, typo correction); browsing uses the plain list.
-      deps.q
-        ? searchWallpapersV2({ data: { sort: apiSort, q: deps.q, offset, device: "all" } })
-        : searchWallpapers({ data: { sort: apiSort, offset, device: "all" } }),
-    ]);
+    const meta = await getExploreMeta();
+    // An unknown collection is dropped rather than returning an empty page.
+    const category = (meta.categories ?? []).find((c: Category) => c.slug === deps.category)?.slug;
+    const device = deps.device ?? "all";
+    // Searches use the ranked search (synonyms, typo correction); browsing uses the plain list.
+    const catalog = deps.q
+      ? await searchWallpapersV2({
+          data: {
+            sort: apiSort,
+            q: deps.q,
+            offset,
+            device,
+            categorySlug: category,
+            // "Newest" and "Popular" re-order every match; the default keeps relevance.
+            order: sort === "trending" ? "relevance" : "sort",
+          },
+        })
+      : await searchWallpapers({ data: { sort: apiSort, offset, device, categorySlug: category } });
     const corrected = (catalog as { correctedQuery?: unknown }).correctedQuery;
     const correctedQuery = typeof corrected === "string" ? corrected : undefined;
-    return { meta, items: catalog.items, q: deps.q, sort, page, hasMore: catalog.hasMore, correctedQuery };
+    return {
+      meta,
+      items: catalog.items as WallpaperCard[],
+      q: deps.q,
+      category,
+      device: deps.device,
+      sort,
+      page,
+      hasMore: catalog.hasMore,
+      correctedQuery,
+    };
   },
   // Public SEO documents are rendered as guests and can be shared at the edge.
   // Signed-in personalization is fetched separately after hydration.
@@ -64,29 +109,38 @@ export const Route = createFileRoute("/wallpapers/")({
   // shared cache and let only the plain catalogue be held at the edge.
   headers: ({ loaderData }) =>
     loaderData?.q ? { "Cache-Control": PRIVATE_DOCUMENT_CACHE } : publicDocumentHeaders(),
+  // Category and device filters without a search are a bounded set of views,
+  // so they stay cacheable; they are noindex below.
   staleTime: 15_000,
   head: ({ loaderData }) => {
     const q = loaderData?.q;
     const page = loaderData?.page ?? 1;
     const sorted = (loaderData?.sort ?? "trending") !== "trending";
+    const filtered = Boolean(loaderData?.category || loaderData?.device);
+    const categoryName = (loaderData?.meta.categories ?? []).find((c: Category) => c.slug === loaderData?.category)?.name;
     const pageBit = page > 1 ? ` – Page ${page}` : "";
-    const path = page > 1 ? `/wallpapers?page=${page}` : "/wallpapers";
-    const items = (loaderData?.items ?? []).slice(0, 16).map((w) => ({
+    // A filtered view points search engines at its plain equivalent: the
+    // collection page for a collection filter, otherwise the catalogue.
+    const path = loaderData?.category && !q
+      ? categoryPath(loaderData.category)
+      : page > 1 && !filtered
+        ? `/wallpapers?page=${page}`
+        : "/wallpapers";
+    const items = (loaderData?.items ?? []).slice(0, 16).map((w: WallpaperCard) => ({
       name: w.title,
       path: wallpaperPath(w.slug || w.id),
     }));
+    const subject = q ? `${q} wallpapers` : categoryName ? `${categoryName} wallpapers` : "All Wallpaper Collections";
     return pageHead({
-      title: q
-        ? `${q} wallpapers | ${brand.name}${pageBit}`
-        : `All Wallpaper Collections | ${brand.name}${pageBit}`,
+      title: `${subject}${loaderData?.device ? ` for ${loaderData.device === "phone" ? "Phone" : "Tablet"}` : ""} | ${brand.name}${pageBit}`,
       description: CATALOG_DESCRIPTION,
       path,
       noindex: Boolean(q),
-      // Latest/Popular: crawlable for links, not indexed; canonical stays the default view.
-      robots: sorted ? "noindex" : undefined,
-      prev: !q && !sorted && page > 1 ? (page === 2 ? "/wallpapers" : `/wallpapers?page=${page - 1}`) : undefined,
-      next: !q && !sorted && loaderData?.hasMore ? `/wallpapers?page=${page + 1}` : undefined,
-      jsonLd: q
+      // Sorted and filtered views: crawlable for links, not indexed.
+      robots: sorted || filtered ? "noindex" : undefined,
+      prev: !q && !sorted && !filtered && page > 1 ? (page === 2 ? "/wallpapers" : `/wallpapers?page=${page - 1}`) : undefined,
+      next: !q && !sorted && !filtered && loaderData?.hasMore ? `/wallpapers?page=${page + 1}` : undefined,
+      jsonLd: q || filtered
         ? [
             breadcrumbJsonLd([
               { name: "Home", path: "/" },
@@ -116,70 +170,217 @@ export const Route = createFileRoute("/wallpapers/")({
 
 function WallpapersIndex() {
   const router = useRouter();
+  const navigate = useNavigate();
   const { user, isPending } = useCurrentUserState();
   useEffect(() => {
     if (!isPending && user?.id) void router.invalidate();
   }, [router, isPending, user?.id]);
-  const { meta, items, q, page, hasMore, sort, correctedQuery } = Route.useLoaderData();
-  const curated = resolveCuratedCollections(meta.categories ?? []);
+  const data = Route.useLoaderData();
+  const { meta, q, page, hasMore, sort, correctedQuery } = data;
+  const items: WallpaperCard[] = data.items;
+  const category: string | undefined = data.category;
+  const device: CatalogDevice | undefined = data.device;
+  const categories: Category[] = meta.categories ?? [];
+  const categoryName = categories.find((c) => c.slug === category)?.name;
+  const curated = resolveCuratedCollections(categories);
+  // Build links and changes from the URL, not the loaded results: during a
+  // navigation the URL is already current while the results still lag, and a
+  // quick second change would otherwise drop the first.
+  // `location` updates as soon as a navigation starts; the route's own search
+  // only once its loader has finished.
+  const search = useRouterState({ select: (state) => state.location.search }) as unknown as Record<string, unknown>;
+  const filters: Filters = {
+    q: typeof search.q === "string" && search.q.trim() ? search.q.trim().slice(0, 80) : undefined,
+    category: parseCatalogCategory(search.category),
+    device: parseCatalogDevice(search.device),
+    sort: parseCatalogSort(search.sort) ?? "trending",
+  };
+  const anyFilter = Boolean(q || category || device || sort !== "trending");
+  const formRef = useRef<HTMLFormElement>(null);
+
+  function hrefWith(next: Partial<Filters>, nextPage?: number) {
+    return catalogHref("/wallpapers", { ...filters, ...next, page: nextPage });
+  }
+
+  function go(next: Partial<Filters>) {
+    // Any change of filter starts again at page 1.
+    const merged = { ...filters, ...next };
+    void navigate({
+      to: "/wallpapers",
+      search: {
+        q: merged.q || undefined,
+        category: merged.category || undefined,
+        device: merged.device || undefined,
+        sort: merged.sort && merged.sort !== "trending" ? merged.sort : undefined,
+      },
+    });
+  }
+
   const prev = page > 1 ? page - 1 : null;
   const next = hasMore ? page + 1 : null;
-  function href(p: number) {
-    return catalogHref("/wallpapers", { q, sort, page: p });
-  }
-  const sortLabel = CATALOG_SORTS.find((option) => option.id === sort)?.label ?? "Trending";
+  const sortOptions = catalogSortOptions(Boolean(filters.q));
+  const sortLabel = sortOptions.find((option) => option.id === sort)?.label ?? "Trending";
+  const deviceLabel = CATALOG_DEVICES.find((d) => d.id === device)?.label;
+
+  const heading = q
+    ? `“${q}” wallpapers`
+    : categoryName
+      ? `${categoryName} wallpapers`
+      : "Wallpaper collections";
+
+  const chips: Array<{ label: string; href: string }> = [
+    ...(q ? [{ label: `“${q}”`, href: hrefWith({ q: undefined }) }] : []),
+    ...(categoryName ? [{ label: categoryName, href: hrefWith({ category: undefined }) }] : []),
+    ...(deviceLabel && device ? [{ label: deviceLabel, href: hrefWith({ device: undefined }) }] : []),
+    ...(sort !== "trending" ? [{ label: sortLabel, href: hrefWith({ sort: undefined }) }] : []),
+  ];
+
   return (
     <>
       <DesktopNav />
     <main className="mx-auto max-w-7xl px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:pb-20 lg:pt-6">
       <Breadcrumbs items={[{ name: "Home", href: HOME_PATH }, { name: "Wallpapers" }]} />
-      <h1 className="mt-6 font-display text-4xl text-fg">
-        {q ? `${q} wallpapers` : "Wallpaper collections"}
-      </h1>
+      <h1 className="mt-6 font-display text-4xl text-fg">{heading}</h1>
       <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted">
-        HD and 4K plates for iPhone, Android, iPad and tablets. Pick a collection, then download the original file.
+        HD and 4K plates for iPhone, Android, iPad and tablets. Search by name or subject, narrow by collection and device, then download the original file.
       </p>
-      <CatalogNav
-        className="mt-6"
-        categories={meta.categories ?? []}
-        sort={sort}
-        sortHref={(next) => catalogHref("/wallpapers", { q, sort: next })}
-      />
-      <nav className="mt-3 flex flex-wrap gap-2" aria-label="Devices">
-        {DEVICE_LINKS.map((d) => (
-          <a
-            key={d.href}
-            href={d.href}
-            className="grid h-9 place-items-center rounded-full border border-border px-3.5 text-sm text-muted transition-colors hover:text-fg"
-          >
-            {d.label}
-          </a>
-        ))}
-      </nav>
+
+      {/* A plain GET form: every filter works before JavaScript loads, and the
+          result URL can be shared. Once hydrated, changes apply instantly. */}
+      <form
+        ref={formRef}
+        action="/wallpapers"
+        method="get"
+        role="search"
+        aria-label="Search and filter wallpapers"
+        className="mt-6 rounded-[20px] bg-surface p-3 ring-1 ring-border/70 sm:p-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const value = String(new FormData(event.currentTarget).get("q") ?? "").trim();
+          if (value) rememberSearch(value);
+          go({ q: value || undefined });
+        }}
+      >
+        <CatalogSearchBox
+          defaultValue={q ?? ""}
+          onSearch={(value) => go({ q: value })}
+          onCategory={(slug) => go({ category: slug, q: undefined })}
+          onWallpaper={(slug) => void navigate({ to: "/wallpaper/$id", params: { id: slug } })}
+        />
+
+        <div className="mt-3 grid gap-3 lg:flex lg:flex-wrap lg:items-end lg:gap-4">
+          <label className="grid gap-1.5 lg:w-60">
+            <span className="text-xs font-medium text-subtle">Collection</span>
+            <span className="relative">
+              <select
+                name="category"
+                value={filters.category ?? ""}
+                onChange={(event) => go({ category: event.target.value || undefined })}
+                className="h-11 w-full appearance-none rounded-full bg-elevated pl-4 pr-10 text-sm text-fg ring-1 ring-border focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <option value="">All collections</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.slug}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              <SlidersHorizontal className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-subtle" aria-hidden="true" />
+            </span>
+          </label>
+
+          <Segmented
+            legend="Device"
+            name="device"
+            value={filters.device ?? ""}
+            options={CATALOG_DEVICES.map((d) => ({ value: d.id ?? "", label: d.id ? d.label : "All", hint: d.hint }))}
+            onChange={(value) => go({ device: parseCatalogDevice(value) })}
+          />
+
+          <Segmented
+            legend="Sort by"
+            name="sort"
+            value={filters.sort ?? "trending"}
+            options={sortOptions.map((o) => ({ value: o.id, label: o.label, hint: o.hint }))}
+            onChange={(value) => go({ sort: parseCatalogSort(value) ?? "trending" })}
+          />
+
+          <noscript>
+            <button type="submit" className="h-11 rounded-full bg-fg px-5 text-sm font-medium text-bg">
+              Apply filters
+            </button>
+          </noscript>
+        </div>
+
+        {chips.length > 0 ? (
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3" aria-label="Active filters">
+            {chips.map((chip) => (
+              <a
+                key={chip.label}
+                href={chip.href}
+                rel="nofollow"
+                aria-label={`Remove filter ${chip.label}`}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-elevated pl-3 pr-2 text-sm text-fg hover:bg-bg"
+              >
+                {chip.label}
+                <X className="size-3.5 text-muted" aria-hidden="true" />
+              </a>
+            ))}
+            <a href="/wallpapers" className="ml-1 inline-flex h-9 items-center text-sm text-muted hover:text-fg">
+              Clear all
+            </a>
+          </div>
+        ) : null}
+      </form>
+
       {q && correctedQuery ? (
         <p className="mt-6 rounded-xl bg-elevated px-4 py-3 text-sm text-muted">
           Nothing matched “{q}”. Showing results for{" "}
-          <a href={catalogHref("/wallpapers", { q: correctedQuery })} className="text-fg underline underline-offset-2">
+          <a href={hrefWith({ q: correctedQuery })} className="text-fg underline underline-offset-2">
             {correctedQuery}
           </a>
           .
         </p>
       ) : null}
-      {!q && page === 1 && curated.length > 0 ? (
+
+      {!anyFilter && page === 1 ? (
+        <nav aria-label="Wallpaper collections" className="mt-6 flex flex-wrap gap-2">
+          {categories.map((c) => (
+            <a
+              key={c.id}
+              href={categoryPath(c.slug)}
+              className="grid h-9 place-items-center rounded-full bg-elevated px-3.5 text-sm text-fg transition-colors hover:bg-surface"
+            >
+              {c.name}
+            </a>
+          ))}
+          {DEVICE_LINKS.map((d) => (
+            <a
+              key={d.href}
+              href={d.href}
+              className="grid h-9 place-items-center rounded-full border border-border px-3.5 text-sm text-muted transition-colors hover:text-fg"
+            >
+              {d.label}
+            </a>
+          ))}
+        </nav>
+      ) : null}
+
+      {!anyFilter && page === 1 && curated.length > 0 ? (
         <section className="mt-10" aria-labelledby="curated-collections-title">
           <h2 id="curated-collections-title" className="mb-4 font-display text-2xl text-fg">
             Curated collections
           </h2>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-            {curated.map(({ category, label, blurb }) => (
+            {curated.map(({ category: c, label, blurb }) => (
               <a
-                key={category.slug}
-                href={categoryPath(category.slug)}
+                key={c.slug}
+                href={categoryPath(c.slug)}
                 className="group relative overflow-hidden rounded-lg bg-elevated ring-1 ring-border"
               >
                 <div className="aspect-[4/5] overflow-hidden">
                   <img
-                    src={category.coverUrl || categoryPreview(category.slug)}
+                    src={c.coverUrl || categoryPreview(c.slug)}
                     alt={`${label} wallpaper collection`}
                     loading="lazy"
                     decoding="async"
@@ -196,19 +397,51 @@ function WallpapersIndex() {
           </div>
         </section>
       ) : null}
-      <section className="mt-10">
-        <h2 className="mb-4 font-display text-2xl text-fg">{q ? "Results" : sortLabel}</h2>
+
+      <section className="mt-10" aria-labelledby="results-title">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="results-title" className="font-display text-2xl text-fg">
+            {q || category || device ? "Results" : sortLabel}
+          </h2>
+          {items.length > 0 ? (
+            <p className="text-xs text-subtle">
+              {page > 1 ? `Page ${page} · ` : ""}
+              {q ? `${sortLabel} first` : sortLabel}
+              {categoryName ? ` · ${categoryName}` : ""}
+              {deviceLabel && device ? ` · ${deviceLabel}` : ""}
+            </p>
+          ) : null}
+        </div>
         {items.length > 0 ? (
           <WallpaperGrid items={items} eager={4} />
         ) : (
-          <p className="text-sm text-muted">
-            Nothing found{q ? ` for “${q}”` : ""}. Try a collection above or a shorter search.
-          </p>
+          <div className="rounded-[20px] bg-elevated px-5 py-8 text-center">
+            <p className="text-sm text-fg">
+              Nothing found{q ? ` for “${q}”` : ""}
+              {categoryName ? ` in ${categoryName}` : ""}
+              {deviceLabel && device ? ` for ${deviceLabel.toLowerCase()}` : ""}.
+            </p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2 text-sm">
+              {category ? (
+                <a href={hrefWith({ category: undefined })} rel="nofollow" className="rounded-full bg-surface px-4 py-2 text-fg hover:bg-bg">
+                  Search all collections
+                </a>
+              ) : null}
+              {device ? (
+                <a href={hrefWith({ device: undefined })} rel="nofollow" className="rounded-full bg-surface px-4 py-2 text-fg hover:bg-bg">
+                  Include all devices
+                </a>
+              ) : null}
+              <a href="/wallpapers" className="rounded-full bg-surface px-4 py-2 text-fg hover:bg-bg">
+                Browse everything
+              </a>
+            </div>
+          </div>
         )}
       </section>
       <nav className="mt-10 flex items-center gap-4 text-sm" aria-label="Pagination">
         {prev ? (
-          <a href={href(prev)} className="text-muted hover:text-fg">
+          <a href={hrefWith({}, prev)} rel={anyFilter ? "nofollow" : undefined} className="text-muted hover:text-fg">
             Previous
           </a>
         ) : (
@@ -216,7 +449,7 @@ function WallpapersIndex() {
         )}
         <span className="text-muted">Page {page}</span>
         {next ? (
-          <a href={href(next)} className="text-muted hover:text-fg">
+          <a href={hrefWith({}, next)} rel={anyFilter ? "nofollow" : undefined} className="text-muted hover:text-fg">
             Next
           </a>
         ) : (
@@ -227,5 +460,51 @@ function WallpapersIndex() {
     </main>
     <BottomNav />
     </>
+  );
+}
+
+/**
+ * Radio buttons styled as a segmented switch: native inputs, so they submit
+ * with the form and work with the keyboard and before hydration.
+ */
+function Segmented({
+  legend,
+  name,
+  value,
+  options,
+  onChange,
+}: {
+  legend: string;
+  name: string;
+  value: string;
+  options: Array<{ value: string; label: string; hint: string }>;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <fieldset className="grid min-w-0 gap-1.5">
+      <legend className="mb-1.5 text-xs font-medium text-subtle">{legend}</legend>
+      <div className="flex rounded-full bg-elevated p-1 ring-1 ring-border">
+        {options.map((option) => (
+          <label
+            key={option.value || "all"}
+            title={option.hint}
+            className={cn(
+              "relative grid h-9 flex-1 cursor-pointer place-items-center rounded-full px-3.5 text-sm whitespace-nowrap text-muted transition-colors hover:text-fg lg:flex-none",
+              "has-[:checked]:bg-fg has-[:checked]:text-bg has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+            )}
+          >
+            <input
+              type="radio"
+              name={name}
+              value={option.value}
+              checked={value === option.value}
+              onChange={() => onChange(option.value)}
+              className="sr-only"
+            />
+            {option.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }

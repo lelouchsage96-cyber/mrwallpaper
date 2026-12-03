@@ -3,6 +3,7 @@ import { parseDeviceType, deviceWhere, type DeviceFilter } from "@/lib/device";
 import { asCardThumb, isLiveFormat, resolveThumb, resolvePreview } from "@/lib/media";
 import { wallpaperAlt } from "@/lib/seo";
 import { MIN_INDEXABLE_CATEGORY_SIZE } from "@/lib/seo-discovery";
+import type { CategoryStat } from "@/lib/home-discovery";
 import type {
   Category,
   WallpaperCard,
@@ -41,7 +42,14 @@ type DetailRow = CardRow & {
   primary_keyword?: string | null;
   canonical_path?: string | null;
   robots?: string | null;
+  published_at?: string | Date | null;
 };
+
+function isoDate(value: string | Date | null | undefined): string | null {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
 
 const CARD_SELECT = `
   w.id, w.slug, w.title, w.category_id, w.alt_text,
@@ -227,7 +235,7 @@ export async function fetchDetail(id: string, userId: string | null): Promise<Wa
   const rows = await sql.query<DetailRow>(
     `select ${CARD_SELECT}, ${fav},
             w.description, w.width, w.height, w.file_size_bytes, w.format, w.creator_id,
-            w.seo_title, w.seo_description, w.primary_keyword, w.canonical_path, w.robots,
+            w.seo_title, w.seo_description, w.primary_keyword, w.canonical_path, w.robots, w.published_at,
             (select a.path from wallpaper_assets a
               where a.wallpaper_id = w.id and a.kind = 'preview' limit 1) as preview_url,
             (select a.width from wallpaper_assets a
@@ -269,6 +277,7 @@ export async function fetchDetail(id: string, userId: string | null): Promise<Wa
     primaryKeyword: row.primary_keyword ?? null,
     canonicalPath: row.canonical_path ?? null,
     robots: row.robots === "noindex" ? "noindex" : "index",
+    publishedAt: isoDate(row.published_at),
   };
 }
 
@@ -574,7 +583,7 @@ export async function fetchPfpDetail(
   const rows = await sql.query<DetailRow>(
     `select ${CARD_SELECT}, ${fav},
             w.description, w.width, w.height, w.file_size_bytes, w.format, w.creator_id,
-            w.seo_title, w.seo_description, w.primary_keyword, w.canonical_path, w.robots,
+            w.seo_title, w.seo_description, w.primary_keyword, w.canonical_path, w.robots, w.published_at,
             (select a.path from wallpaper_assets a
               where a.wallpaper_id = w.id and a.kind = 'preview' limit 1) as preview_url,
             (select a.width from wallpaper_assets a
@@ -616,6 +625,7 @@ export async function fetchPfpDetail(
     primaryKeyword: row.primary_keyword ?? null,
     canonicalPath: row.canonical_path ?? null,
     robots: row.robots === "noindex" ? "noindex" : "index",
+    publishedAt: isoDate(row.published_at),
   };
 }
 
@@ -750,6 +760,29 @@ export async function fetchPfpCategories(kind: CatalogKind = "pfp"): Promise<Cat
       ...category,
       coverUrl: asCardThumb(covers.get(category.id) || category.coverUrl),
     }));
+}
+
+/**
+ * Size and 30-day download momentum per category, for the homepage's "Popular
+ * categories". One grouped scan over approved still wallpapers; the downloads
+ * subquery is the same one Trending already uses.
+ */
+export async function fetchCategoryStats(): Promise<CategoryStat[]> {
+  const sql = await getSql();
+  const rows = await sql.query<{ category_id: string; wallpaper_count: number | string; recent_downloads: number | string }>(
+    `select w.category_id,
+            count(*)::int as wallpaper_count,
+            coalesce(sum(rd.recent), 0)::int as recent_downloads
+     from wallpapers w
+     left join ${RECENT_DOWNLOADS_SQL} rd on rd.wallpaper_id = w.id
+     where w.status = 'approved' and ${STILL_ONLY} and ${WALLPAPER_ONLY}
+     group by w.category_id`,
+  );
+  return rows.map((row) => ({
+    categoryId: row.category_id,
+    wallpaperCount: Number(row.wallpaper_count) || 0,
+    recentDownloads: Number(row.recent_downloads) || 0,
+  }));
 }
 
 export async function fetchFeaturedIds(slot: string): Promise<string[]> {

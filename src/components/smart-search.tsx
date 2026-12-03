@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { getBannerIndex, getPfpIndex } from "@/lib/server/api";
 import { getSearchMetaV2, searchWallpapersV2 } from "@/lib/server/search-v2";
 import type { Category, WallpaperCard } from "@/lib/types";
-import { type SearchMode, searchModeFor } from "@/lib/site-section";
+import { type SearchMode, searchModeFor, wallpaperSearchTarget } from "@/lib/site-section";
 import { cn } from "@/lib/utils";
 
 const RECENT_SEARCH_KEY = "mrwallpaper.search.recent.v1";
@@ -297,6 +297,8 @@ export function DesktopSearch() {
       void navigate({ to: "/pfps", search: { q: clean } });
     } else if (mode === "banner") {
       void navigate({ to: "/banners", search: { q: clean } });
+    } else if (wallpaperSearchTarget(pathname) === "/wallpapers") {
+      void navigate({ to: "/wallpapers", search: { q: clean } });
     } else {
       void navigate({ to: "/app/explore", search: { q: clean, device: "all" } });
     }
@@ -320,6 +322,8 @@ export function DesktopSearch() {
       void navigate({ to: "/pfps/$slug", params: { slug: category.slug } });
     } else if (mode === "banner") {
       void navigate({ to: "/banners/$slug", params: { slug: category.slug } });
+    } else if (wallpaperSearchTarget(pathname) === "/wallpapers") {
+      void navigate({ to: "/wallpapers/$slug", params: { slug: category.slug } });
     } else {
       void navigate({ to: "/app/explore", search: { category: category.slug } });
     }

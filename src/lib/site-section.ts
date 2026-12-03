@@ -29,6 +29,15 @@ export function searchModeFor(pathname: string): SearchMode {
   return "wallpaper";
 }
 
+/**
+ * Where a wallpaper search from the top bar lands. Inside the app it opens
+ * the app's Explore; everywhere else it opens the public, crawlable catalogue
+ * search, which has the same filters and keeps visitors on public pages.
+ */
+export function wallpaperSearchTarget(pathname: string): "/app/explore" | "/wallpapers" {
+  return siteSectionFor(pathname) === "app" ? "/app/explore" : "/wallpapers";
+}
+
 export type NavTarget = "/app" | "/app/explore" | "/pfps" | "/app/favorites" | "/app/profile" | "/banners";
 
 /**

@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { catalogHref, catalogOrder, parseCatalogSort, usefulTags } from "./catalog-sort.ts";
+import {
+  catalogHref,
+  catalogOrder,
+  catalogSortOptions,
+  parseCatalogCategory,
+  parseCatalogDevice,
+  parseCatalogSort,
+  usefulTags,
+} from "./catalog-sort.ts";
 
 test("default sort keeps the indexable URL clean", () => {
   assert.equal(catalogHref("/wallpapers/anime", {}), "/wallpapers/anime");
@@ -23,4 +31,27 @@ test("tag chips drop generic phone-wallpaper phrases", () => {
     usefulTags(["anime phone background", "One Piece", "anime", "luffy", "vertical anime wallpaper", "one piece"], "Anime"),
     ["one piece", "luffy"],
   );
+});
+
+test("filters are kept in a stable order and defaults are dropped", () => {
+  assert.equal(
+    catalogHref("/wallpapers", { q: "moon", category: "space", device: "phone", sort: "latest", page: 2 }),
+    "/wallpapers?q=moon&category=space&device=phone&sort=latest&page=2",
+  );
+  assert.equal(catalogHref("/wallpapers", { category: undefined, device: undefined }), "/wallpapers");
+});
+
+test("device and category parsing reject unknown values", () => {
+  assert.equal(parseCatalogDevice("tablet"), "tablet");
+  assert.equal(parseCatalogDevice("all"), undefined);
+  assert.equal(parseCatalogDevice("desktop"), undefined);
+  assert.equal(parseCatalogCategory("bible-verse"), "bible-verse");
+  assert.equal(parseCatalogCategory("Bible Verse"), undefined);
+  assert.equal(parseCatalogCategory("x'; drop"), undefined);
+});
+
+test("sort labels read as best match when searching", () => {
+  assert.equal(catalogSortOptions(true)[0]?.label, "Best match");
+  assert.equal(catalogSortOptions(false)[0]?.label, "Trending");
+  assert.equal(catalogSortOptions(false)[1]?.label, "Newest");
 });

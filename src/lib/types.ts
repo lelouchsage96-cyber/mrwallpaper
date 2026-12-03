@@ -1,3 +1,4 @@
+import type { CategoryStat } from "@/lib/home-discovery";
 import type { DeviceType } from "@/lib/device";
 import type { AdNetworkConfig, AdNetworkId } from "@/lib/ads";
 
@@ -37,6 +38,8 @@ export type WallpaperDetail = WallpaperCard & {
   primaryKeyword: string | null;
   canonicalPath: string | null;
   robots: string;
+  /** ISO timestamp, or null for wallpapers that were never published. */
+  publishedAt: string | null;
 };
 
 export type AppNotification = {
@@ -110,11 +113,15 @@ export type HomePayload = {
   fresh: WallpaperCard[];
   recommended: WallpaperCard[];
   editors: WallpaperCard[];
+  /** Most-favorited wallpapers of all time; tops up the homepage's featured picks. */
+  loved: WallpaperCard[];
   premium: WallpaperCard[];
   live: WallpaperCard[];
   recent: WallpaperCard[];
   tablet: WallpaperCard[];
   categories: Category[];
+  /** Size and 30-day downloads per category, for "Popular categories". */
+  categoryStats: CategoryStat[];
   creators: CreatorCard[];
   unreadCount: number;
   hasTaste: boolean;

@@ -3,6 +3,8 @@ import { z } from "zod";
 import { getSql } from "@/lib/db";
 import type { ExploreMeta, WallpaperCard } from "@/lib/types";
 import { fetchCardsByIds, fetchCategories, RECENT_DOWNLOADS_SQL, WALLPAPER_ONLY_SQL } from "./queries";
+import { resolveThumb } from "@/lib/media";
+import { suggest, type SuggestIndex, type Suggestions } from "@/lib/search-suggest";
 import { optionalAuthMiddleware } from "./optional-auth";
 import { buildVocabulary, normalizeQuery, searchGroups, suggestCorrection, type Vocabulary } from "@/lib/search-terms";
 import { publicServerFnCache } from "./public-cache";
@@ -125,6 +127,12 @@ export const searchWallpapersV2 = createServerFn({ method: "GET" })
       offset: z.number().int().min(0).optional(),
       categorySlug: z.string().optional(),
       device: z.enum(["all", "phone", "tablet"]).optional(),
+      /**
+       * "relevance" (default): best matches first, `sort` breaks ties.
+       * "sort": every match qualifies, then `sort` alone orders them, so
+       * "Newest" with a search really is newest first.
+       */
+      order: z.enum(["relevance", "sort"]).optional(),
     }),
   )
   .handler(async ({ context, data }): Promise<{ items: WallpaperCard[]; offset: number; hasMore: boolean; relaxed: boolean; correctedQuery?: string }> => {
@@ -251,7 +259,7 @@ export const searchWallpapersV2 = createServerFn({ method: "GET" })
          ${tagJoinSql}
          ${sort === "trending" ? `left join ${RECENT_DOWNLOADS_SQL} rd on rd.wallpaper_id = w.id` : ""}
          where ${where.join(" and ")}
-         order by ${phrase ? "relevance desc, " : ""}${baseOrder(sort)}
+         order by ${phrase && data.order !== "sort" ? "relevance desc, " : ""}${baseOrder(sort)}
          limit $${limitAt} offset $${offsetAt}`,
         params,
       );
@@ -284,4 +292,80 @@ export const searchWallpapersV2 = createServerFn({ method: "GET" })
     return context.userId
       ? load()
       : cachedGuestRead(`explore:search:${JSON.stringify(data)}`, SEARCH_CACHE_TTL_MS, load);
+  });
+
+/**
+ * Everything search-as-you-type matches against: tag phrases used on two or
+ * more wallpapers, collection names, and wallpaper titles. About a thousand
+ * rows, loaded once an hour per instance; every keystroke after that is
+ * answered from memory.
+ */
+function loadSuggestIndex(): Promise<SuggestIndex> {
+  return cachedGuestRead("explore:suggest-index", SEARCH_CACHE_TTL_MS, async () => {
+    try {
+      const sql = await getSql();
+      const still = "(w.format is null or w.format not in ('mp4', 'mov', 'webm'))";
+      const [tags, titles, categories] = await Promise.all([
+        sql.query<{ name: string; n: number | string }>(
+          `select lower(t.name) as name, count(*)::int as n
+           from wallpaper_tags wt
+           join tags t on t.id = wt.tag_id
+           join wallpapers w on w.id = wt.wallpaper_id
+           where w.status = 'approved' and ${still} and ${WALLPAPER_ONLY_SQL}
+             and length(t.name) between 2 and 40
+           group by lower(t.name)
+           having count(*) >= 2`,
+        ),
+        sql.query<{
+          id: string;
+          slug: string | null;
+          title: string;
+          category_name: string;
+          thumbnail_url: string | null;
+          download_count: number | string;
+        }>(
+          `select w.id, w.slug, w.title, c.name as category_name, w.download_count,
+                  (select a.path from wallpaper_assets a
+                    where a.wallpaper_id = w.id and a.kind = 'thumbnail' limit 1) as thumbnail_url
+           from wallpapers w
+           join categories c on c.id = w.category_id
+           where w.status = 'approved' and ${still} and ${WALLPAPER_ONLY_SQL}`,
+        ),
+        fetchCategories(),
+      ]);
+      return {
+        terms: tags.map((row) => ({ text: row.name, weight: Number(row.n) || 0 })),
+        categories: categories.map((category) => ({ name: category.name, slug: category.slug })),
+        wallpapers: titles.map((row) => ({
+          id: row.id,
+          slug: row.slug || row.id,
+          title: row.title,
+          categoryName: row.category_name,
+          thumbnailUrl: resolveThumb(row.id, row.thumbnail_url, row.slug),
+          weight: Number(row.download_count) || 0,
+        })),
+      };
+    } catch (error) {
+      console.error("[search-v2] suggest index", error);
+      return { terms: [], categories: [], wallpapers: [] };
+    }
+  });
+}
+
+/**
+ * Type-ahead suggestions: search terms, collections and wallpapers by name.
+ * The response is the same for every visitor, so the CDN holds it per query.
+ * When nothing matches, a spelling correction is offered instead.
+ */
+export const getSearchSuggestions = createServerFn({ method: "GET" })
+  .middleware([publicServerFnCache(PUBLIC_EDGE_CACHE)])
+  .validator(z.object({ q: z.string().max(80) }))
+  .handler(async ({ data }): Promise<Suggestions & { correction?: string }> => {
+    const query = normalizeQuery(data.q);
+    const result = suggest(await loadSuggestIndex(), query);
+    if (query.length >= 4 && !result.terms.length && !result.categories.length && !result.wallpapers.length) {
+      const fix = suggestCorrection(query, await loadVocabulary());
+      if (fix && fix !== query) return { ...result, correction: fix };
+    }
+    return result;
   });

@@ -1,17 +1,43 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { publicDocumentHeaders } from "@/lib/cache-headers";
 import { useEffect, useState } from "react";
 import { readRecentlyViewed } from "@/lib/recently-viewed";
-import type { WallpaperCard } from "@/lib/types";
+import type { HomePayload, WallpaperCard } from "@/lib/types";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
-import { ArrowRight, Heart, Search } from "lucide-react";
+import {
+  ArrowRight,
+  Clock,
+  Flame,
+  Heart,
+  Search,
+  Shuffle,
+  Smartphone,
+  Sparkles,
+  Star,
+  Tablet,
+  TrendingUp,
+  UserRound,
+  type LucideIcon,
+} from "lucide-react";
 import { SiteFooter } from "@/components/site-footer";
 import { BottomNav } from "@/components/bottom-nav";
 import { WallpaperGrid } from "@/components/wallpaper-grid";
+import { WallpaperCard as WallpaperTile } from "@/components/wallpaper-card";
+import { LazyImage } from "@/components/lazy";
+import { CatalogSearchBox } from "@/components/catalog-search-box";
+import { rememberSearch } from "@/lib/recent-searches";
 import { MwMark } from "@/components/mw-mark";
 import { brand, HOME_PATH } from "@/lib/brand";
-import { t } from "@/lib/i18n/en";
 import { categoryPreview } from "@/lib/media";
+import { catalogHref } from "@/lib/catalog-sort";
+import { cardSource, highQualityPreview } from "@/lib/wallpaper-card-media";
+import {
+  compactCount,
+  pickFeatured,
+  pickRandom,
+  POPULAR_SEARCHES,
+  rankPopularCategories,
+} from "@/lib/home-discovery";
 import {
   HOME_DESCRIPTION,
   HOME_TITLE,
@@ -22,15 +48,6 @@ import {
   websiteJsonLd,
 } from "@/lib/seo";
 import { getHomeFeed } from "@/lib/server/api";
-
-const FEATURED_CATEGORY_SLUGS = [
-  "motivational",
-  "bible-verse",
-  "aesthetic",
-  "amoled",
-  "minimal",
-  "anime",
-] as const;
 
 function isLegacyOriginal(url: string): boolean {
   try {
@@ -76,8 +93,9 @@ export const Route = createFileRoute("/")({
 });
 
 function HomePage() {
-  const data = Route.useLoaderData();
+  const data: HomePayload = Route.useLoaderData();
   const router = useRouter();
+  const navigate = useNavigate();
   const { user, isPending } = useCurrentUserState();
   // Returning visitors: what they opened last time, straight from this browser.
   // Read after mount so the cached, shared HTML stays the same for everyone.
@@ -94,9 +112,18 @@ function HomePage() {
   const fresh = (data.fresh ?? []).slice(0, 8);
   const tablet = (data.tablet ?? []).slice(0, 4);
   const categories = data.categories ?? [];
-  const featuredCategories = FEATURED_CATEGORY_SLUGS.map((slug) =>
-    categories.find((category) => category.slug === slug),
-  ).filter((category): category is NonNullable<typeof category> => Boolean(category));
+  const popularCategories = rankPopularCategories(categories, data.categoryStats ?? [], 6);
+
+  // Featured: Wallpaper of the Day as the spotlight, then editors' choice
+  // (set in Ops), topped up with the most-loved wallpapers.
+  const spotlight = data.wotd ?? null;
+  const featured = pickFeatured(
+    data.editors ?? [],
+    data.loved ?? [],
+    8,
+    new Set(spotlight ? [spotlight.id] : []),
+  );
+  const featuredFromEditors = featured.editorIds.size > 0;
 
   const heroCandidates = [
     fresh[0],
@@ -105,12 +132,14 @@ function HomePage() {
     trending[0],
     fresh[1],
   ].filter((wallpaper): wallpaper is NonNullable<typeof wallpaper> => Boolean(wallpaper));
+  // Every wallpaper appears once on the page: Featured claims its picks first,
+  // then the hero, then Trending, then Recently added.
+  const shown = new Set<string>([...(spotlight ? [spotlight.id] : []), ...featured.items.map((w) => w.id)]);
   const heroWallpapers = heroCandidates
     .filter((wallpaper, index, items) => items.findIndex((item) => item.id === wallpaper.id) === index)
+    .filter((wallpaper) => !shown.has(wallpaper.id))
     .slice(0, 3);
-
-  // Every wallpaper appears once on the page: hero first, then Trending, then New.
-  const shown = new Set(heroWallpapers.map((wallpaper) => wallpaper.id));
+  for (const wallpaper of heroWallpapers) shown.add(wallpaper.id);
   const takeUnseen = (items: WallpaperCard[], count: number) => {
     const out: WallpaperCard[] = [];
     for (const item of items) {
@@ -123,9 +152,18 @@ function HomePage() {
   };
   const trendingRow = takeUnseen(trending, 8);
   const freshRow = takeUnseen(fresh, 8);
+  const tabletRow = takeUnseen(tablet, 4);
 
-  const sectionLink =
-    "inline-flex min-h-11 items-center gap-1 text-sm text-muted transition-colors hover:text-fg";
+  // "Surprise me" draws from everything the page loaded. The server-rendered
+  // link points at the top trending wallpaper; the click picks at random.
+  const surprisePool = [
+    ...(spotlight ? [spotlight] : []),
+    ...featured.items,
+    ...trending,
+    ...fresh,
+    ...(data.loved ?? []),
+  ];
+  const surpriseFallback = trending[0] ?? surprisePool[0];
 
   return (
     <>
@@ -172,29 +210,26 @@ function HomePage() {
           <h1 className="mt-3 font-display text-4xl text-fg sm:text-6xl">HD & 4K wallpapers for every screen</h1>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">{HOME_DESCRIPTION}</p>
 
-          {/* Plain GET form: works before JavaScript loads and lands on the ranked search. */}
-          <form action="/wallpapers" method="get" role="search" className="mt-6 max-w-xl">
-            <label htmlFor="home-search" className="sr-only">
-              Search wallpapers
-            </label>
-            <div className="flex h-12 items-center gap-2 rounded-full bg-elevated pl-4 pr-1.5 ring-1 ring-border focus-within:ring-fg/40">
-              <Search className="size-4 shrink-0 text-subtle" aria-hidden="true" />
-              <input
-                id="home-search"
-                name="q"
-                type="search"
-                enterKeyHint="search"
-                autoComplete="off"
-                placeholder="Search anime, cars, quotes…"
-                className="h-full min-w-0 flex-1 bg-transparent text-base text-fg placeholder:text-subtle focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="grid h-9 shrink-0 place-items-center rounded-full bg-fg px-4 text-sm font-medium text-bg transition-opacity hover:opacity-90"
-              >
-                Search
-              </button>
-            </div>
+          {/* Plain GET form: works before JavaScript loads and lands on the ranked search.
+              Once hydrated it suggests terms, collections and wallpapers as you type. */}
+          <form
+            action="/wallpapers"
+            method="get"
+            role="search"
+            className="mt-6 max-w-xl"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const value = String(new FormData(event.currentTarget).get("q") ?? "").trim();
+              if (value) rememberSearch(value);
+              void navigate({ to: "/wallpapers", search: value ? { q: value } : {} });
+            }}
+          >
+            <CatalogSearchBox
+              placeholder="Search anime, cars, quotes…"
+              onSearch={(value) => void navigate({ to: "/wallpapers", search: { q: value } })}
+              onCategory={(slug) => void navigate({ to: "/wallpapers/$slug", params: { slug } })}
+              onWallpaper={(slug) => void navigate({ to: "/wallpaper/$id", params: { id: slug } })}
+            />
           </form>
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -215,7 +250,7 @@ function HomePage() {
         </div>
 
         {heroWallpapers.length > 0 ? (
-          <div className="mx-auto grid w-full max-w-lg grid-cols-3 items-center gap-2" aria-label="Featured wallpapers">
+          <div className="mx-auto grid w-full max-w-lg grid-cols-3 items-center gap-2" aria-label="Highlights">
             {heroWallpapers.map((wallpaper, index) => (
               <a
                 key={wallpaper.id}
@@ -281,100 +316,174 @@ function HomePage() {
         </section>
       ) : null}
 
-      {trendingRow.length > 0 ? (
-        <section className="mt-12" aria-labelledby="trending-now-title">
-          <div className="mb-4 flex items-end justify-between gap-3">
-            <div>
-              <p className="text-xs font-medium tracking-[0.18em] text-subtle uppercase">Most downloaded this month</p>
-              <h2 id="trending-now-title" className="mt-1 font-display text-3xl text-fg">Trending now</h2>
-            </div>
-            <a href="/wallpapers" className={sectionLink}>
-              See all
-              <ArrowRight className="size-3.5" aria-hidden="true" />
-            </a>
+      {spotlight || featured.items.length > 0 ? (
+        <section className="mt-12" aria-labelledby="featured-title">
+          <SectionHeading
+            id="featured-title"
+            eyebrow={featuredFromEditors ? "Hand-picked by our editors" : "Most loved by the community"}
+            title="Featured wallpapers"
+            href={catalogHref("/wallpapers", { sort: "popular" })}
+            linkLabel="Most popular"
+            nofollow
+          />
+          <div className="grid gap-2.5 lg:grid-cols-3">
+            {spotlight ? <SpotlightCard wallpaper={spotlight} /> : null}
+            {featured.items.length > 0 ? (
+              <div
+                className={`grid grid-cols-2 gap-2.5 sm:grid-cols-4 ${spotlight ? "lg:col-span-2" : "lg:col-span-3 lg:grid-cols-8"}`}
+              >
+                {featured.items.map((wallpaper, index) => (
+                  <WallpaperTile
+                    key={wallpaper.id}
+                    wallpaper={wallpaper}
+                    featureLabel={index === 0 && featuredFromEditors ? "Editors' pick" : undefined}
+                    className={index >= 4 ? "hidden sm:block" : undefined}
+                  />
+                ))}
+              </div>
+            ) : null}
           </div>
+        </section>
+      ) : null}
+
+      {trendingRow.length > 0 ? (
+        <section className="mt-14" aria-labelledby="trending-now-title">
+          <SectionHeading
+            id="trending-now-title"
+            eyebrow="Most downloaded this month"
+            title="Trending now"
+            icon={Flame}
+            href="/wallpapers"
+            linkLabel="See all"
+          />
           <WallpaperGrid items={trendingRow} />
         </section>
       ) : null}
 
-      {featuredCategories.length > 0 ? (
-        <section className="mt-14" aria-labelledby="popular-collections-title">
-          <div className="mb-5 flex items-end justify-between gap-3">
-            <div>
-              <p className="text-xs font-medium tracking-[0.18em] text-subtle uppercase">Start here</p>
-              <h2 id="popular-collections-title" className="mt-1 font-display text-3xl text-fg">
-                Popular collections
-              </h2>
-            </div>
-            <a href="/wallpapers" className={sectionLink}>
-              View all
-              <ArrowRight className="size-3.5" aria-hidden="true" />
-            </a>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {featuredCategories.map((category) => {
+      {popularCategories.length > 0 ? (
+        <section className="mt-14" aria-labelledby="popular-categories-title">
+          <SectionHeading
+            id="popular-categories-title"
+            eyebrow="Where people are downloading"
+            title="Popular categories"
+            href="/wallpapers"
+            linkLabel="All categories"
+          />
+          <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {popularCategories.map(({ category, wallpaperCount }, index) => {
               const cover = displayImage(category.coverUrl || categoryPreview(category.slug), 1080, 85);
               return (
-                <a
-                  key={category.id}
-                  href={`/wallpapers/${category.slug}`}
-                  className="group relative overflow-hidden rounded-lg bg-elevated ring-1 ring-border"
-                >
-                  <div className="aspect-[16/7] overflow-hidden sm:aspect-video">
-                    <img
-                      src={cover}
-                      alt={`${category.name} wallpaper collection`}
-                      loading="lazy"
-                      decoding="async"
-                      className="size-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
-                    />
-                  </div>
-                  <div className="absolute inset-0 bg-gradient-to-t from-bg via-transparent to-transparent" aria-hidden="true" />
-                  <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 p-4">
-                    <div>
-                      <span className="sr-only">{category.description}</span>
-                      <h3 className="font-display text-2xl text-on-photo">{category.name}</h3>
+                <li key={category.id}>
+                  <a
+                    href={`/wallpapers/${category.slug}`}
+                    className="group relative block overflow-hidden rounded-lg bg-elevated ring-1 ring-border"
+                  >
+                    <div className="aspect-[16/7] overflow-hidden sm:aspect-video">
+                      <img
+                        src={cover}
+                        alt={`${category.name} wallpaper collection`}
+                        loading="lazy"
+                        decoding="async"
+                        className="size-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
+                      />
                     </div>
-                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-bg/70 text-on-photo backdrop-blur-sm transition-transform group-hover:translate-x-0.5">
-                      <ArrowRight className="size-4" aria-hidden="true" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-bg via-transparent to-transparent" aria-hidden="true" />
+                    <span className="absolute left-3 top-3 grid size-8 place-items-center rounded-full bg-bg/70 text-xs font-semibold text-on-photo backdrop-blur-sm">
+                      <span className="sr-only">Rank </span>
+                      {index + 1}
                     </span>
-                  </div>
-                </a>
+                    <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 p-4">
+                      <div className="min-w-0">
+                        <span className="sr-only">{category.description}</span>
+                        <h3 className="font-display text-2xl text-on-photo">{category.name}</h3>
+                        {wallpaperCount > 0 ? (
+                          <p className="mt-0.5 text-xs text-on-photo-muted">{compactCount(wallpaperCount)} wallpapers</p>
+                        ) : null}
+                      </div>
+                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-bg/70 text-on-photo backdrop-blur-sm transition-transform group-hover:translate-x-0.5">
+                        <ArrowRight className="size-4" aria-hidden="true" />
+                      </span>
+                    </div>
+                  </a>
+                </li>
               );
             })}
-          </div>
+          </ol>
         </section>
       ) : null}
 
       {freshRow.length > 0 ? (
-        <section className="mt-14">
-          <div className="mb-4 flex items-end justify-between gap-3">
-            <div>
-              <p className="text-xs font-medium tracking-[0.18em] text-subtle uppercase">Fresh drops</p>
-              <h2 className="mt-1 font-display text-3xl text-fg">New wallpapers</h2>
-            </div>
-            <a href="/wallpapers?sort=latest" rel="nofollow" className={sectionLink}>
-              See all
-              <ArrowRight className="size-3.5" aria-hidden="true" />
-            </a>
-          </div>
+        <section className="mt-14" aria-labelledby="recently-added-title">
+          <SectionHeading
+            id="recently-added-title"
+            eyebrow="Fresh drops"
+            title="Recently added"
+            icon={Clock}
+            href={catalogHref("/wallpapers", { sort: "latest" })}
+            linkLabel="See all"
+            nofollow
+          />
           <WallpaperGrid items={freshRow} />
         </section>
       ) : null}
 
-      {tablet.length > 0 ? (
-        <section className="mt-14">
-          <div className="mb-4 flex items-end justify-between gap-3">
-            <div>
-              <p className="text-xs font-medium tracking-[0.18em] text-subtle uppercase">Wider screens</p>
-              <h2 className="mt-1 font-display text-3xl text-fg">For iPad & tablets</h2>
+      <section className="mt-14" aria-labelledby="more-ways-title">
+        <SectionHeading id="more-ways-title" eyebrow="Keep exploring" title="More ways to discover" />
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          <DiscoverPanel title="By device" icon={Smartphone}>
+            <div className="grid grid-cols-2 gap-2">
+              <DiscoverLink href="/wallpapers/iphone" icon={Smartphone} label="iPhone" />
+              <DiscoverLink href="/wallpapers/android" icon={Smartphone} label="Android" />
+              <DiscoverLink href="/wallpapers/ipad" icon={Tablet} label="iPad" />
+              <DiscoverLink href="/wallpapers/tablet" icon={Tablet} label="Tablet" />
             </div>
-            <a href="/wallpapers/ipad" className={sectionLink}>
-              See all
-              <ArrowRight className="size-3.5" aria-hidden="true" />
-            </a>
-          </div>
-          <WallpaperGrid items={tablet} />
+          </DiscoverPanel>
+
+          <DiscoverPanel title="Popular searches" icon={Search}>
+            <ul className="flex flex-wrap gap-2">
+              {POPULAR_SEARCHES.map((term) => (
+                <li key={term}>
+                  <a
+                    href={`/wallpapers?q=${encodeURIComponent(term)}`}
+                    rel="nofollow"
+                    className="inline-flex h-11 items-center rounded-full bg-surface px-3.5 text-sm text-fg transition-colors hover:bg-bg"
+                  >
+                    {term}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </DiscoverPanel>
+
+          <DiscoverPanel title="Sort the catalogue" icon={TrendingUp}>
+            <div className="grid gap-2">
+              <DiscoverLink href="/wallpapers" icon={Flame} label="Trending this month" />
+              <DiscoverLink href={catalogHref("/wallpapers", { sort: "popular" })} icon={Star} label="All-time popular" nofollow />
+              <DiscoverLink href={catalogHref("/wallpapers", { sort: "latest" })} icon={Clock} label="Newest first" nofollow />
+            </div>
+          </DiscoverPanel>
+
+          <DiscoverPanel title="Something different" icon={Sparkles}>
+            <div className="grid gap-2">
+              {surpriseFallback ? <SurpriseLink pool={surprisePool} fallback={surpriseFallback} /> : null}
+              <DiscoverLink href="/pfps" icon={UserRound} label="Profile pictures" />
+              <DiscoverLink href="/banners" icon={Sparkles} label="TikTok banners" />
+            </div>
+          </DiscoverPanel>
+        </div>
+      </section>
+
+      {tabletRow.length > 0 ? (
+        <section className="mt-14" aria-labelledby="tablet-title">
+          <SectionHeading
+            id="tablet-title"
+            eyebrow="Wider screens"
+            title="For iPad & tablets"
+            icon={Tablet}
+            href="/wallpapers/ipad"
+            linkLabel="See all"
+          />
+          <WallpaperGrid items={tabletRow} />
         </section>
       ) : null}
 
@@ -382,5 +491,144 @@ function HomePage() {
     </main>
     <BottomNav />
     </>
+  );
+}
+
+function SectionHeading({
+  id,
+  eyebrow,
+  title,
+  icon: Icon,
+  href,
+  linkLabel,
+  nofollow,
+}: {
+  id: string;
+  eyebrow: string;
+  title: string;
+  icon?: LucideIcon;
+  href?: string;
+  linkLabel?: string;
+  /** Sorted catalogue views are noindex; don't pass link equity to them. */
+  nofollow?: boolean;
+}) {
+  return (
+    <div className="mb-4 flex items-end justify-between gap-3">
+      <div className="min-w-0">
+        <p className="text-xs font-medium tracking-[0.18em] text-subtle uppercase">{eyebrow}</p>
+        <h2 id={id} className="mt-1 flex items-center gap-2 font-display text-3xl text-fg">
+          {Icon ? <Icon className="size-5 shrink-0 text-muted" aria-hidden="true" /> : null}
+          {title}
+        </h2>
+      </div>
+      {href && linkLabel ? (
+        <a
+          href={href}
+          rel={nofollow ? "nofollow" : undefined}
+          className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm text-muted transition-colors hover:text-fg"
+        >
+          {linkLabel}
+          <ArrowRight className="size-3.5" aria-hidden="true" />
+        </a>
+      ) : null}
+    </div>
+  );
+}
+
+/** Wallpaper of the Day: one large card that leads the Featured section. */
+function SpotlightCard({ wallpaper }: { wallpaper: WallpaperCard }) {
+  const source = cardSource(wallpaper);
+  const sharp = highQualityPreview(wallpaper, source, 1080);
+  return (
+    <a
+      href={wallpaperPath(wallpaper.slug || wallpaper.id)}
+      className="group relative block overflow-hidden rounded-[16px] bg-elevated ring-1 ring-border/70"
+    >
+      <div className="aspect-[4/5] overflow-hidden sm:aspect-[16/9] lg:aspect-auto lg:h-full">
+        <LazyImage
+          src={sharp ?? source}
+          fallback={source}
+          alt={wallpaper.altText || wallpaper.title}
+          width={wallpaper.width}
+          height={wallpaper.height}
+          sizes="(min-width: 1024px) 420px, 100vw"
+          className="wallpaper-img size-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.02]"
+        />
+      </div>
+      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" aria-hidden="true" />
+      <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-1 text-[11px] font-semibold tracking-wide text-black shadow-sm">
+        <Star className="size-3 shrink-0" fill="currentColor" strokeWidth={1.7} aria-hidden="true" />
+        Wallpaper of the Day
+      </span>
+      <div className="absolute inset-x-0 bottom-0 p-4">
+        <p className="text-xs text-white/70">
+          {wallpaper.categoryName}
+          {wallpaper.downloadCount > 0 ? ` · ${compactCount(wallpaper.downloadCount)} downloads` : ""}
+        </p>
+        <h3 className="mt-1 line-clamp-2 font-display text-2xl text-white">{wallpaper.title}</h3>
+        <span className="mt-3 inline-flex h-10 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-medium text-black transition-opacity group-hover:opacity-90">
+          View & download
+          <ArrowRight className="size-3.5" aria-hidden="true" />
+        </span>
+      </div>
+    </a>
+  );
+}
+
+function DiscoverPanel({ title, icon: Icon, children }: { title: string; icon: LucideIcon; children: React.ReactNode }) {
+  return (
+    <div className="rounded-[16px] bg-elevated p-4 ring-1 ring-border/70">
+      <h3 className="mb-3 flex items-center gap-2 text-sm font-medium text-fg">
+        <Icon className="size-4 text-muted" aria-hidden="true" />
+        {title}
+      </h3>
+      {children}
+    </div>
+  );
+}
+
+function DiscoverLink({
+  href,
+  icon: Icon,
+  label,
+  nofollow,
+}: {
+  href: string;
+  icon: LucideIcon;
+  label: string;
+  nofollow?: boolean;
+}) {
+  return (
+    <a
+      href={href}
+      rel={nofollow ? "nofollow" : undefined}
+      className="flex min-h-11 items-center gap-2 rounded-xl bg-surface px-3 text-sm text-fg transition-colors hover:bg-bg"
+    >
+      <Icon className="size-4 shrink-0 text-muted" aria-hidden="true" />
+      <span className="truncate">{label}</span>
+    </a>
+  );
+}
+
+/**
+ * Works without JavaScript (opens the top trending wallpaper); once hydrated,
+ * each click opens a random wallpaper from what the homepage loaded.
+ */
+function SurpriseLink({ pool, fallback }: { pool: WallpaperCard[]; fallback: WallpaperCard }) {
+  return (
+    <a
+      href={wallpaperPath(fallback.slug || fallback.id)}
+      rel="nofollow"
+      onClick={(event) => {
+        const pick = pickRandom(pool);
+        if (!pick || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+        event.preventDefault();
+        window.location.assign(wallpaperPath(pick.slug || pick.id));
+      }}
+      className="flex min-h-11 items-center gap-2 rounded-xl bg-fg px-3 text-sm font-medium text-bg transition-opacity hover:opacity-90"
+    >
+      <Shuffle className="size-4 shrink-0" aria-hidden="true" />
+      Surprise me
+    </a>
   );
 }
