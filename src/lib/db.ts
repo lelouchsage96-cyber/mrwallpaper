@@ -1,4 +1,5 @@
 import { pendingMigrations } from "../../scripts/migration-plan.mjs";
+import { isReadOnlyStatement, snapshotEligible } from "./catalog-snapshot-policy.ts";
 
 /** Active database backend — R2 storage settings included. */
 export type DbSource = "neon" | "pglite";
@@ -47,6 +48,11 @@ export function normalizeRuntimeDatabaseUrl(value: string | undefined): string |
 }
 
 const databaseUrl = normalizeRuntimeDatabaseUrl(rawDatabaseUrl);
+
+/** `CATALOG_SNAPSHOT=off` sends every read to Neon again (kill switch). */
+const snapshotDisabled = /^(off|0|false)$/i.test(
+  (typeof process !== "undefined" ? process.env.CATALOG_SNAPSHOT : "")?.trim() ?? "",
+);
 
 /**
  * Active backend: real **Neon** when `DATABASE_URL` is set (deployed / configured
@@ -257,18 +263,99 @@ async function createSql(): Promise<Sql> {
 }
 
 /**
- * Get the shared, **server-only** SQL client. Neon when `DATABASE_URL` is set,
- * otherwise the local PGLite fallback. Memoized — safe to call per request.
- *
- * Schema comes from `migrations/*.sql`, auto-applied before the first query on
- * both backends — define tables there, never inline in server functions.
+ * The live database itself (Neon, or local PGLite), never the catalog snapshot.
+ * Use for anything that must see the latest data, such as building the snapshot.
  */
-export function getSql(): Promise<Sql> {
+export function getLiveSql(): Promise<Sql> {
   sqlPromise ??= createSql().catch((err) => {
     sqlPromise = null; // don't memoize failures — let the next call retry
     throw err;
   });
   return sqlPromise;
+}
+
+type RequestModule = typeof import("@tanstack/react-start/server");
+let requestModule: Promise<RequestModule | null> | null = null;
+
+/** Per request: the snapshot database to use, or null for Neon. */
+const snapshotForRequest = new WeakMap<Request, Promise<unknown>>();
+
+/**
+ * The catalog snapshot (see src/lib/server/catalog-snapshot.ts) for this query,
+ * or null when it must go to Neon: not a guest read, not a read-only statement,
+ * no snapshot available, or outside a request.
+ */
+async function snapshotFor(text: string): Promise<import("@electric-sql/pglite").PGlite | null> {
+  if (!isReadOnlyStatement(text)) return null;
+  requestModule ??= import("@tanstack/react-start/server").catch(() => null);
+  const mod = await requestModule;
+  let request: Request | undefined;
+  try {
+    request = mod?.getRequest();
+  } catch {
+    return null;
+  }
+  if (!request) return null;
+  let pending = snapshotForRequest.get(request);
+  if (!pending) {
+    const eligible = snapshotEligible({
+      method: request.method,
+      url: request.url,
+      cookie: request.headers.get("cookie"),
+      authorization: request.headers.get("authorization"),
+    });
+    pending = eligible
+      ? import("./server/catalog-snapshot")
+          // A page render checks for a newer copy first, so a CDN refill after
+          // a publish never re-renders from the old one.
+          .then((m) => m.catalogSnapshotDb(!new URL(request.url).pathname.startsWith("/_serverFn/")))
+          .catch(() => null)
+      : Promise.resolve(null);
+    snapshotForRequest.set(request, pending);
+  }
+  return (await pending) as import("@electric-sql/pglite").PGlite | null;
+}
+
+/** Neon, with guest reads answered from the catalog snapshot when possible. */
+function withCatalogSnapshot(live: Sql): Sql {
+  return toSql(async <T>(text: string, params: unknown[]) => {
+    const snapshot = await snapshotFor(text).catch(() => null);
+    if (snapshot) {
+      try {
+        return (await snapshot.query<T>(text, params)).rows;
+      } catch (err) {
+        // A table the snapshot does not hold, or anything else: Neon answers.
+        console.warn(
+          `[snapshot] fell back to Neon: ${err instanceof Error ? err.message : String(err)} :: ${text.replace(/\s+/g, " ").slice(0, 100)}`,
+        );
+      }
+    }
+    return live.query<T>(text, params);
+  });
+}
+
+let routedPromise: Promise<Sql> | null = null;
+
+/**
+ * Get the shared, **server-only** SQL client. Neon when `DATABASE_URL` is set,
+ * otherwise the local PGLite fallback. Memoized — safe to call per request.
+ *
+ * On Neon, read-only statements from guest requests are answered from the
+ * catalog snapshot so crawlers and visitors do not wake the database; writes,
+ * signed-in visitors and admin always reach Neon. Use `getLiveSql()` to bypass.
+ *
+ * Schema comes from `migrations/*.sql`, auto-applied before the first query on
+ * both backends — define tables there, never inline in server functions.
+ */
+export function getSql(): Promise<Sql> {
+  if (dbSource !== "neon" || snapshotDisabled) return getLiveSql();
+  routedPromise ??= getLiveSql()
+    .then(withCatalogSnapshot)
+    .catch((err) => {
+      routedPromise = null;
+      throw err;
+    });
+  return routedPromise;
 }
 
 /**

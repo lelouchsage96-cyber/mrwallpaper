@@ -128,7 +128,16 @@ export default defineConfig(({ command, isPreview }) => ({
     authPopupPlugin(),
     tailwindcss(),
     tanstackStart(),
-    ...(command === "build" || isPreview ? [nitro({ preset: "vercel" })] : []),
+    ...(command === "build" || isPreview
+      ? [
+          nitro({
+            preset: "vercel",
+            // PGLite loads its .wasm and .data files at runtime; tracing the
+            // package ships them with the function (the catalog snapshot).
+            traceDeps: ["@electric-sql/pglite"],
+          }),
+        ]
+      : []),
     viteReact(),
   ],
 }));
