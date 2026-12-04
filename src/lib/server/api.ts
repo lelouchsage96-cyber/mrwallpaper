@@ -17,7 +17,6 @@ import {
   fetchDetail,
   fetchCategoryStats,
   fetchFeaturedIds,
-  fetchPfpCardList,
   fetchPfpCardsByIds,
   fetchPfpCategories,
   fetchPfpDetail,
@@ -30,7 +29,9 @@ import {
   lookupPfpRef,
   lookupWallpaperRef,
   marketplaceEnabled,
+  searchPfpCards,
 } from "./queries";
+import { withSpellingFallback } from "./search-v2";
 import { DEVICE_HUBS, PAGE_SIZE } from "@/lib/seo";
 import type {
   AdContext,
@@ -612,6 +613,16 @@ function pfpOrder(sort?: PfpSort): "trending" | "fresh" | "downloads" | "favorit
   return "trending";
 }
 
+/** One page of PFPs or banners (optionally searched), with `hasMore`. */
+async function pagedPfpSearch(
+  userId: string | null,
+  opts: Omit<Parameters<typeof searchPfpCards>[1], "limit">,
+): Promise<{ items: WallpaperCard[]; hasMore: boolean; relaxed: boolean }> {
+  const found = await searchPfpCards(userId, { ...opts, limit: PAGE_SIZE + 1 });
+  const hasMore = found.items.length > PAGE_SIZE;
+  return { items: hasMore ? found.items.slice(0, PAGE_SIZE) : found.items, hasMore, relaxed: found.relaxed };
+}
+
 export const getPfpIndex = createServerFn({ method: "GET" })
   .middleware([optionalAuthMiddleware])
   .validator(
@@ -627,18 +638,13 @@ export const getPfpIndex = createServerFn({ method: "GET" })
     const q = parsePfpQuery(data?.q);
     const offset = (page - 1) * PAGE_SIZE;
     const run = async () => {
-      const [categories, rows] = await Promise.all([
+      const [categories, found] = await Promise.all([
         fetchPfpCategories(),
-        fetchPfpCardList(context.userId, {
-          order: pfpOrder(sort),
-          limit: PAGE_SIZE + 1,
-          offset,
-          search: q,
-        }),
+        withSpellingFallback(q, "pfp", (term) =>
+          pagedPfpSearch(context.userId, { order: pfpOrder(sort), offset, search: term }),
+        ),
       ]);
-      const hasMore = rows.length > PAGE_SIZE;
-      const items = hasMore ? rows.slice(0, PAGE_SIZE) : rows;
-      return { categories, items, page, q, sort, hasMore };
+      return { categories, ...found, page, q, sort };
     };
     return context.userId
       ? run()
@@ -668,17 +674,13 @@ export const getPfpCategoryPage = createServerFn({ method: "GET" })
     const run = async () => {
       const categories = requireCategories(await fetchPfpCategories());
       const category = categories.find((item) => item.slug === data.slug) ?? null;
-      if (!category) return { category: null, categories, items: [] as WallpaperCard[], page, q, sort, hasMore: false };
-      const rows = await fetchPfpCardList(context.userId, {
-        order: pfpOrder(sort),
-        limit: PAGE_SIZE + 1,
-        offset,
-        categoryId: category.id,
-        search: q,
-      });
-      const hasMore = rows.length > PAGE_SIZE;
-      const items = hasMore ? rows.slice(0, PAGE_SIZE) : rows;
-      return { category, categories, items, page, q, sort, hasMore };
+      if (!category) {
+        return { category: null, categories, items: [] as WallpaperCard[], page, q, sort, hasMore: false, correctedQuery: undefined };
+      }
+      const found = await withSpellingFallback(q, "pfp", (term) =>
+        pagedPfpSearch(context.userId, { order: pfpOrder(sort), offset, categoryId: category.id, search: term }),
+      );
+      return { category, categories, ...found, page, q, sort };
     };
     return context.userId
       ? run()
@@ -733,23 +735,17 @@ export const getBannerIndex = createServerFn({ method: "GET" })
     const q = parsePfpQuery(data?.q);
     const offset = (page - 1) * PAGE_SIZE;
     const run = async () => {
-      const [categories, rows, total] = await Promise.all([
+      const [categories, found, total] = await Promise.all([
         fetchPfpCategories("banner"),
-        fetchPfpCardList(context.userId, {
-          order: catalogOrder(sort),
-          limit: PAGE_SIZE + 1,
-          offset,
-          kind: "banner",
-          // Matches title, theme name and tags, like PFP search.
-          search: q,
-        }),
+        // Matches title, theme name and tags, like PFP search.
+        withSpellingFallback(q, "banner", (term) =>
+          pagedPfpSearch(context.userId, { order: catalogOrder(sort), offset, kind: "banner", search: term }),
+        ),
         // Search results are noindex, so the catalogue size is only needed
         // for the plain index.
         q ? Promise.resolve(0) : countKind("banner"),
       ]);
-      const hasMore = rows.length > PAGE_SIZE;
-      const items = hasMore ? rows.slice(0, PAGE_SIZE) : rows;
-      return { categories, items, page, sort, hasMore, total, q };
+      return { categories, ...found, page, sort, total, q };
     };
     return context.userId
       ? run()
@@ -777,21 +773,22 @@ export const getBannerCategoryPage = createServerFn({ method: "GET" })
       // real answer here, so unlike wallpapers it is not treated as an outage.
       const categories = await fetchPfpCategories("banner");
       const category = categories.find((item) => item.slug === data.slug) ?? null;
-      if (!category) return { category: null, categories, items: [] as WallpaperCard[], page, q, sort, hasMore: false, total: 0 };
-      const [rows, total] = await Promise.all([
-        fetchPfpCardList(context.userId, {
-          order: catalogOrder(sort),
-          limit: PAGE_SIZE + 1,
-          offset,
-          categoryId: category.id,
-          kind: "banner",
-          search: q,
-        }),
+      if (!category) {
+        return { category: null, categories, items: [] as WallpaperCard[], page, q, sort, hasMore: false, total: 0, correctedQuery: undefined };
+      }
+      const [found, total] = await Promise.all([
+        withSpellingFallback(q, "banner", (term) =>
+          pagedPfpSearch(context.userId, {
+            order: catalogOrder(sort),
+            offset,
+            categoryId: category.id,
+            kind: "banner",
+            search: term,
+          }),
+        ),
         countKind("banner", category.id),
       ]);
-      const hasMore = rows.length > PAGE_SIZE;
-      const items = hasMore ? rows.slice(0, PAGE_SIZE) : rows;
-      return { category, categories, items, page, q, sort, hasMore, total };
+      return { category, categories, ...found, page, q, sort, total };
     };
     return context.userId
       ? run()

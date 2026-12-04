@@ -5,6 +5,7 @@ import { PfpDesktopFilters, PfpMobileFilters, PfpSearchForm } from "@/components
 import { PfpGrid, PagedResultsFooter } from "@/components/pfp-grid";
 import { SiteFooter } from "@/components/site-footer";
 import { SoftLink } from "@/components/soft-link";
+import { SpellingNotice } from "@/components/spelling-notice";
 import { parsePage, parsePfpQuery, parsePfpSort, pfpHref, type PfpSort } from "@/lib/pfp-filters";
 import { usePagedItems } from "@/lib/use-paged-items";
 import {
@@ -89,7 +90,7 @@ export const Route = createFileRoute("/pfps/")({
 });
 
 function PfpIndexPage() {
-  const { categories, items, q, sort, page, hasMore } = Route.useLoaderData();
+  const { categories, items, q, sort, page, hasMore, correctedQuery } = Route.useLoaderData();
   const list = usePagedItems({
     items,
     page,
@@ -119,7 +120,9 @@ function PfpIndexPage() {
 
       <PfpDesktopFilters categories={categories} sort={sort} q={q} />
 
-      {q && list.items.length > 0 ? (
+      {q && correctedQuery && list.items.length > 0 ? (
+        <SpellingNotice q={q} corrected={correctedQuery} href={pfpHref({ sort, q: correctedQuery })} />
+      ) : q && list.items.length > 0 ? (
         <p className="mt-5 text-sm text-muted" aria-live="polite">
           PFPs matching “<span className="text-fg">{q}</span>”
         </p>

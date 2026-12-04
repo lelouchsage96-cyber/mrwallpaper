@@ -2,6 +2,7 @@ import { getSql } from "@/lib/db";
 import { parseDeviceType, deviceWhere, type DeviceFilter } from "@/lib/device";
 import { asCardThumb, isLiveFormat, resolveThumb, resolvePreview } from "@/lib/media";
 import { wallpaperAlt } from "@/lib/seo";
+import { searchGroups } from "@/lib/search-terms";
 import { MIN_INDEXABLE_CATEGORY_SIZE } from "@/lib/seo-discovery";
 import type { CategoryStat } from "@/lib/home-discovery";
 import type {
@@ -516,17 +517,27 @@ export async function fetchSimilarCards(
     .map((row) => mapCard(row, premiumOn));
 }
 
-export async function fetchPfpCardList(
+type PfpListOptions = {
+  order?: "trending" | "fresh" | "downloads" | "favorites";
+  limit: number;
+  offset?: number;
+  categoryId?: string;
+  search?: string;
+  kind?: CatalogKind;
+};
+
+/**
+ * PFP and banner lists, optionally searched. A search is split into words,
+ * each widened with the same synonyms and plural/singular forms as wallpaper
+ * search, and matched against title, theme, tags, keyword, alt text and
+ * description. Every word has to match (all but one from three words up).
+ * With the default order the best matches come first. `relaxed` says that no
+ * row matched every word: the caller may then try a spelling correction.
+ */
+export async function searchPfpCards(
   userId: string | null,
-  opts: {
-    order?: "trending" | "fresh" | "downloads" | "favorites";
-    limit: number;
-    offset?: number;
-    categoryId?: string;
-    search?: string;
-    kind?: CatalogKind;
-  },
-): Promise<WallpaperCard[]> {
+  opts: PfpListOptions,
+): Promise<{ items: WallpaperCard[]; relaxed: boolean }> {
   const sql = await getSql();
   const kind = opts.kind ?? "pfp";
   const params: unknown[] = [];
@@ -540,15 +551,45 @@ export async function fetchPfpCardList(
     params.push(opts.categoryId);
     where.push(`w.category_id = $${params.length}`);
   }
-  if (opts.search?.trim()) {
-    params.push(`%${opts.search.trim().toLowerCase()}%`);
-    where.push(
-      `(lower(w.title) like $${params.length} or lower(c.name) like $${params.length} or exists (
-          select 1 from wallpaper_tags wt join tags t on t.id = wt.tag_id
-          where wt.wallpaper_id = w.id and lower(t.name) like $${params.length}
-        ))`,
-    );
+
+  const { phrase, groups } = searchGroups(opts.search ?? "");
+  let relevance = "0";
+  let matchedGroups = "0";
+  if (phrase && groups.length > 0) {
+    const tagNames = `coalesce((
+      select array_agg(lower(t.name)) from wallpaper_tags wt join tags t on t.id = wt.tag_id
+      where wt.wallpaper_id = w.id
+    ), array[]::text[])`;
+    const matches: string[] = [];
+    const scores: string[] = [];
+    for (const group of groups) {
+      params.push(group.map((term) => `%${term}%`));
+      const at = params.length;
+      const inTitle = `lower(w.title) like any($${at}::text[])`;
+      const inTheme = `(lower(c.name) like any($${at}::text[]) or replace(lower(c.slug), '-', ' ') like any($${at}::text[]))`;
+      const inTags = `exists (select 1 from unnest(${tagNames}) as tn(name) where tn.name like any($${at}::text[]))`;
+      const inText = `(lower(coalesce(w.primary_keyword, '')) like any($${at}::text[])
+        or lower(coalesce(w.alt_text, '')) like any($${at}::text[])
+        or lower(coalesce(w.description, '')) like any($${at}::text[]))`;
+      matches.push(`(case when ${inTitle} or ${inTheme} or ${inTags} or ${inText} then 1 else 0 end)`);
+      scores.push(`(case when ${inTitle} then 18 else 0 end
+        + case when ${inTheme} then 12 else 0 end
+        + case when ${inTags} then 10 else 0 end
+        + case when ${inText} then 4 else 0 end)`);
+    }
+    params.push(phrase);
+    const exactAt = params.length;
+    params.push(`%${phrase}%`);
+    const containsAt = params.length;
+    matchedGroups = matches.join(" + ");
+    const minimum = groups.length <= 2 ? groups.length : groups.length - 1;
+    where.push(`(${matchedGroups}) >= ${minimum}`);
+    relevance = `(case when lower(w.title) = $${exactAt} then 150 else 0 end
+      + case when lower(w.title) like $${containsAt} then 60 else 0 end
+      + case when lower(c.name) = $${exactAt} then 90 else 0 end
+      + ${scores.join(" + ")})`;
   }
+
   const order =
     opts.order === "fresh"
       ? "w.published_at desc nulls last, w.created_at desc"
@@ -556,15 +597,17 @@ export async function fetchPfpCardList(
         ? "w.download_count desc, w.published_at desc"
         : opts.order === "favorites"
           ? "w.favorite_count desc, w.download_count desc, w.published_at desc"
-          : `coalesce(rd.recent, 0) desc, ${ALL_TIME_ORDER}`;
+          : `${phrase ? "relevance desc, " : ""}coalesce(rd.recent, 0) desc, ${ALL_TIME_ORDER}`;
   const recentJoin =
     (opts.order ?? "trending") === "trending" ? `left join ${RECENT_DOWNLOADS_SQL} rd on rd.wallpaper_id = w.id` : "";
   params.push(opts.limit);
   const limitAt = params.length;
   params.push(opts.offset ?? 0);
   const offsetAt = params.length;
-  const rows = await sql.query<CardRow>(
-    `select ${CARD_SELECT}, ${fav}
+  const rows = await sql.query<CardRow & { matched_groups: number | string }>(
+    // "relevance" in the order is the output column (a bare name), the rest
+    // are table columns; Postgres allows mixing the two.
+    `select ${CARD_SELECT}, ${fav}, ${relevance} as relevance, ${matchedGroups} as matched_groups
      from wallpapers w
      join categories c on c.id = w.category_id
      ${recentJoin}
@@ -574,7 +617,8 @@ export async function fetchPfpCardList(
     params,
   );
   const premiumOn = await premiumEnabled();
-  return rows.map((row) => mapPfpCard(row, premiumOn, kind));
+  const relaxed = Boolean(phrase) && rows.length > 0 && !rows.some((row) => Number(row.matched_groups) >= groups.length);
+  return { items: rows.map((row) => mapPfpCard(row, premiumOn, kind)), relaxed };
 }
 
 function mapPfpCard(row: CardRow, premiumOn = true, kind: CatalogKind = "pfp"): WallpaperCard {

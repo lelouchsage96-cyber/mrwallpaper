@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import type { AnchorHTMLAttributes, MouseEvent } from "react";
+import type { AnchorHTMLAttributes, MouseEvent, Ref } from "react";
 
 /**
  * A plain `<a href>` (so it works before hydration, and crawlers follow it)
@@ -11,7 +11,7 @@ export function SoftLink({
   onClick,
   replace,
   ...props
-}: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; replace?: boolean }) {
+}: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; replace?: boolean; ref?: Ref<HTMLAnchorElement> }) {
   const navigate = useNavigate();
   function handle(event: MouseEvent<HTMLAnchorElement>) {
     onClick?.(event);

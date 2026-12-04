@@ -7,6 +7,7 @@ import { BottomNav, DesktopNav } from "@/components/bottom-nav";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PagedResultsFooter } from "@/components/pfp-grid";
 import { SoftLink } from "@/components/soft-link";
+import { SpellingNotice } from "@/components/spelling-notice";
 import { SiteFooter } from "@/components/site-footer";
 import { PRIVATE_DOCUMENT_CACHE, publicDocumentHeaders } from "@/lib/cache-headers";
 import { catalogHref, parseCatalogSort, type CatalogSort } from "@/lib/catalog-sort";
@@ -64,7 +65,7 @@ export const Route = createFileRoute("/banners/$slug")({
 });
 
 function BannerCategoryPage() {
-  const { category, categories, items, page, hasMore, sort, q, total } = Route.useLoaderData();
+  const { category, categories, items, page, hasMore, sort, q, total, correctedQuery } = Route.useLoaderData();
   const { slug } = Route.useParams();
   const name = category?.name ?? slug;
   const base = bannerCategoryPath(slug);
@@ -91,8 +92,11 @@ function BannerCategoryPage() {
 
         <BannerNav categories={categories} activeSlug={slug} sort={sort} q={q} />
 
-        <p className="mt-6 text-sm text-muted" aria-live="polite">
-          {q ? (
+        {q && correctedQuery && list.items.length > 0 ? (
+          <SpellingNotice q={q} corrected={correctedQuery} href={catalogHref(base, { sort, q: correctedQuery })} />
+        ) : null}
+        <p className="mt-6 text-sm text-muted empty:hidden" aria-live="polite">
+          {q && correctedQuery && list.items.length > 0 ? null : q ? (
             list.items.length > 0 ? (
               <>{name} banners matching “<span className="text-fg">{q}</span>”</>
             ) : (
