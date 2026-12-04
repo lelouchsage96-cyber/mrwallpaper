@@ -80,8 +80,11 @@ values
   ('folio-still-orig', 'folio-still', 'original', 'protected', '/wallpapers/folio-still.jpg', 1536, 2048, 23765, 'image/jpeg', false)
 on conflict (id) do nothing;
 
+-- Only links whose tag exists: the demo tags (nature, city, …) were removed
+-- from 0003_seed.sql, so on a fresh database those links are skipped.
 insert into wallpaper_tags (wallpaper_id, tag_id)
-values
+select v.wallpaper_id, v.tag_id
+from (values
   ('wide-ridge', 'tag-nature'),
   ('wide-ridge', 'tag-mountains'),
   ('wide-ridge', 'tag-ipad'),
@@ -100,6 +103,9 @@ values
   ('folio-still', 'tag-verse'),
   ('folio-still', 'tag-psalm'),
   ('folio-still', 'tag-tablet')
+) as v(wallpaper_id, tag_id)
+where exists (select 1 from tags t where t.id = v.tag_id)
+  and exists (select 1 from wallpapers w where w.id = v.wallpaper_id)
 on conflict do nothing;
 
 insert into collections (id, slug, name, description, cover_url, is_visible)

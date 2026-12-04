@@ -37,4 +37,6 @@ from (values
   ('r4197ad189fe4', 'hd-wallpaper')
 ) as wanted(wallpaper_id, tag_slug)
 join tags on tags.slug = wanted.tag_slug
+-- These are production uploads; a fresh local database does not have them.
+join wallpapers w on w.id = wanted.wallpaper_id
 on conflict do nothing;
