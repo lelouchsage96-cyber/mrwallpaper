@@ -7,6 +7,7 @@ import { PfpDesktopFilters, PfpMobileFilters, PfpSearchForm } from "@/components
 import { PagedResultsFooter, PfpGrid } from "@/components/pfp-grid";
 import { SiteFooter } from "@/components/site-footer";
 import { SoftLink } from "@/components/soft-link";
+import { SpellingNotice } from "@/components/spelling-notice";
 import { parsePage, parsePfpQuery, parsePfpSort, pfpHref, type PfpSort } from "@/lib/pfp-filters";
 import { usePagedItems } from "@/lib/use-paged-items";
 import {
@@ -101,7 +102,7 @@ export const Route = createFileRoute("/pfps/$slug")({
 
 function PfpCategoryPage() {
   const { slug } = Route.useParams();
-  const { category, categories, items, q, sort, page, hasMore } = Route.useLoaderData();
+  const { category, categories, items, q, sort, page, hasMore, correctedQuery } = Route.useLoaderData();
   const list = usePagedItems({
     items,
     page,
@@ -145,7 +146,9 @@ function PfpCategoryPage() {
 
       <PfpDesktopFilters categories={categories} categorySlug={category.slug} sort={sort} q={q} />
 
-      {q && list.items.length > 0 ? (
+      {q && correctedQuery && list.items.length > 0 ? (
+        <SpellingNotice q={q} corrected={correctedQuery} href={pfpHref({ category: slug, sort, q: correctedQuery })} />
+      ) : q && list.items.length > 0 ? (
         <p className="mt-5 text-sm text-muted" aria-live="polite">
           {category.name} PFPs matching “<span className="text-fg">{q}</span>”
         </p>

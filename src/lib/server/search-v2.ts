@@ -2,7 +2,14 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getSql } from "@/lib/db";
 import type { ExploreMeta, WallpaperCard } from "@/lib/types";
-import { fetchCardsByIds, fetchCategories, RECENT_DOWNLOADS_SQL, WALLPAPER_ONLY_SQL } from "./queries";
+import {
+  fetchCardsByIds,
+  fetchCategories,
+  kindOnlySql,
+  RECENT_DOWNLOADS_SQL,
+  WALLPAPER_ONLY_SQL,
+  type CatalogKind,
+} from "./queries";
 import { resolveThumb } from "@/lib/media";
 import { suggest, type SuggestIndex, type Suggestions } from "@/lib/search-suggest";
 import { optionalAuthMiddleware } from "./optional-auth";
@@ -83,12 +90,15 @@ export const getSearchMetaV2 = createServerFn({ method: "GET" })
 }));
 
 /**
- * Words the catalogue actually uses, weighted by how often: tag names on approved
- * wallpapers, titles and category names. One query, held for an hour; only read
- * when a search comes back empty.
+ * Words a catalogue actually uses, weighted by how often: tag names on its
+ * approved items, their titles and category names. Wallpapers, PFPs and
+ * banners each get their own list, so a misspelled PFP search is corrected to
+ * a word that finds PFPs. One query per list, held for an hour; only read
+ * when a search comes back empty or partial.
  */
-function loadVocabulary(): Promise<Vocabulary> {
-  return cachedGuestRead("explore:vocabulary", SEARCH_CACHE_TTL_MS, async () => {
+export function loadVocabulary(kind: CatalogKind | "wallpaper" = "wallpaper"): Promise<Vocabulary> {
+  const only = kind === "wallpaper" ? WALLPAPER_ONLY_SQL : kindOnlySql(kind);
+  return cachedGuestRead(`explore:vocabulary:${kind}`, SEARCH_CACHE_TTL_MS, async () => {
     try {
       const sql = await getSql();
       // Split into words in SQL: ~2,800 rows instead of ~11,000 phrases.
@@ -97,12 +107,17 @@ function loadVocabulary(): Promise<Vocabulary> {
            select lower(t.name) as text, count(*)::int as n
            from wallpaper_tags wt
            join tags t on t.id = wt.tag_id
-           join wallpapers w on w.id = wt.wallpaper_id and w.status = 'approved'
+           join wallpapers w on w.id = wt.wallpaper_id and w.status = 'approved' and ${only}
            group by lower(t.name)
            union all
-           select lower(w.title), 1 from wallpapers w where w.status = 'approved'
+           select lower(w.title), 1 from wallpapers w where w.status = 'approved' and ${only}
            union all
-           select lower(c.name), 50 from categories c
+           select lower(c.name), 50
+           from categories c
+           where exists (
+             select 1 from wallpapers w
+             where w.category_id = c.id and w.status = 'approved' and ${only}
+           )
          )
          select word as text, sum(n)::int as n
          from src, regexp_split_to_table(src.text, '[^a-z0-9]+') as word
@@ -115,6 +130,28 @@ function loadVocabulary(): Promise<Vocabulary> {
       return new Map();
     }
   });
+}
+
+/**
+ * Runs a search, and when it finds nothing (or only matches part of the
+ * query) runs it again with misspelled words corrected, keeping whichever is
+ * better. Later pages correct the same way, so paging through corrected
+ * results keeps working.
+ */
+export async function withSpellingFallback<T extends { items: unknown[]; relaxed?: boolean }>(
+  query: string | undefined,
+  kind: CatalogKind | "wallpaper",
+  run: (q: string | undefined) => Promise<T>,
+): Promise<T & { correctedQuery?: string }> {
+  const first = await run(query);
+  const clean = query?.trim();
+  if (!clean || (first.items.length > 0 && !first.relaxed)) return first;
+  const fix = suggestCorrection(clean, await loadVocabulary(kind));
+  if (!fix || fix === normalizeQuery(clean)) return first;
+  const second = await run(fix);
+  const better =
+    second.items.length > 0 && (first.items.length === 0 || (Boolean(first.relaxed) && !second.relaxed));
+  return better ? { ...second, correctedQuery: fix } : first;
 }
 
 export const searchWallpapersV2 = createServerFn({ method: "GET" })
@@ -279,16 +316,8 @@ export const searchWallpapersV2 = createServerFn({ method: "GET" })
       return { items: [] as WallpaperCard[], offset: data.offset ?? 0, hasMore: false, relaxed: false };
     }
     };
-    const load = async () => {
-      const first = await runQuery(data.q);
-      // Zero results on the first page: retry once with typo-corrected words.
-      if (first.items.length > 0 || !query || (data.offset ?? 0) > 0) return first;
-      const fix = suggestCorrection(query, await loadVocabulary());
-      if (!fix || fix === normalizeQuery(query)) return first;
-      const second = await runQuery(fix);
-      // One page only: paging would re-run the misspelled query.
-      return second.items.length > 0 ? { ...second, hasMore: false, correctedQuery: fix } : first;
-    };
+    // Zero or partial results: retry with typo-corrected words.
+    const load = () => withSpellingFallback(data.q, "wallpaper", runQuery);
     return context.userId
       ? load()
       : cachedGuestRead(`explore:search:${JSON.stringify(data)}`, SEARCH_CACHE_TTL_MS, load);
@@ -364,7 +393,7 @@ export const getSearchSuggestions = createServerFn({ method: "GET" })
     const query = normalizeQuery(data.q);
     const result = suggest(await loadSuggestIndex(), query);
     if (query.length >= 4 && !result.terms.length && !result.categories.length && !result.wallpapers.length) {
-      const fix = suggestCorrection(query, await loadVocabulary());
+      const fix = suggestCorrection(query, await loadVocabulary("wallpaper"));
       if (fix && fix !== query) return { ...result, correction: fix };
     }
     return result;

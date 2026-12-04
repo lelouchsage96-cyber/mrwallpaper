@@ -62,3 +62,24 @@ test("typo correction maps zero-result queries to catalogue words", () => {
   assert.equal(suggestCorrection("xyzzyq", vocab), null);
   assert.equal(editDistance("hte", "the"), 1);
 });
+
+test("typo correction: longer words, joined words and the first letter", () => {
+  const vocab = buildVocabulary([
+    { text: "motivational", n: 80 },
+    { text: "bible verse", n: 60 },
+    { text: "aesthetic", n: 90 },
+    { text: "galaxy", n: 30 },
+    { text: "dark", n: 70 },
+    { text: "girl", n: 25 },
+    { text: "park", n: 2 },
+  ]);
+  assert.equal(suggestCorrection("motivatonl", vocab), "motivational");
+  assert.equal(suggestCorrection("asthetic", vocab), "aesthetic");
+  assert.equal(suggestCorrection("aesthtic dark", vocab), "aesthetic dark");
+  assert.equal(suggestCorrection("bibleverse", vocab), "bible verse");
+  assert.equal(suggestCorrection("galxy", vocab), "galaxy");
+  // Plurals of known words are not "misspelled".
+  assert.equal(suggestCorrection("girls", vocab), null);
+  // Equal distance: the word sharing the first letter wins over a commoner one.
+  assert.equal(suggestCorrection("dqrk", vocab), "dark");
+});

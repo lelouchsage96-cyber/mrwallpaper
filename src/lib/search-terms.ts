@@ -179,9 +179,53 @@ export function editDistance(a: string, b: string, max = 2): number {
   return rows[a.length][b.length];
 }
 
+/** Closest catalogue word to an unknown word, or null when nothing is close. */
+function closestWord(word: string, vocab: Vocabulary): string | null {
+  // One edit for short words, two from six letters ("motivatonl"); typos
+  // rarely change the first letter, so a two-edit match must keep it.
+  const max = word.length >= 6 ? 2 : 1;
+  let best: { word: string; distance: number; first: boolean; n: number } | null = null;
+  for (const [candidate, n] of vocab) {
+    if (Math.abs(candidate.length - word.length) > max) continue;
+    const distance = editDistance(word, candidate, max);
+    if (distance > max) continue;
+    const first = candidate[0] === word[0];
+    if (distance === 2 && !first) continue;
+    if (
+      !best ||
+      distance < best.distance ||
+      (distance === best.distance && first && !best.first) ||
+      (distance === best.distance && first === best.first && n > best.n)
+    ) {
+      best = { word: candidate, distance, first, n };
+    }
+  }
+  return best?.word ?? null;
+}
+
+/** "bibleverse" → "bible verse", when both halves are catalogue words. */
+function splitJoined(word: string, vocab: Vocabulary): string | null {
+  let best: { text: string; n: number } | null = null;
+  for (let i = 3; i <= word.length - 3; i += 1) {
+    const left = word.slice(0, i);
+    const right = word.slice(i);
+    const n = Math.min(vocab.get(left) ?? 0, vocab.get(right) ?? 0);
+    if (n > 0 && (!best || n > best.n)) best = { text: `${left} ${right}`, n };
+  }
+  return best?.text ?? null;
+}
+
+function knownWord(word: string, vocab: Vocabulary): boolean {
+  if (vocab.has(word) || SEARCH_ALIASES[word]) return true;
+  // Plurals and singulars are searched anyway (see searchGroups).
+  if (word.length > 3 && word.endsWith("s") && vocab.has(word.slice(0, -1))) return true;
+  return vocab.has(`${word}s`);
+}
+
 /**
- * "Did you mean" for a query that found nothing: swap each unknown word for the
- * most common catalogue word within one edit (two for words of 7+ letters).
+ * "Did you mean" for a query that found nothing or only part of what was
+ * asked: swap each unknown word for the most common catalogue word within one
+ * edit (two for words of 6+ letters), or split two words typed together.
  * Returns null when nothing changes, so callers never re-run the same search.
  */
 export function suggestCorrection(query: string, vocab: Vocabulary): string | null {
@@ -189,20 +233,11 @@ export function suggestCorrection(query: string, vocab: Vocabulary): string | nu
   if (!words.length || vocab.size === 0) return null;
   let changed = false;
   const fixed = words.map((word) => {
-    if (word.length < 4 || STOP_WORDS.has(word) || vocab.has(word) || SEARCH_ALIASES[word]) return word;
-    const max = word.length >= 7 ? 2 : 1;
-    let best: { word: string; distance: number; n: number } | null = null;
-    for (const [candidate, n] of vocab) {
-      if (Math.abs(candidate.length - word.length) > max) continue;
-      const distance = editDistance(word, candidate, max);
-      if (distance > max) continue;
-      if (!best || distance < best.distance || (distance === best.distance && n > best.n)) {
-        best = { word: candidate, distance, n };
-      }
-    }
-    if (!best) return word;
+    if (word.length < 4 || STOP_WORDS.has(word) || /^\d+$/.test(word) || knownWord(word, vocab)) return word;
+    const replacement = closestWord(word, vocab) ?? (word.length >= 6 ? splitJoined(word, vocab) : null);
+    if (!replacement || replacement === word) return word;
     changed = true;
-    return best.word;
+    return replacement;
   });
   return changed ? fixed.join(" ") : null;
 }
