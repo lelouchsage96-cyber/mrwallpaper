@@ -4,27 +4,43 @@ import { PUBLIC_CACHE_TAG, publicDocumentHeaders } from "@/lib/cache-headers";
 /**
  * Make published changes visible on cached public pages.
  *
- * Public pages and public data are cached at Vercel's CDN for up to a day and
- * tagged `PUBLIC_CACHE_TAG`. After an admin change that affects what visitors
- * see (publish, edit, approve, feature, category or settings change) this marks
- * every tagged response stale: the CDN keeps serving it while re-rendering it in
- * the background on the next request, so nothing is rebuilt until it is asked
- * for. It also clears this instance's in-memory read cache.
+ * Guest pages read the catalog snapshot (`./catalog-snapshot`), and public
+ * pages and data are cached at Vercel's CDN for up to a day, tagged
+ * `PUBLIC_CACHE_TAG`. After an admin change that affects what visitors see
+ * (publish, edit, approve, feature, category or settings change) this rebuilds
+ * the snapshot from Neon and only then marks every tagged response stale, so
+ * the CDN's background re-render reads the new copy. Nothing is re-rendered
+ * until someone asks for it. It also clears this instance's in-memory read cache.
  *
- * Outside Vercel (local dev, tests) `invalidateByTag` resolves without doing
- * anything. Failures are logged, never thrown: a publish must not fail because
- * the cache could not be told — the 24-hour expiry is the fallback.
+ * Runs after the admin's response (`waitUntil`), so saving is not slowed down.
+ * Outside Vercel (local dev, tests) `invalidateByTag` does nothing. Failures are
+ * logged, never thrown: a publish must not fail because the cache could not be
+ * told. The snapshot's daily rebuild and the CDN's 24-hour expiry are the fallback.
  */
 export async function invalidatePublicContent(reason: string): Promise<void> {
   const memory = (globalThis as { __mrwallpaperPublicReadCache__?: Map<string, unknown> })
     .__mrwallpaperPublicReadCache__;
   memory?.clear();
+  const work = (async () => {
+    try {
+      const { rebuildCatalogSnapshot } = await import("./catalog-snapshot");
+      await rebuildCatalogSnapshot(reason);
+    } catch (err) {
+      console.error(`[snapshot] rebuild after ${reason} failed`, err);
+    }
+    try {
+      const { invalidateByTag } = await import("@vercel/functions");
+      await invalidateByTag(PUBLIC_CACHE_TAG);
+      if (process.env.VERCEL) console.info(`[cache] invalidated ${PUBLIC_CACHE_TAG} after ${reason}`);
+    } catch (err) {
+      console.error(`[cache] invalidate ${PUBLIC_CACHE_TAG} after ${reason} failed`, err);
+    }
+  })();
   try {
-    const { invalidateByTag } = await import("@vercel/functions");
-    await invalidateByTag(PUBLIC_CACHE_TAG);
-    if (process.env.VERCEL) console.info(`[cache] invalidated ${PUBLIC_CACHE_TAG} after ${reason}`);
-  } catch (err) {
-    console.error(`[cache] invalidate ${PUBLIC_CACHE_TAG} after ${reason} failed`, err);
+    const { waitUntil } = await import("@vercel/functions");
+    waitUntil(work);
+  } catch {
+    await work;
   }
 }
 

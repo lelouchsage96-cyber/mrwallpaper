@@ -125,6 +125,7 @@ async function signedFetch(
   key: string,
   body?: Buffer,
   contentType?: string,
+  extraHeaders: Record<string, string> = {},
 ): Promise<Response> {
   const url = new URL(`https://${cfg.accountId}.r2.cloudflarestorage.com/${cfg.bucket}/${key}`);
   const { amz, day } = amzDate();
@@ -157,7 +158,8 @@ async function signedFetch(
   const { host: _host, ...rest } = headers;
   return fetch(url, {
     method,
-    headers: rest,
+    // Unsigned extra headers (e.g. If-None-Match) are allowed by SigV4.
+    headers: { ...rest, ...extraHeaders },
     body: body && (method === "PUT" || method === "POST") ? new Uint8Array(body) : undefined,
   });
 }
@@ -181,6 +183,25 @@ export async function r2Get(key: string): Promise<{ bytes: Buffer; mime: string 
   }
   const bytes = Buffer.from(await res.arrayBuffer());
   return { bytes, mime: res.headers.get("content-type") || "application/octet-stream" };
+}
+
+/**
+ * Conditional GET: `unchanged` when the object still has `etag`, `missing` when
+ * it does not exist, otherwise its bytes and new ETag.
+ */
+export async function r2GetIfChanged(
+  key: string,
+  etag: string | null,
+): Promise<{ status: "unchanged" } | { status: "missing" } | { status: "ok"; bytes: Buffer; etag: string | null }> {
+  const cfg = await r2Config();
+  const res = await signedFetch(cfg, "GET", key, undefined, undefined, etag ? { "if-none-match": etag } : {});
+  if (res.status === 304) return { status: "unchanged" };
+  if (res.status === 404) return { status: "missing" };
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`R2 get failed (${res.status}) ${text.slice(0, 180)}`);
+  }
+  return { status: "ok", bytes: Buffer.from(await res.arrayBuffer()), etag: res.headers.get("etag") };
 }
 
 export async function r2Delete(key: string): Promise<void> {
