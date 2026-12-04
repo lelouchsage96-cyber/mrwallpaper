@@ -1,4 +1,5 @@
 import { LazyImage } from "@/components/lazy";
+import { SoftLink } from "@/components/soft-link";
 import { bannerPath } from "@/lib/seo";
 import type { WallpaperCard } from "@/lib/types";
 import { cardSource, highQualityPreview } from "@/lib/wallpaper-card-media";
@@ -11,7 +12,7 @@ export function BannerGrid({ items, eager = 0 }: { items: WallpaperCard[]; eager
         const source = cardSource(banner);
         const sharp = highQualityPreview(banner, source, 1280);
         return (
-          <a
+          <SoftLink
             key={banner.id}
             href={bannerPath(banner.slug || banner.id)}
             className="group block overflow-hidden rounded-[18px] bg-elevated ring-1 ring-border/70 transition-[transform,box-shadow] duration-200 lg:hover:-translate-y-0.5 lg:hover:ring-fg/20"
@@ -33,9 +34,22 @@ export function BannerGrid({ items, eager = 0 }: { items: WallpaperCard[]; eager
               <p className="truncate text-sm font-medium text-fg">{banner.title}</p>
               <p className="shrink-0 text-xs text-subtle">{banner.categoryName}</p>
             </div>
-          </a>
+          </SoftLink>
         );
       })}
+    </div>
+  );
+}
+
+export function BannerGridSkeleton({ count = 3 }: { count?: number }) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {Array.from({ length: count }, (_, index) => (
+        <div key={index} className="overflow-hidden rounded-[18px] bg-elevated">
+          <div className="aspect-[2/1] animate-pulse bg-surface/60" />
+          <div className="h-12" />
+        </div>
+      ))}
     </div>
   );
 }
