@@ -1,16 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { HOME_PATH } from "@/lib/brand";
-import { BannerGrid } from "@/components/banner-grid";
+import { BannerGrid, BannerGridSkeleton } from "@/components/banner-grid";
 import { BannerNav } from "@/components/banner-nav";
 import { BannerSearch } from "@/components/banner-search";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
 import { Breadcrumbs } from "@/components/breadcrumbs";
+import { PagedResultsFooter } from "@/components/pfp-grid";
+import { SoftLink } from "@/components/soft-link";
 import { SiteFooter } from "@/components/site-footer";
 import { PRIVATE_DOCUMENT_CACHE, publicDocumentHeaders } from "@/lib/cache-headers";
 import { catalogHref, parseCatalogSort, type CatalogSort } from "@/lib/catalog-sort";
 import { collectionPageJsonLd, pageHead } from "@/lib/seo";
 import { MIN_INDEXABLE_CATEGORY_SIZE } from "@/lib/seo-discovery";
+import { parsePage, parsePfpQuery } from "@/lib/pfp-filters";
 import { getBannerIndex } from "@/lib/server/api";
+import { usePagedItems } from "@/lib/use-paged-items";
 
 type Search = { q?: string; page?: number; sort?: CatalogSort };
 
@@ -20,8 +24,8 @@ const DESCRIPTION =
 
 export const Route = createFileRoute("/banners/")({
   validateSearch: (s: Record<string, unknown>): Search => ({
-    q: typeof s.q === "string" && s.q.trim() ? s.q.trim().slice(0, 80) : undefined,
-    page: typeof s.page === "number" && s.page > 1 ? Math.floor(s.page) : undefined,
+    q: parsePfpQuery(s.q),
+    page: parsePage(s.page),
     sort: parseCatalogSort(s.sort),
   }),
   loaderDeps: ({ search }) => ({ q: search.q, page: search.page ?? 1, sort: search.sort }),
@@ -58,11 +62,17 @@ export const Route = createFileRoute("/banners/")({
 });
 
 function BannersPage() {
-  const { items, categories, page, hasMore, sort, q } = Route.useLoaderData();
+  const { items, categories, page, hasMore, sort, q, total } = Route.useLoaderData();
+  const list = usePagedItems({
+    items,
+    page,
+    hasMore,
+    fetchPage: (nextPage) => getBannerIndex({ data: { q, sort, page: nextPage } }),
+  });
   return (
     <>
       <DesktopNav />
-      <main className="mx-auto max-w-7xl px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:pb-20 lg:pt-6">
+      <main className="mx-auto max-w-7xl px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:pb-20 lg:px-6 lg:pt-6 xl:px-8">
         <Breadcrumbs items={[{ name: "Home", href: HOME_PATH }, { name: "TikTok banners" }]} />
         <h1 className="mt-4 font-display text-4xl text-fg sm:text-5xl">TikTok banners</h1>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">
@@ -70,44 +80,50 @@ function BannersPage() {
           3-post banner, if your account doesn’t have the background option yet.
         </p>
 
-        <BannerSearch q={q} />
+        <BannerSearch q={q} sort={sort} />
 
-        <BannerNav categories={categories} sort={sort} sortHref={(next) => catalogHref("/banners", { sort: next, q })} />
+        <BannerNav categories={categories} sort={sort} q={q} />
 
-        {q ? (
-          <p className="mt-6 text-sm text-muted" aria-live="polite">
-            {items.length > 0 ? (
+        <p className="mt-6 text-sm text-muted" aria-live="polite">
+          {q ? (
+            list.items.length > 0 ? (
               <>Banners matching “<span className="text-fg">{q}</span>”</>
             ) : (
               <>No banners match “<span className="text-fg">{q}</span>” yet. Try a theme above or a shorter word.</>
-            )}
-          </p>
+            )
+          ) : total > 0 ? (
+            <>{total.toLocaleString("en-US")} {total === 1 ? "banner" : "banners"}</>
+          ) : null}
+        </p>
+
+        {page > 1 ? (
+          <a href={catalogHref("/banners", { sort, q, page: page - 1 })} className="mt-2 inline-flex min-h-11 items-center text-sm text-muted hover:text-fg">
+            ← Previous page
+          </a>
         ) : null}
 
-        <section className="mt-6">
-          {items.length > 0 ? (
-            <BannerGrid items={items} eager={3} />
-          ) : q ? null : (
+        <section className="mt-4" aria-label="Banner results">
+          {list.items.length > 0 ? (
+            <>
+              <BannerGrid items={list.items} eager={3} />
+              <PagedResultsFooter
+                list={list}
+                nextHref={catalogHref("/banners", { sort, q, page: list.page + 1 })}
+                skeleton={<BannerGridSkeleton />}
+              />
+            </>
+          ) : q ? (
+            <SoftLink
+              href={catalogHref("/banners", { sort })}
+              className="inline-flex h-10 items-center rounded-full bg-fg px-5 text-sm font-medium text-bg"
+            >
+              Browse all banners
+            </SoftLink>
+          ) : (
             <p className="rounded-xl bg-elevated px-4 py-6 text-sm text-muted">New banners are on the way. Check back soon.</p>
           )}
         </section>
 
-        {page > 1 || hasMore ? (
-          <nav className="mt-10 flex items-center justify-between text-sm" aria-label="Pagination">
-            {page > 1 ? (
-              <a href={catalogHref("/banners", { sort, q, page: page - 1 })} className="inline-flex min-h-11 items-center text-muted hover:text-fg">
-                ← Previous
-              </a>
-            ) : (
-              <span />
-            )}
-            {hasMore ? (
-              <a href={catalogHref("/banners", { sort, q, page: page + 1 })} className="inline-flex min-h-11 items-center text-muted hover:text-fg">
-                Next →
-              </a>
-            ) : null}
-          </nav>
-        ) : null}
         <SiteFooter />
       </main>
       <BottomNav />

@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PRIVATE_DOCUMENT_CACHE, publicDocumentHeaders } from "@/lib/cache-headers";
-import { useEffect, useRef, useState } from "react";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
-import { InfiniteSentinel } from "@/components/lazy";
-import { PfpDesktopFilters, PfpMobileFilters, type PfpSort } from "@/components/pfp-desktop-filters";
-import { PfpGrid, PfpGridSkeleton } from "@/components/pfp-grid";
+import { PfpDesktopFilters, PfpMobileFilters, PfpSearchForm } from "@/components/pfp-desktop-filters";
+import { PfpGrid, PagedResultsFooter } from "@/components/pfp-grid";
 import { SiteFooter } from "@/components/site-footer";
-import { Input } from "@/components/ui/input";
+import { SoftLink } from "@/components/soft-link";
+import { parsePage, parsePfpQuery, parsePfpSort, pfpHref, type PfpSort } from "@/lib/pfp-filters";
+import { usePagedItems } from "@/lib/use-paged-items";
 import {
   breadcrumbJsonLd,
   collectionPageJsonLd,
@@ -24,12 +24,9 @@ const PFP_DESCRIPTION =
 
 export const Route = createFileRoute("/pfps/")({
   validateSearch: (search: Record<string, unknown>): Search => ({
-    q: typeof search.q === "string" && search.q.trim() ? search.q.trim().slice(0, 80) : undefined,
-    sort:
-      search.sort === "latest" || search.sort === "downloads" || search.sort === "favorites"
-        ? search.sort
-        : undefined,
-    page: typeof search.page === "number" && search.page > 1 ? Math.floor(search.page) : undefined,
+    q: parsePfpQuery(search.q),
+    sort: parsePfpSort(search.sort),
+    page: parsePage(search.page),
   }),
   loaderDeps: ({ search }) => ({ q: search.q, sort: search.sort ?? "trending", page: search.page ?? 1 }),
   loader: ({ deps }) => getPfpIndex({ data: { q: deps.q, sort: deps.sort, page: deps.page } }),
@@ -93,99 +90,64 @@ export const Route = createFileRoute("/pfps/")({
 
 function PfpIndexPage() {
   const { categories, items, q, sort, page, hasMore } = Route.useLoaderData();
-  const [loadedItems, setLoadedItems] = useState(items);
-  const [loadedPage, setLoadedPage] = useState(page);
-  const [moreAvailable, setMoreAvailable] = useState(hasMore);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const busy = useRef(false);
-
-  useEffect(() => {
-    setLoadedItems(items);
-    setLoadedPage(page);
-    setMoreAvailable(hasMore);
-    setLoadingMore(false);
-    busy.current = false;
-  }, [hasMore, items, page, q, sort]);
-
-  function loadMore() {
-    if (busy.current || !moreAvailable) return;
-    busy.current = true;
-    setLoadingMore(true);
-    const nextPage = loadedPage + 1;
-
-    void getPfpIndex({
-      data: {
-        q,
-        sort,
-        page: nextPage,
-      },
-    })
-      .then((res) => {
-        setLoadedItems((current) => {
-          const seen = new Set(current.map((item) => item.id));
-          return [...current, ...res.items.filter((item) => !seen.has(item.id))];
-        });
-        setLoadedPage(res.page);
-        setMoreAvailable(res.hasMore);
-      })
-      .finally(() => {
-        busy.current = false;
-        setLoadingMore(false);
-      });
-  }
+  const list = usePagedItems({
+    items,
+    page,
+    hasMore,
+    fetchPage: (nextPage) => getPfpIndex({ data: { q, sort, page: nextPage } }),
+  });
 
   return (
     <>
       <DesktopNav />
       <main className="mx-auto max-w-7xl px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:pb-20 lg:px-6 lg:pt-5 xl:px-8">
       <h1 className="font-display text-3xl text-fg lg:hidden">PFPs</h1>
-      <a
+      <SoftLink
         href="/banners"
         className="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-xl bg-elevated px-4 text-sm text-fg ring-1 ring-border transition-colors hover:bg-surface lg:mt-4"
       >
-        <span>
+        <span className="min-w-0">
           Matching your profile? <span className="text-muted">Get a TikTok banner too.</span>
         </span>
         <span className="shrink-0 font-medium">TikTok banners →</span>
-      </a>
+      </SoftLink>
 
       <div className="sticky top-[env(safe-area-inset-top)] z-30 -mx-4 mt-4 border-y border-border/60 bg-bg/94 px-4 py-3 backdrop-blur-xl lg:hidden">
-        <form action="/pfps" method="get">
-          <Input
-            type="search"
-            name="q"
-            defaultValue={q || ""}
-            placeholder="Search PFPs"
-            aria-label="Search PFPs"
-            className="mw-glass-button text-base sm:text-sm"
-          />
-          {sort !== "trending" ? <input type="hidden" name="sort" value={sort} /> : null}
-        </form>
-
+        <PfpSearchForm sort={sort} q={q} />
         <PfpMobileFilters categories={categories} sort={sort} q={q} />
       </div>
 
-      <PfpDesktopFilters categories={categories} sort={sort} />
+      <PfpDesktopFilters categories={categories} sort={sort} q={q} />
+
+      {q && list.items.length > 0 ? (
+        <p className="mt-5 text-sm text-muted" aria-live="polite">
+          PFPs matching “<span className="text-fg">{q}</span>”
+        </p>
+      ) : null}
 
       <section className="mt-5" aria-label="PFP results">
-        {loadedItems.length > 0 ? (
+        {list.items.length > 0 ? (
           <>
-            <PfpGrid items={loadedItems} eager={6} />
-            <InfiniteSentinel
-              disabled={!moreAvailable || loadingMore}
-              onLoad={loadMore}
-            />
-            {loadingMore ? (
-              <div className="mt-3">
-                <PfpGridSkeleton count={4} />
-              </div>
-            ) : null}
+            <PfpGrid items={list.items} eager={6} />
+            <PagedResultsFooter list={list} nextHref={pfpHref({ sort, q, page: list.page + 1 })} />
           </>
         ) : (
           <div className="rounded-2xl bg-elevated px-5 py-12 text-center">
             <p className="text-sm text-muted">
-              {q ? "No PFPs matched that search yet." : "The PFP library is ready for its first uploads."}
+              {q ? (
+                <>No PFPs match “<span className="text-fg">{q}</span>” yet. Try a shorter word or another category.</>
+              ) : (
+                "The PFP library is ready for its first uploads."
+              )}
             </p>
+            {q ? (
+              <SoftLink
+                href={pfpHref({ sort })}
+                className="mt-4 inline-flex h-10 items-center rounded-full bg-fg px-5 text-sm font-medium text-bg"
+              >
+                Browse all PFPs
+              </SoftLink>
+            ) : null}
           </div>
         )}
       </section>

@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { FavoriteButton } from "@/components/favorite-button";
-import { LazyImage } from "@/components/lazy";
+import type { ReactNode } from "react";
+import { InfiniteSentinel, LazyImage } from "@/components/lazy";
 import { cardSource, highQualityPreview } from "@/lib/wallpaper-card-media";
 import { pfpAlt } from "@/lib/seo";
 import type { WallpaperCard } from "@/lib/types";
@@ -73,5 +74,60 @@ export function PfpGridSkeleton({ count = 6 }: { count?: number }) {
         <div key={index} className="aspect-square animate-pulse rounded-[18px] bg-elevated" />
       ))}
     </div>
+  );
+}
+
+/**
+ * End of a paged grid: loads the next page as it scrolls into view, shows
+ * placeholders while it does, and offers a retry if a page fails. The "More"
+ * link points at the next page URL, so the list still works without
+ * JavaScript and crawlers can follow it.
+ */
+export function PagedResultsFooter({
+  list,
+  nextHref,
+  skeleton = <PfpGridSkeleton count={4} />,
+}: {
+  list: { hasMore: boolean; loading: boolean; failed: boolean; loadMore: () => void; retry: () => void };
+  nextHref: string;
+  skeleton?: ReactNode;
+}) {
+  if (list.failed) {
+    return (
+      <div className="mt-6 flex flex-col items-center gap-3 text-center" role="status">
+        <p className="text-sm text-muted">Couldn’t load more right now.</p>
+        <button
+          type="button"
+          onClick={list.retry}
+          className="inline-flex h-10 items-center rounded-full bg-elevated px-5 text-sm font-medium text-fg ring-1 ring-border hover:bg-surface"
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
+  if (!list.hasMore) return null;
+  return (
+    <>
+      <InfiniteSentinel disabled={list.loading} onLoad={list.loadMore} />
+      {list.loading ? (
+        <div className="mt-3" aria-hidden="true">
+          {skeleton}
+        </div>
+      ) : (
+        <div className="mt-6 flex justify-center">
+          <a
+            href={nextHref}
+            onClick={(event) => {
+              event.preventDefault();
+              list.loadMore();
+            }}
+            className="inline-flex h-10 items-center rounded-full bg-elevated px-5 text-sm font-medium text-fg ring-1 ring-border hover:bg-surface"
+          >
+            Show more
+          </a>
+        </div>
+      )}
+    </>
   );
 }

@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getSql } from "@/lib/db";
 import { catalogOrder, usefulTags } from "@/lib/catalog-sort";
+import { parsePfpQuery } from "@/lib/pfp-filters";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { isPublicCatalogDocumentRequest, optionalAuthMiddleware } from "./optional-auth";
 import { publicServerFnCache } from "./public-cache";
@@ -615,7 +616,7 @@ export const getPfpIndex = createServerFn({ method: "GET" })
   .middleware([optionalAuthMiddleware])
   .validator(
     z.object({
-      q: z.string().optional(),
+      q: z.string().max(200).optional(),
       sort: z.enum(["trending", "latest", "downloads", "favorites"]).optional(),
       page: z.number().int().min(1).optional(),
     }).optional(),
@@ -623,6 +624,7 @@ export const getPfpIndex = createServerFn({ method: "GET" })
   .handler(async ({ context, data }) => {
     const page = data?.page ?? 1;
     const sort: PfpSort = data?.sort ?? "trending";
+    const q = parsePfpQuery(data?.q);
     const offset = (page - 1) * PAGE_SIZE;
     const run = async () => {
       const [categories, rows] = await Promise.all([
@@ -631,16 +633,20 @@ export const getPfpIndex = createServerFn({ method: "GET" })
           order: pfpOrder(sort),
           limit: PAGE_SIZE + 1,
           offset,
-          search: data?.q,
+          search: q,
         }),
       ]);
       const hasMore = rows.length > PAGE_SIZE;
       const items = hasMore ? rows.slice(0, PAGE_SIZE) : rows;
-      return { categories, items, page, q: data?.q, sort, hasMore };
+      return { categories, items, page, q, sort, hasMore };
     };
     return context.userId
       ? run()
-      : cachedPublicRead(`pfps:index:${JSON.stringify(data ?? {})}`, PUBLIC_READ_TTL_MS, run);
+      : cachedPublicRead(
+          `pfps:index:${JSON.stringify({ q: q?.toLowerCase(), sort, page })}`,
+          PUBLIC_READ_TTL_MS,
+          run,
+        );
   });
 
 export const getPfpCategoryPage = createServerFn({ method: "GET" })
@@ -648,6 +654,7 @@ export const getPfpCategoryPage = createServerFn({ method: "GET" })
   .validator(
     z.object({
       slug: z.string(),
+      q: z.string().max(200).optional(),
       sort: z.enum(["trending", "latest", "downloads", "favorites"]).optional(),
       page: z.number().int().min(1).optional(),
     }),
@@ -655,24 +662,31 @@ export const getPfpCategoryPage = createServerFn({ method: "GET" })
   .handler(async ({ context, data }) => {
     const page = data.page ?? 1;
     const sort: PfpSort = data.sort ?? "trending";
+    // Search inside one category, so picking a category keeps the search.
+    const q = parsePfpQuery(data.q);
     const offset = (page - 1) * PAGE_SIZE;
     const run = async () => {
       const categories = requireCategories(await fetchPfpCategories());
       const category = categories.find((item) => item.slug === data.slug) ?? null;
-      if (!category) return { category: null, categories, items: [] as WallpaperCard[], page, sort, hasMore: false };
+      if (!category) return { category: null, categories, items: [] as WallpaperCard[], page, q, sort, hasMore: false };
       const rows = await fetchPfpCardList(context.userId, {
         order: pfpOrder(sort),
         limit: PAGE_SIZE + 1,
         offset,
         categoryId: category.id,
+        search: q,
       });
       const hasMore = rows.length > PAGE_SIZE;
       const items = hasMore ? rows.slice(0, PAGE_SIZE) : rows;
-      return { category, categories, items, page, sort, hasMore };
+      return { category, categories, items, page, q, sort, hasMore };
     };
     return context.userId
       ? run()
-      : cachedPublicRead(`pfps:category:${data.slug}:${page}:${sort}`, PUBLIC_READ_TTL_MS, run);
+      : cachedPublicRead(
+          `pfps:category:${data.slug}:${page}:${sort}${q ? `:${q.toLowerCase()}` : ""}`,
+          PUBLIC_READ_TTL_MS,
+          run,
+        );
   });
 
 export const getPfp = createServerFn({ method: "GET" })
@@ -708,7 +722,7 @@ export const getBannerIndex = createServerFn({ method: "GET" })
   .middleware([optionalAuthMiddleware])
   .validator(
     z.object({
-      q: z.string().max(80).optional(),
+      q: z.string().max(200).optional(),
       sort: z.enum(["trending", "latest", "popular"]).optional(),
       page: z.number().int().min(1).optional(),
     }).optional(),
@@ -716,7 +730,7 @@ export const getBannerIndex = createServerFn({ method: "GET" })
   .handler(async ({ context, data }) => {
     const page = data?.page ?? 1;
     const sort = data?.sort ?? "trending";
-    const q = data?.q?.trim().slice(0, 80) || undefined;
+    const q = parsePfpQuery(data?.q);
     const offset = (page - 1) * PAGE_SIZE;
     const run = async () => {
       const [categories, rows, total] = await Promise.all([
@@ -747,6 +761,7 @@ export const getBannerCategoryPage = createServerFn({ method: "GET" })
   .validator(
     z.object({
       slug: z.string(),
+      q: z.string().max(200).optional(),
       sort: z.enum(["trending", "latest", "popular"]).optional(),
       page: z.number().int().min(1).optional(),
     }),
@@ -754,13 +769,15 @@ export const getBannerCategoryPage = createServerFn({ method: "GET" })
   .handler(async ({ context, data }) => {
     const page = data.page ?? 1;
     const sort = data.sort ?? "trending";
+    // Search inside one theme, so picking a theme keeps the search.
+    const q = parsePfpQuery(data.q);
     const offset = (page - 1) * PAGE_SIZE;
     const run = async () => {
       // Banner categories are only those that have banners; an empty list is a
       // real answer here, so unlike wallpapers it is not treated as an outage.
       const categories = await fetchPfpCategories("banner");
       const category = categories.find((item) => item.slug === data.slug) ?? null;
-      if (!category) return { category: null, categories, items: [] as WallpaperCard[], page, sort, hasMore: false, total: 0 };
+      if (!category) return { category: null, categories, items: [] as WallpaperCard[], page, q, sort, hasMore: false, total: 0 };
       const [rows, total] = await Promise.all([
         fetchPfpCardList(context.userId, {
           order: catalogOrder(sort),
@@ -768,16 +785,21 @@ export const getBannerCategoryPage = createServerFn({ method: "GET" })
           offset,
           categoryId: category.id,
           kind: "banner",
+          search: q,
         }),
         countKind("banner", category.id),
       ]);
       const hasMore = rows.length > PAGE_SIZE;
       const items = hasMore ? rows.slice(0, PAGE_SIZE) : rows;
-      return { category, categories, items, page, sort, hasMore, total };
+      return { category, categories, items, page, q, sort, hasMore, total };
     };
     return context.userId
       ? run()
-      : cachedPublicRead(`banners:category:${data.slug}:${page}:${sort}`, PUBLIC_READ_TTL_MS, run);
+      : cachedPublicRead(
+          `banners:category:${data.slug}:${page}:${sort}${q ? `:${q.toLowerCase()}` : ""}`,
+          PUBLIC_READ_TTL_MS,
+          run,
+        );
   });
 
 export const getBanner = createServerFn({ method: "GET" })

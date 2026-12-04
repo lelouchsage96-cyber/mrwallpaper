@@ -1,0 +1,33 @@
+import { useNavigate } from "@tanstack/react-router";
+import type { AnchorHTMLAttributes, MouseEvent } from "react";
+
+/**
+ * A plain `<a href>` (so it works before hydration, and crawlers follow it)
+ * that navigates inside the app on an ordinary click instead of reloading the
+ * page. Modified clicks (new tab, etc.) keep the browser's behaviour.
+ */
+export function SoftLink({
+  href,
+  onClick,
+  replace,
+  ...props
+}: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; replace?: boolean }) {
+  const navigate = useNavigate();
+  function handle(event: MouseEvent<HTMLAnchorElement>) {
+    onClick?.(event);
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      (props.target && props.target !== "_self")
+    ) {
+      return;
+    }
+    event.preventDefault();
+    void navigate({ href, replace });
+  }
+  return <a href={href} onClick={handle} {...props} />;
+}
