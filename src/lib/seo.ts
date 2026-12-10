@@ -181,8 +181,8 @@ export function pfpMeta(opts: {
     : extra
       ? normalizeMetaText(extra)
       : primaryKeyword
-        ? `Download ${cleanTitle}, a free ${primaryKeyword} profile picture from ${brand.name}.`
-        : `Download ${cleanTitle}, a free ${opts.categoryName.toLowerCase()} PFP and profile picture from ${brand.name}.`;
+        ? `Download ${cleanTitle}, a free ${primaryKeyword} profile picture for TikTok, Instagram, Discord and more from ${brand.name}.`
+        : `Download ${cleanTitle}, a free ${opts.categoryName.toLowerCase()} PFP for TikTok, Instagram, Discord and more from ${brand.name}.`;
   return { title, description };
 }
 

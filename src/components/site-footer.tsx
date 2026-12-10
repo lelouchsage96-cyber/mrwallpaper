@@ -46,6 +46,7 @@ export function SiteFooter({ faqHref = "/faq" }: { faqHref?: string }) {
             <a href="/about" className={footerLinkClass}>About</a>
             <a href="/contact" className={footerLinkClass}>Contact</a>
             <a href={faqHref} className={footerLinkClass}>FAQ</a>
+            <a href="/pfps" className={footerLinkClass}>PFPs</a>
             <a href="/banners" className={footerLinkClass}>TikTok banners</a>
           </span>
 

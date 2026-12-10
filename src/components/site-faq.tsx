@@ -25,6 +25,34 @@ const items: Array<{ id: string; question: string; answer: ReactNode }> = [
     answer: <>No. The library includes both HD and 4K wallpapers, depending on the source image. We do not label a wallpaper as 4K unless its resolution supports it.</>,
   },
   {
+    id: "tiktok-banner",
+    question: "How do I use a TikTok banner from MrWallpaper?",
+    answer: (
+      <>
+        Open any of our{" "}
+        <a href="/banners" className="font-medium text-fg underline underline-offset-4">
+          TikTok banners
+        </a>{" "}
+        and download it. If your profile has TikTok’s background option, set the full banner there. If not, download
+        the three tiles, post them, and pin all three so they form one banner across your profile.
+      </>
+    ),
+  },
+  {
+    id: "pfp-use",
+    question: "Where can I use these PFPs?",
+    answer: (
+      <>
+        Anywhere you have a profile picture. Our{" "}
+        <a href="/pfps" className="font-medium text-fg underline underline-offset-4">
+          PFPs
+        </a>{" "}
+        are square, so they fit round and square avatars without stretching on TikTok, Instagram, Discord, X,
+        WhatsApp and more. They’re free to download.
+      </>
+    ),
+  },
+  {
     id: "submit",
     question: "How do I submit a wallpaper?",
     answer: (
