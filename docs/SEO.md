@@ -28,8 +28,9 @@ categories, and Bible Verse, Vintage, Minimal, Love, Space and Nature among PFP 
 
 ## Target searches
 
-`/pfps` and its categories target "TikTok PFP" searches; `/banners` and its themes target
-"TikTok banner". Titles, descriptions and H1s name TikTok on those hubs; single PFP and
+`/pfps` and its categories target "PFP" and "profile picture" searches for any platform.
+They name TikTok, Instagram and Discord as examples, never TikTok alone: PFPs are not a
+TikTok-only product. `/banners` and its themes target "TikTok banner". Single PFP and
 banner pages keep their own titles. `/banners` carries a short how-to section, and the FAQ
 answers both questions, so "how to add a TikTok banner" queries have text to match.
 

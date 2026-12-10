@@ -39,16 +39,16 @@ const items: Array<{ id: string; question: string; answer: ReactNode }> = [
     ),
   },
   {
-    id: "tiktok-pfp",
-    question: "Can I use these PFPs on TikTok?",
+    id: "pfp-use",
+    question: "Where can I use these PFPs?",
     answer: (
       <>
-        Yes. Our{" "}
+        Anywhere you have a profile picture. Our{" "}
         <a href="/pfps" className="font-medium text-fg underline underline-offset-4">
           PFPs
         </a>{" "}
-        are square, so they fit the round TikTok profile picture without stretching. They work on Instagram, Discord
-        and X too, and they’re free to download.
+        are square, so they fit round and square avatars without stretching on TikTok, Instagram, Discord, X,
+        WhatsApp and more. They’re free to download.
       </>
     ),
   },

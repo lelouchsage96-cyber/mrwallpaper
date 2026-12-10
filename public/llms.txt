@@ -1,10 +1,10 @@
 # MrWallpaper
 
-> Free HD and 4K wallpapers for phones and tablets, TikTok PFPs (profile pictures) and TikTok profile banners.
+> Free HD and 4K wallpapers for phones and tablets, PFPs (profile pictures for TikTok, Instagram, Discord and more) and TikTok profile banners.
 
 Canonical: https://mrwallpaper.org/
 App: https://mrwallpaper.org/app
 Wallpaper index: https://mrwallpaper.org/wallpapers
-TikTok PFPs: https://mrwallpaper.org/pfps
+PFPs: https://mrwallpaper.org/pfps
 TikTok banners: https://mrwallpaper.org/banners
 Sitemap: https://mrwallpaper.org/sitemap.xml

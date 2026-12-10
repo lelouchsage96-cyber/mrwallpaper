@@ -9,7 +9,7 @@ export const Route = createFileRoute("/faq")({
   head: () =>
     pageHead({
       title: `FAQ | ${brand.name}`,
-      description: `Answers about downloads, supported devices, TikTok banners and PFPs, wallpaper submissions and copyright on ${brand.name}.`,
+      description: `Answers about downloads, supported devices, PFPs, TikTok banners, wallpaper submissions and copyright on ${brand.name}.`,
       path: "/faq",
     }),
   component: FaqPage,

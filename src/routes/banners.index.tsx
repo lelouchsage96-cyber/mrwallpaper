@@ -160,9 +160,9 @@ function BannersPage() {
             <p className="mt-4 text-sm leading-relaxed text-muted sm:text-base">
               Want a matching profile picture? Browse{" "}
               <SoftLink href="/pfps" className="font-medium text-fg underline underline-offset-4">
-                TikTok PFPs
+                PFPs
               </SoftLink>{" "}
-              in the same styles.
+              in the same styles, for TikTok or any other profile.
             </p>
           </section>
         ) : null}
