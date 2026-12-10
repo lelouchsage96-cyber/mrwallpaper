@@ -181,8 +181,8 @@ export function pfpMeta(opts: {
     : extra
       ? normalizeMetaText(extra)
       : primaryKeyword
-        ? `Download ${cleanTitle}, a free ${primaryKeyword} profile picture from ${brand.name}.`
-        : `Download ${cleanTitle}, a free ${opts.categoryName.toLowerCase()} PFP and profile picture from ${brand.name}.`;
+        ? `Download ${cleanTitle}, a free ${primaryKeyword} profile picture for TikTok, Instagram and Discord from ${brand.name}.`
+        : `Download ${cleanTitle}, a free ${opts.categoryName.toLowerCase()} PFP for TikTok, Instagram and Discord from ${brand.name}.`;
   return { title, description };
 }
 
@@ -250,9 +250,9 @@ export function categoryMeta(opts: {
   return { title, description };
 }
 
-export const HOME_TITLE = "MrWallpaper – Free 4K Wallpapers, PFPs & TikTok Banners";
+export const HOME_TITLE = "MrWallpaper – Free 4K Wallpapers, TikTok PFPs & Banners";
 export const HOME_DESCRIPTION =
-  "Free HD & 4K wallpapers, PFPs and TikTok profile banners for iPhone, Android and iPad. Aesthetic, anime, motivational, Bible verse and minimal designs.";
+  "Free HD & 4K wallpapers, TikTok PFPs and TikTok profile banners for iPhone, Android and iPad. Aesthetic, anime, motivational, Bible verse and minimal designs.";
 
 export const DEVICE_HUBS: Record<
   string,

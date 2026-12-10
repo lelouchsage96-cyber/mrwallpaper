@@ -19,9 +19,9 @@ import { getPfpIndex } from "@/lib/server/api";
 
 type Search = { q?: string; sort?: PfpSort; page?: number };
 
-const PFP_TITLE = "PFPs & Profile Pictures | MrWallpaper";
+const PFP_TITLE = "TikTok PFPs & Profile Pictures – Free Download | MrWallpaper";
 const PFP_DESCRIPTION =
-  "Download free aesthetic, anime, dark, minimal, motivational and faith-inspired PFPs and profile pictures from MrWallpaper.";
+  "Free TikTok PFPs and profile pictures: aesthetic, anime, dark, minimal, motivational and faith-inspired. Square images that also fit Instagram and Discord.";
 
 export const Route = createFileRoute("/pfps/")({
   validateSearch: (search: Record<string, unknown>): Search => ({
@@ -102,7 +102,14 @@ function PfpIndexPage() {
     <>
       <DesktopNav />
       <main className="mx-auto max-w-7xl px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:pb-20 lg:px-6 lg:pt-5 xl:px-8">
-      <h1 className="font-display text-3xl text-fg lg:hidden">PFPs</h1>
+      {/* One h1 for both layouts, like the PFP category pages. Desktop had none. */}
+      <div className="max-w-3xl lg:mt-6">
+        <p className="hidden text-xs font-medium tracking-[0.18em] text-subtle uppercase lg:block">PFP collection</p>
+        <h1 className="font-display text-3xl text-fg lg:mt-2 lg:text-5xl">TikTok PFPs</h1>
+        <p className="mt-3 hidden text-sm leading-relaxed text-muted sm:text-base lg:block">
+          Free profile pictures for TikTok in square format. They work just as well on Instagram, Discord and X.
+        </p>
+      </div>
       <SoftLink
         href="/banners"
         className="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-xl bg-elevated px-4 text-sm text-fg ring-1 ring-border transition-colors hover:bg-surface lg:mt-4"

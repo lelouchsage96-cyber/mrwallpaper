@@ -11,7 +11,7 @@ import { SpellingNotice } from "@/components/spelling-notice";
 import { SiteFooter } from "@/components/site-footer";
 import { PRIVATE_DOCUMENT_CACHE, publicDocumentHeaders } from "@/lib/cache-headers";
 import { catalogHref, parseCatalogSort, type CatalogSort } from "@/lib/catalog-sort";
-import { collectionPageJsonLd, pageHead } from "@/lib/seo";
+import { bannerPath, breadcrumbJsonLd, collectionPageJsonLd, itemListJsonLd, pageHead } from "@/lib/seo";
 import { MIN_INDEXABLE_CATEGORY_SIZE } from "@/lib/seo-discovery";
 import { parsePage, parsePfpQuery } from "@/lib/pfp-filters";
 import { getBannerIndex } from "@/lib/server/api";
@@ -19,7 +19,7 @@ import { usePagedItems } from "@/lib/use-paged-items";
 
 type Search = { q?: string; page?: number; sort?: CatalogSort };
 
-const TITLE = "TikTok Banners – Free Profile Backgrounds | MrWallpaper";
+const TITLE = "TikTok Banners – Free Profile Banner Backgrounds | MrWallpaper";
 const DESCRIPTION =
   "Free TikTok profile banners: download the full banner for your profile background, or split it into three tiles for a pinned 3-post banner.";
 
@@ -56,7 +56,21 @@ export const Route = createFileRoute("/banners/")({
       robots: thin || sorted ? "noindex" : undefined,
       prev: !sorted && page > 1 ? (page === 2 ? "/banners" : `/banners?page=${page - 1}`) : undefined,
       next: !sorted && loaderData?.hasMore ? `/banners?page=${page + 1}` : undefined,
-      jsonLd: [collectionPageJsonLd({ name: "TikTok banners", description: DESCRIPTION, path: "/banners" })],
+      jsonLd: [
+        breadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          { name: "TikTok banners", path: "/banners" },
+        ]),
+        collectionPageJsonLd({ name: "TikTok banners", description: DESCRIPTION, path: "/banners" }),
+        itemListJsonLd({
+          name: page > 1 ? `TikTok banners – Page ${page}` : "TikTok banners",
+          path: page > 1 ? `/banners?page=${page}` : "/banners",
+          items: (loaderData?.items ?? []).slice(0, 24).map((item) => ({
+            name: item.title,
+            path: bannerPath(item.slug || item.id),
+          })),
+        }),
+      ],
     });
   },
   component: BannersPage,
@@ -127,6 +141,31 @@ function BannersPage() {
             <p className="rounded-xl bg-elevated px-4 py-6 text-sm text-muted">New banners are on the way. Check back soon.</p>
           )}
         </section>
+
+        {/* Crawlable how-to copy for "how to add a TikTok banner" searches. Kept off search results. */}
+        {!q && page === 1 ? (
+          <section aria-labelledby="banner-howto" className="mt-14 max-w-3xl">
+            <h2 id="banner-howto" className="font-display text-2xl text-fg sm:text-3xl">How to use a TikTok banner</h2>
+            <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-muted sm:text-base">
+              <li>Open a banner above and download it. It’s free, with no sign-in.</li>
+              <li>
+                If your TikTok profile has the background option, open Edit profile and set the full banner as your
+                profile background.
+              </li>
+              <li>
+                If it doesn’t, download the three tiles instead, post them as three videos or photos, and pin all three
+                so they line up across the top of your profile as one banner.
+              </li>
+            </ol>
+            <p className="mt-4 text-sm leading-relaxed text-muted sm:text-base">
+              Want a matching profile picture? Browse{" "}
+              <SoftLink href="/pfps" className="font-medium text-fg underline underline-offset-4">
+                TikTok PFPs
+              </SoftLink>{" "}
+              in the same styles.
+            </p>
+          </section>
+        ) : null}
 
         <SiteFooter />
       </main>

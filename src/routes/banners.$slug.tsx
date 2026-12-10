@@ -143,6 +143,18 @@ function BannerCategoryPage() {
           )}
         </section>
 
+        <p className="mt-12 max-w-3xl text-sm leading-relaxed text-muted sm:text-base">
+          Pair it with a matching profile picture from our{" "}
+          <SoftLink href="/pfps" className="font-medium text-fg underline underline-offset-4">
+            TikTok PFPs
+          </SoftLink>
+          , or see{" "}
+          <SoftLink href="/banners" className="font-medium text-fg underline underline-offset-4">
+            all TikTok banners
+          </SoftLink>
+          .
+        </p>
+
         <SiteFooter />
       </main>
       <BottomNav />

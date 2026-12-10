@@ -16,12 +16,22 @@ data: nothing here claims anything about indexing or ranking.
 | PFP catalogue | `/pfps` | Indexed on default sort; other sorts and searches are `noindex` |
 | PFP category | `/pfps/<slug>` | Indexed when it has 8 or more PFPs, otherwise `noindex, follow` |
 | PFP | `/pfp/<slug>` | Indexed |
+| TikTok banners | `/banners`, `/banners?page=n` | Indexed once there are 8 or more banners, otherwise `noindex`; `?q=` and `?sort=` are `noindex` |
+| Banner theme | `/banners/<slug>` | Indexed when it has 8 or more banners, otherwise `noindex, follow` |
+| Banner | `/banner/<slug>` | Indexed unless its `robots` column is `noindex`; listed in the sitemap only once `/banners` is indexable |
 | Info | `/about`, `/contact`, `/faq`, `/legal/*` | Indexed |
 
 The 8-item threshold lives in `src/lib/seo-discovery.ts` (`MIN_INDEXABLE_CATEGORY_SIZE`).
 It is computed from live data, so a thin category becomes indexable again by itself once
 it grows. As of 2026-12-01 the thin ones are Islamic (4) and City (6) among wallpaper
 categories, and Bible Verse, Vintage, Minimal, Love, Space and Nature among PFP categories.
+
+## Target searches
+
+`/pfps` and its categories target "TikTok PFP" searches; `/banners` and its themes target
+"TikTok banner". Titles, descriptions and H1s name TikTok on those hubs; single PFP and
+banner pages keep their own titles. `/banners` carries a short how-to section, and the FAQ
+answers both questions, so "how to add a TikTok banner" queries have text to match.
 
 ## What must not be indexed
 

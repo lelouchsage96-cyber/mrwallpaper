@@ -53,10 +53,10 @@ export const Route = createFileRoute("/pfps/$slug")({
       ? `${pfpCategoryPath(params.slug)}?page=${page}`
       : pfpCategoryPath(params.slug);
     const description =
-      `Download free ${name.toLowerCase()} PFPs and profile pictures from MrWallpaper, with square images ready for social and messaging profiles.`;
+      `Download free ${name.toLowerCase()} PFPs for TikTok, Instagram and Discord from MrWallpaper. Square profile pictures, ready to upload.`;
 
     return pageHead({
-      title: `${name} PFPs & Profile Pictures${pageBit} | MrWallpaper`,
+      title: `${name} PFPs for TikTok & Profile Pictures${pageBit} | MrWallpaper`,
       description,
       path,
       noindex: sort !== "trending" || searched,
@@ -135,7 +135,7 @@ function PfpCategoryPage() {
         <p className="hidden text-xs font-medium tracking-[0.18em] text-subtle uppercase lg:block">PFP collection</p>
         <h1 className="font-display text-3xl text-fg lg:mt-2 lg:text-5xl">{category.name} PFPs</h1>
         <p className="mt-3 hidden text-sm leading-relaxed text-muted sm:text-base lg:block">
-          Free {category.name.toLowerCase()} profile pictures in square format, ready to use across your profiles.
+          Free {category.name.toLowerCase()} profile pictures in square format, ready for TikTok, Instagram and Discord.
         </p>
       </div>
 
