@@ -171,7 +171,7 @@ function HomePage() {
       <header className="flex items-center justify-between gap-3">
         <a href="/" className="flex min-h-11 items-center gap-2">
           <MwMark className="size-9" />
-          <span className="font-display text-xl text-fg max-[419px]:sr-only">{brand.name}</span>
+          <span className="font-display text-xl text-fg max-[359px]:sr-only">{brand.name}</span>
         </a>
         <div className="flex items-center gap-1.5 sm:gap-2">
           <a
@@ -206,21 +206,24 @@ function HomePage() {
           >
             <Heart className="size-4" aria-hidden="true" />
           </a>
-          {/* /app is the home screen: favorites, sign-in, settings and the full app. */}
+          {/* /app is the home screen: favorites, sign-in, settings and the full app.
+              Phones reach it from the bottom bar's Home tab, so the button is hidden there. */}
           <a
             href={HOME_PATH}
-            className="grid h-11 place-items-center rounded-full bg-fg px-4 text-sm font-medium text-bg transition-opacity hover:opacity-90"
+            className="hidden h-11 place-items-center rounded-full bg-fg px-4 text-sm font-medium text-bg transition-opacity hover:opacity-90 sm:grid"
           >
             Open app
           </a>
         </div>
       </header>
 
-      <section className="mt-8 grid gap-8 lg:mt-10 lg:grid-cols-2 lg:items-center lg:gap-10">
+      <section className="mt-6 grid gap-6 sm:mt-8 sm:gap-8 lg:mt-10 lg:grid-cols-2 lg:items-center lg:gap-10">
         <div className="max-w-3xl">
           <p className="text-xs font-medium tracking-[0.2em] text-subtle uppercase">{brand.tagline}</p>
           <h1 className="mt-3 font-display text-4xl text-fg sm:text-6xl">HD & 4K wallpapers for every screen</h1>
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">{HOME_DESCRIPTION}</p>
+          {/* Phones: skip the paragraph so wallpapers reach the first screen. It stays
+              in the meta description and is shown from the sm breakpoint up. */}
+          <p className="mt-4 hidden max-w-2xl text-base leading-relaxed text-muted sm:block sm:text-lg">{HOME_DESCRIPTION}</p>
 
           {/* Plain GET form: works before JavaScript loads and lands on the ranked search.
               Once hydrated it suggests terms, collections and wallpapers as you type. */}
@@ -268,7 +271,7 @@ function HomePage() {
                 key={wallpaper.id}
                 href={wallpaperPath(wallpaper.slug || wallpaper.id)}
                 className={`group relative overflow-hidden rounded-xl bg-elevated ring-1 ring-border ${
-                  index === 0 ? "mt-10" : index === 2 ? "mt-6" : ""
+                  index === 0 ? "mt-6 sm:mt-10" : index === 2 ? "mt-3 sm:mt-6" : ""
                 }`}
               >
                 <div className="aspect-[9/16] overflow-hidden">
