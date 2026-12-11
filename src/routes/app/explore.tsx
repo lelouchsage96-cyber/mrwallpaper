@@ -89,15 +89,23 @@ function ExplorePage() {
   const [correctedQuery, setCorrectedQuery] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const busy = useRef(false);
+  // Bumped by every fresh search. A response from an older request (a slower
+  // search, or a "load more" started before the filters changed) is dropped.
+  const requestId = useRef(0);
+  const debouncedRef = useRef(debounced);
+  debouncedRef.current = debounced;
   const zeroTracked = useRef<string | null>(null);
   const access = search.access;
   const sort = search.sort ?? "trending";
   const categorySlug = search.category;
-  const device: Device = search.device ?? (search.q ? "all" : "phone");
+  // Searching covers all devices by default; plain browsing shows phone
+  // wallpapers. Only a device the visitor picked is kept in the URL.
+  const defaultDevice: Device = debounced ? "all" : "phone";
+  const device: Device = search.device ?? defaultDevice;
   const selectedCategory = useMemo(() => categories.find((category) => category.slug === categorySlug), [categories, categorySlug]);
   const activeSummary = [deviceChips.find((item) => item.id === device)?.label, selectedCategory?.name, sortChips.find((item) => item.id === sort)?.label].filter(Boolean).join(" · ");
-  const hasCustomFilters = Boolean(debounced || categorySlug || device !== "phone" || sort !== "trending" || access);
-  const activeFilterCount = Number(Boolean(categorySlug)) + Number(device !== "phone") + Number(sort !== "trending") + Number(Boolean(access));
+  const hasCustomFilters = Boolean(debounced || categorySlug || device !== defaultDevice || sort !== "trending" || access);
+  const activeFilterCount = Number(Boolean(categorySlug)) + Number(device !== defaultDevice) + Number(sort !== "trending") + Number(Boolean(access));
 
   const trendingFeatures =
     sort === "trending"
@@ -123,7 +131,15 @@ function ExplorePage() {
     return () => window.clearTimeout(id);
   }, [q]);
 
-  useEffect(() => { setQ(search.q ?? ""); setDebounced(search.q ?? ""); }, [search.q]);
+  useEffect(() => {
+    // Sync only when the URL changed from outside (a chip, a link, the top
+    // search bar). When it is just catching up with what was typed, syncing
+    // would wipe letters typed since.
+    const next = search.q ?? "";
+    if (next === debouncedRef.current) return;
+    setQ(next);
+    setDebounced(next);
+  }, [search.q]);
 
   useEffect(() => {
     if (!filtersOpen) return;
@@ -139,7 +155,7 @@ function ExplorePage() {
         q: next.q || undefined,
         category: next.category,
         access: next.access,
-        device: next.device && next.device !== "phone" ? next.device : undefined,
+        device: next.device && next.device !== (next.q ? "all" : "phone") ? next.device : undefined,
         sort: next.sort && next.sort !== "trending" ? next.sort : undefined,
       },
       replace: true,
@@ -176,9 +192,12 @@ function ExplorePage() {
     setError(false);
     if (reset) setShowingSuggestions(false);
     const nextOffset = reset ? 0 : offset;
+    const id = reset ? ++requestId.current : requestId.current;
+    const stale = () => id !== requestId.current;
     void (async () => {
       try {
         const res = await searchWallpapersV2({ data: { q: debounced || undefined, access, sort, offset: nextOffset, categorySlug, device } });
+        if (stale()) return;
         if (reset) setShowingSuggestions(Boolean(res.relaxed));
         if (reset) setCorrectedQuery(res.correctedQuery ?? null);
         if (reset && debounced && res.items.length === 0) {
@@ -188,21 +207,24 @@ function ExplorePage() {
             trackEvent("search_zero_results", { searchQuery: debounced, categorySlug, metadata: { device, sort, access: access ?? "all" } });
           }
           const suggestions = await closestMatches();
+          if (stale()) return;
           if (suggestions.length > 0) {
             setItems(suggestions); setOffset(0); setHasMore(false); setShowingSuggestions(true); return;
           }
         }
         setItems((prev) => reset ? res.items : [...prev, ...res.items]);
         setOffset(res.offset); setHasMore(res.hasMore);
-      } catch { setError(true); }
-      finally { busy.current = false; setLoading(false); setRefreshing(false); }
+      } catch { if (!stale()) setError(true); }
+      finally {
+        if (!stale()) { busy.current = false; setLoading(false); setRefreshing(false); }
+      }
     })();
   }
 
   useEffect(() => { load(true); }, [debounced, access, sort, categorySlug, device]);
   useEffect(() => {
     if (debounced === (search.q ?? "")) return;
-    setSearch({ q: debounced || undefined, category: categorySlug, access, sort, device: debounced ? "all" : device });
+    setSearch({ q: debounced || undefined, category: categorySlug, access, sort, device: search.device });
   }, [debounced]);
 
   const deviceButtons = deviceChips.map((filter) => (
@@ -357,7 +379,7 @@ function ExplorePage() {
                     onClick={() => {
                       setQ(term);
                       setDebounced(term);
-                      setSearch({ q: term, category: undefined, access, sort, device: "all" });
+                      setSearch({ q: term, category: undefined, access, sort, device: undefined });
                     }}
                     className="min-h-10 rounded-full bg-elevated px-3.5 text-sm text-muted hover:text-fg"
                   >
@@ -377,7 +399,7 @@ function ExplorePage() {
                   <button
                     type="button"
                     className="text-fg underline underline-offset-2"
-                    onClick={() => { setQ(correctedQuery); setSearch({ q: correctedQuery, category: categorySlug, access, sort, device: "all" }); }}
+                    onClick={() => { setQ(correctedQuery); setSearch({ q: correctedQuery, category: categorySlug, access, sort, device: undefined }); }}
                   >
                     Search “{correctedQuery}” instead
                   </button>
@@ -474,7 +496,7 @@ function ExplorePage() {
                     onClick={() => {
                       setQ(term);
                       setDebounced(term);
-                      setSearch({ q: term, category: undefined, access, sort, device: "all" });
+                      setSearch({ q: term, category: undefined, access, sort, device: undefined });
                       setFiltersOpen(false);
                     }}
                     className="h-9 rounded-full bg-elevated px-3 text-sm capitalize text-muted"
@@ -495,7 +517,7 @@ function ExplorePage() {
                     onClick={() => {
                       setQ(color.query);
                       setDebounced(color.query);
-                      setSearch({ q: color.query, category: categorySlug, access, sort, device: "all" });
+                      setSearch({ q: color.query, category: categorySlug, access, sort, device: undefined });
                       setFiltersOpen(false);
                     }}
                     className="flex h-10 shrink-0 items-center gap-2 rounded-full bg-elevated px-3 text-sm text-muted active:scale-[0.98]"
@@ -518,7 +540,7 @@ function ExplorePage() {
                       onClick={() => {
                         setQ(term);
                         setDebounced(term);
-                        setSearch({ q: term, category: categorySlug, access, sort, device: "all" });
+                        setSearch({ q: term, category: categorySlug, access, sort, device: undefined });
                         setFiltersOpen(false);
                       }}
                       className="h-9 rounded-full bg-elevated px-3 text-sm text-muted"
