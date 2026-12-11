@@ -1,0 +1,465 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { Check, Download } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { BottomNav, DesktopNav } from "@/components/bottom-nav";
+import { DevicePreview, type PreviewMode } from "@/components/device-preview";
+import { SiteFooter } from "@/components/site-footer";
+import { Button } from "@/components/ui/button";
+import { trackEvent } from "@/lib/analytics";
+import { publicDocumentHeaders } from "@/lib/cache-headers";
+import { pageHead } from "@/lib/seo";
+import { cn } from "@/lib/utils";
+import {
+  drawWallpaper,
+  MAKER_BACKGROUNDS,
+  MAKER_FONTS,
+  MAKER_INKS,
+  MAKER_SCREENS,
+  QUOTE_PRESETS,
+  VERSE_PRESETS,
+  type MakerDesign,
+  type MakerMode,
+  type MakerPosition,
+} from "@/lib/wallpaper-maker";
+
+export const Route = createFileRoute("/create")({
+  headers: () => publicDocumentHeaders(),
+  head: () =>
+    pageHead({
+      title: "Make Your Own Wallpaper – Bible Verse, Quote & Name Wallpaper Maker | MrWallpaper",
+      description:
+        "Make a free phone wallpaper with your own Bible verse, quote or name. Pick a background and font, preview it on a lock screen and download it sized for your iPhone or Android.",
+      path: "/create",
+    }),
+  component: CreatePage,
+});
+
+const MODES: Array<{ id: MakerMode; label: string }> = [
+  { id: "verse", label: "Bible verse" },
+  { id: "quote", label: "Quote" },
+  { id: "name", label: "Name" },
+];
+
+const POSITIONS: Array<{ id: MakerPosition; label: string }> = [
+  { id: "upper", label: "Upper" },
+  { id: "middle", label: "Middle" },
+  { id: "lower", label: "Lower" },
+];
+
+/** Preview canvas is drawn at a third of the real size: sharp enough for the
+ * mock phone, and cheap to redraw on every keystroke. */
+const PREVIEW_SCALE = 1 / 3;
+
+function defaultScreenId(): string {
+  if (typeof navigator !== "undefined" && /android/i.test(navigator.userAgent)) return "android";
+  return "iphone";
+}
+
+function CreatePage() {
+  const [mode, setMode] = useState<MakerMode>("verse");
+  const [verse, setVerse] = useState(VERSE_PRESETS[0]!);
+  const [quote, setQuote] = useState(QUOTE_PRESETS[0]!);
+  const [name, setName] = useState("");
+  const [fontId, setFontId] = useState("elegant");
+  const [backgroundId, setBackgroundId] = useState("midnight");
+  const [ink, setInk] = useState<string | null>(null);
+  const [position, setPosition] = useState<MakerPosition>("middle");
+  const [dim, setDim] = useState(0.3);
+  const [credit, setCredit] = useState(true);
+  const [screenId, setScreenId] = useState("iphone");
+  const [previewMode, setPreviewMode] = useState<PreviewMode>("lock");
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [fontsReady, setFontsReady] = useState(0);
+  const [photoReady, setPhotoReady] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const photoRef = useRef<HTMLImageElement | null>(null);
+
+  useEffect(() => setScreenId(defaultScreenId()), []);
+
+  const background = MAKER_BACKGROUNDS.find((bg) => bg.id === backgroundId) ?? MAKER_BACKGROUNDS[0]!;
+  const font = MAKER_FONTS.find((f) => f.id === fontId) ?? MAKER_FONTS[0]!;
+  const screen = MAKER_SCREENS.find((s) => s.id === screenId) ?? MAKER_SCREENS[0]!;
+
+  const design: MakerDesign = useMemo(
+    () => ({
+      mode,
+      text: mode === "verse" ? verse.text : mode === "quote" ? quote : name,
+      reference: mode === "verse" ? verse.reference : "",
+      font,
+      background,
+      ink: ink ?? background.ink,
+      position,
+      dim: background.kind === "photo" ? dim : 0,
+      credit,
+    }),
+    [mode, verse, quote, name, font, background, ink, position, dim, credit],
+  );
+
+  // Canvas text only uses a web font once it has loaded; redraw when it has.
+  useEffect(() => {
+    if (typeof document === "undefined" || !document.fonts) return;
+    let cancelled = false;
+    void Promise.all(
+      MAKER_FONTS.map((f) => document.fonts.load(`${f.style ?? "normal"} ${f.weight} 40px ${f.family}`).catch(() => [])),
+    ).then(() => {
+      if (!cancelled) setFontsReady((n) => n + 1);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (background.kind !== "photo") {
+      photoRef.current = null;
+      return;
+    }
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = () => {
+      photoRef.current = img;
+      setPhotoReady((n) => n + 1);
+    };
+    img.src = background.src;
+  }, [background]);
+
+  // Redraw the preview shortly after the last change.
+  useEffect(() => {
+    let url = "";
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(screen.width * PREVIEW_SCALE);
+      canvas.height = Math.round(screen.height * PREVIEW_SCALE);
+      const photo = background.kind === "photo" && photoRef.current?.src.endsWith(background.src) ? photoRef.current : null;
+      drawWallpaper(canvas, design, photo);
+      canvas.toBlob(
+        (blob) => {
+          if (!blob || cancelled) return;
+          url = URL.createObjectURL(blob);
+          setPreviewUrl((old) => {
+            if (old) URL.revokeObjectURL(old);
+            return url;
+          });
+        },
+        "image/jpeg",
+        0.9,
+      );
+    }, 90);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [design, screen, fontsReady, photoReady, background]);
+
+  async function download() {
+    setSaving(true);
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = screen.width;
+      canvas.height = screen.height;
+      const photo = background.kind === "photo" ? photoRef.current : null;
+      drawWallpaper(canvas, design, photo);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+      if (!blob) return;
+      const filename = `mrwallpaper-${mode}-${screen.width}x${screen.height}.png`;
+      trackEvent("maker_download", { source: mode, metadata: { screen: screen.id, font: font.id, background: background.id } });
+      // Phones save to Photos from the share sheet; a plain download lands in Files.
+      const file = new File([blob], filename, { type: "image/png" });
+      const touch = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+      if (touch && navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file] });
+          return;
+        } catch (err) {
+          if ((err as Error)?.name === "AbortError") return;
+        }
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const textInputClass =
+    "w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-fg outline-none placeholder:text-subtle focus:border-fg/30";
+
+  return (
+    <>
+      <DesktopNav />
+      <main className="mx-auto max-w-6xl px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:px-6 lg:pb-20 lg:pt-5">
+        <div className="max-w-2xl lg:mt-6">
+          <p className="hidden text-xs font-medium tracking-[0.18em] text-subtle uppercase lg:block">Wallpaper maker</p>
+          <h1 className="font-display text-3xl text-fg lg:mt-2 lg:text-5xl">Make your own wallpaper</h1>
+          <p className="mt-2 text-sm leading-relaxed text-muted sm:text-base">
+            Put a Bible verse, a quote or a name on a background you like, then download it sized for your phone. Made on
+            your device, free, no sign-up.
+          </p>
+        </div>
+
+        <div className="mt-6 grid gap-8 lg:mt-10 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:gap-12">
+          <div className="lg:sticky lg:top-24 lg:self-start">
+            <div className="mx-auto w-full max-w-[260px] lg:max-w-[320px]">
+              {previewUrl ? (
+                <DevicePreview src={previewUrl} alt="Your wallpaper on a phone" mode={previewMode} onModeChange={setPreviewMode} />
+              ) : (
+                <div className="aspect-[9/19.5] w-full animate-pulse rounded-[2.5rem] bg-elevated" />
+              )}
+            </div>
+            <Button className="mt-5 hidden h-12 w-full lg:flex" onClick={download} disabled={saving}>
+              <Download className="size-4" />
+              Download {screen.width} × {screen.height}
+            </Button>
+          </div>
+
+          <div className="space-y-6">
+            <Field label="What should it say?">
+              <Segmented items={MODES} value={mode} onChange={setMode} />
+              {mode === "verse" ? (
+                <div className="mt-3 space-y-2">
+                  <textarea
+                    value={verse.text}
+                    maxLength={240}
+                    onChange={(event) => setVerse({ ...verse, text: event.target.value })}
+                    className={cn(textInputClass, "min-h-24")}
+                    aria-label="Verse"
+                  />
+                  <input
+                    value={verse.reference}
+                    maxLength={40}
+                    onChange={(event) => setVerse({ ...verse, reference: event.target.value })}
+                    placeholder="Reference, e.g. John 3:16"
+                    className={textInputClass}
+                    aria-label="Verse reference"
+                  />
+                  <Presets
+                    items={VERSE_PRESETS.map((preset) => ({ key: preset.reference, label: preset.reference }))}
+                    active={verse.reference}
+                    onPick={(key) => setVerse(VERSE_PRESETS.find((preset) => preset.reference === key) ?? verse)}
+                  />
+                </div>
+              ) : mode === "quote" ? (
+                <div className="mt-3 space-y-2">
+                  <textarea
+                    value={quote}
+                    maxLength={200}
+                    onChange={(event) => setQuote(event.target.value)}
+                    className={cn(textInputClass, "min-h-24")}
+                    aria-label="Quote"
+                  />
+                  <Presets
+                    items={QUOTE_PRESETS.map((preset) => ({ key: preset, label: preset }))}
+                    active={quote}
+                    onPick={setQuote}
+                  />
+                </div>
+              ) : (
+                <input
+                  value={name}
+                  maxLength={24}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="Type a name"
+                  className={cn(textInputClass, "mt-3")}
+                  aria-label="Name"
+                />
+              )}
+            </Field>
+
+            <Field label="Background">
+              <ul className="flex flex-wrap gap-2.5">
+                {MAKER_BACKGROUNDS.map((bg) => (
+                  <li key={bg.id}>
+                    <button
+                      type="button"
+                      aria-label={bg.label}
+                      aria-pressed={bg.id === backgroundId}
+                      title={bg.label}
+                      onClick={() => {
+                        setBackgroundId(bg.id);
+                        setInk(null);
+                      }}
+                      className={cn(
+                        "relative grid size-11 place-items-center overflow-hidden rounded-full ring-1 ring-border transition-transform hover:scale-105",
+                        bg.id === backgroundId && "ring-2 ring-fg ring-offset-2 ring-offset-bg",
+                      )}
+                      style={
+                        bg.kind === "gradient"
+                          ? { backgroundImage: `linear-gradient(160deg, ${bg.colors[0]}, ${bg.colors[1]})` }
+                          : { backgroundImage: `url(${bg.src})`, backgroundSize: "cover", backgroundPosition: "center" }
+                      }
+                    >
+                      {bg.id === backgroundId ? <Check className="size-4 drop-shadow" style={{ color: bg.ink }} aria-hidden="true" /> : null}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {background.kind === "photo" ? (
+                <label className="mt-4 flex items-center gap-3 text-sm text-muted">
+                  <span className="w-20 shrink-0">Darken</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={0.7}
+                    step={0.05}
+                    value={dim}
+                    onChange={(event) => setDim(Number(event.target.value))}
+                    className="w-full accent-[var(--color-fg)]"
+                  />
+                </label>
+              ) : null}
+            </Field>
+
+            <Field label="Font">
+              <ul className="flex flex-wrap gap-2">
+                {MAKER_FONTS.map((f) => (
+                  <li key={f.id}>
+                    <button
+                      type="button"
+                      aria-pressed={f.id === fontId}
+                      onClick={() => setFontId(f.id)}
+                      className={cn(
+                        "min-h-11 rounded-full px-4 text-base",
+                        f.id === fontId ? "bg-fg text-bg" : "bg-elevated text-fg hover:bg-surface",
+                      )}
+                      style={{ fontFamily: f.family, fontWeight: f.weight, fontStyle: f.style ?? "normal", textTransform: f.upper ? "uppercase" : undefined }}
+                    >
+                      {f.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Field>
+
+            <div className="grid gap-6 sm:grid-cols-2">
+              <Field label="Text colour">
+                <ul className="flex flex-wrap gap-2.5">
+                  {MAKER_INKS.map((color) => {
+                    const active = (ink ?? background.ink).toLowerCase() === color.toLowerCase();
+                    return (
+                      <li key={color}>
+                        <button
+                          type="button"
+                          aria-label={`Text colour ${color}`}
+                          aria-pressed={active}
+                          onClick={() => setInk(color)}
+                          className={cn(
+                            "size-11 rounded-full ring-1 ring-border transition-transform hover:scale-105",
+                            active && "ring-2 ring-fg ring-offset-2 ring-offset-bg",
+                          )}
+                          style={{ backgroundColor: color }}
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+              </Field>
+              <Field label="Position">
+                <Segmented items={POSITIONS} value={position} onChange={setPosition} />
+              </Field>
+            </div>
+
+            <Field label="Phone size">
+              <select
+                value={screenId}
+                onChange={(event) => setScreenId(event.target.value)}
+                className={cn(textInputClass, "min-h-11")}
+                aria-label="Phone size"
+              >
+                {MAKER_SCREENS.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label} · {s.width} × {s.height}
+                  </option>
+                ))}
+              </select>
+              <label className="mt-4 flex min-h-11 items-center gap-3 text-sm text-muted">
+                <input type="checkbox" checked={credit} onChange={(event) => setCredit(event.target.checked)} className="size-4 accent-[var(--color-fg)]" />
+                Add a small mrwallpaper.org credit
+              </label>
+            </Field>
+
+            <Button className="h-12 w-full lg:hidden" onClick={download} disabled={saving}>
+              <Download className="size-4" />
+              Download wallpaper
+            </Button>
+          </div>
+        </div>
+        <SiteFooter />
+      </main>
+      <BottomNav />
+    </>
+  );
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <section>
+      <h2 className="mb-2.5 font-sans text-sm font-medium text-fg">{label}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Segmented<T extends string>({
+  items,
+  value,
+  onChange,
+}: {
+  items: Array<{ id: T; label: string }>;
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className="inline-flex rounded-full bg-elevated p-1" role="group">
+      {items.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          aria-pressed={item.id === value}
+          onClick={() => onChange(item.id)}
+          className={cn(
+            "min-h-10 rounded-full px-4 text-sm transition-colors",
+            item.id === value ? "bg-fg text-bg" : "text-muted hover:text-fg",
+          )}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Presets({
+  items,
+  active,
+  onPick,
+}: {
+  items: Array<{ key: string; label: string }>;
+  active: string;
+  onPick: (key: string) => void;
+}) {
+  return (
+    <ul className="flex flex-wrap gap-1.5 pt-1">
+      {items.map((item) => (
+        <li key={item.key}>
+          <button
+            type="button"
+            onClick={() => onPick(item.key)}
+            className={cn(
+              "min-h-9 max-w-[16rem] truncate rounded-full px-3 text-xs",
+              item.key === active ? "bg-fg text-bg" : "bg-elevated text-muted hover:text-fg",
+            )}
+          >
+            {item.label}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}

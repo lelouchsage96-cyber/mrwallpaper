@@ -44,6 +44,7 @@ export const Route = createFileRoute("/sitemap.xml")({
           { path: "/", priority: "1.0" },
           { path: "/wallpapers", priority: "0.9" },
           { path: "/pfps", priority: "0.9" },
+          { path: "/create", priority: "0.7" },
         ];
         const seen = new Set<string>();
         const add = (path: string, extra = "") => {

@@ -12,6 +12,7 @@ export type ClientAnalyticsEvent =
   | "favorite_remove"
   | "share"
   | "shop_click"
+  | "maker_download"
   | "open_app";
 
 type EventData = {
@@ -55,6 +56,8 @@ const FIRST_PARTY_DB_EVENTS = new Set<ClientAnalyticsEvent>([
   // Sparse and high-signal: lets the admin panel show which placement sends
   // people to the merch shop. The event's source holds the placement.
   "shop_click",
+  // A wallpaper made with the "Make your own" tool; source holds the mode.
+  "maker_download",
 ]);
 
 function randomId(prefix: string): string {
