@@ -86,6 +86,9 @@ html.light {
   }
 
   body {
+    /* clip (not hidden) keeps sticky headers working while stopping the
+       full-width glow from adding a horizontal scrollbar. */
+    overflow-x: clip;
     font-family: var(--font-sans);
     line-height: 1.5;
   }
@@ -178,7 +181,12 @@ html.light .mw-chrome-btn {
 .mw-aurora {
   pointer-events: none;
   position: absolute;
-  inset: 0 0 auto 0;
+  /* Span the whole viewport, not just the centred max-width column, so
+     wide screens don't show the glow ending in hard vertical edges. */
+  top: 0;
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
   height: 640px;
   z-index: -1;
   background:
