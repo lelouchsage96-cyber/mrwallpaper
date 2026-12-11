@@ -183,7 +183,7 @@ export function BottomNav() {
                   className={cn(
                     "grid h-7 min-w-12 place-items-center rounded-full transition-[background-color,color,box-shadow] duration-150 ease-out",
                     active
-                      ? "bg-elevated text-fg shadow-[var(--shadow-border)]"
+                      ? "bg-brand/15 text-fg ring-1 ring-brand/35"
                       : "text-muted",
                   )}
                 >

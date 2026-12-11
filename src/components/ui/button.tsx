@@ -7,7 +7,7 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: "bg-fg text-bg hover:opacity-90",
+        primary: "mw-chrome-btn",
         secondary:
           "bg-elevated text-fg shadow-[var(--shadow-border)] hover:bg-surface",
         ghost: "bg-transparent text-fg hover:bg-elevated",

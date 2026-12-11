@@ -3,21 +3,27 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-bg: #0a0a0b;
-  --color-surface: #121214;
-  --color-elevated: #1a1a1e;
-  --color-fg: #f4f1ea;
-  --color-muted: #8a8680;
-  --color-subtle: #6a6660;
-  --color-accent: #c8ccd4;
-  --color-accent-fg: #0a0a0b;
+  /* "Lavender chrome at night": neutrals carry a faint violet cast so the site
+     sits in the same world as the shop's chrome logo; wallpapers stay the colour. */
+  --color-bg: #0b0a10;
+  --color-surface: #13111a;
+  --color-elevated: #1c1926;
+  --color-fg: #f4f1fb;
+  --color-muted: #8e89a3;
+  --color-subtle: #6d6884;
+  --color-accent: #c4b5fd;
+  --color-accent-fg: #160b33;
   --color-border: color-mix(in oklab, var(--color-fg) 12%, transparent);
-  --color-ring: #c8ccd4;
+  --color-ring: #a78bfa;
+  /* Brand violet, sampled from the shop logo (light band to deep band). */
+  --color-brand: #8b5cf6;
+  --color-brand-soft: #c4b5fd;
+  --color-brand-ink: #2e1065;
   --color-danger: #c45c4a;
   --color-success: #8fad93;
   --color-warn: #c4a07a;
-  --color-on-photo: #f4f1ea;
-  --color-on-photo-muted: rgb(244 241 234 / 0.72);
+  --color-on-photo: #f7f4fd;
+  --color-on-photo-muted: rgb(247 244 253 / 0.74);
   --color-bezel: #1a1a1d;
   --color-bezel-edge: #3e3e44;
 
@@ -43,16 +49,19 @@
 }
 
 html.light {
-  --color-bg: #f4f1ea;
-  --color-surface: #ece7dc;
+  --color-bg: #f7f4fd;
+  --color-surface: #eee8fa;
   --color-elevated: #ffffff;
-  --color-fg: #16140f;
-  --color-muted: #6a6660;
-  --color-subtle: #8a8680;
-  --color-accent: #3a3d44;
-  --color-accent-fg: #f4f1ea;
+  --color-fg: #17131f;
+  --color-muted: #6b6580;
+  --color-subtle: #8b859e;
+  --color-accent: #6d3fe0;
+  --color-accent-fg: #ffffff;
   --color-border: color-mix(in oklab, var(--color-fg) 12%, transparent);
-  --color-ring: #3a3d44;
+  --color-ring: #7c4dff;
+  --color-brand: #7c4dff;
+  --color-brand-soft: #6d3fe0;
+  --color-brand-ink: #2e1065;
   --color-success: #3f6b4a;
   --color-warn: #8a5a32;
   --shadow-border:
@@ -104,6 +113,85 @@ html.light {
     outline: 1px solid color-mix(in oklab, var(--color-fg) 16%, transparent);
     outline-offset: -1px;
   }
+}
+
+/* ---------- Lavender chrome: brand effects from the shop logo ---------- */
+
+::selection {
+  background: color-mix(in oklab, var(--color-brand) 45%, transparent);
+  color: var(--color-fg);
+}
+
+/* Chrome lettering: the logo's banded lavender-to-violet fill. */
+.mw-chrome-text {
+  background-image: linear-gradient(
+    180deg,
+    #fbf8ff 0%,
+    #e4d8ff 34%,
+    #ffffff 47%,
+    #b69bff 53%,
+    #8a63ff 78%,
+    #d2c2ff 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 18px rgb(139 92 246 / 0.35));
+}
+html.light .mw-chrome-text {
+  background-image: linear-gradient(180deg, #9a7bff 0%, #6d3fe0 45%, #4c1fc4 55%, #7c4dff 100%);
+  filter: none;
+}
+
+/* Primary call to action: a chrome pill with a soft violet glow. */
+.mw-chrome-btn {
+  background-image: linear-gradient(180deg, #f6f0ff 0%, #dccdff 44%, #b9a0ff 56%, #cdb9ff 100%);
+  color: var(--color-brand-ink);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.7),
+    inset 0 0 0 1px rgb(46 16 101 / 0.35),
+    0 8px 28px -10px rgb(139 92 246 / 0.75);
+  transition: box-shadow 200ms ease-out, filter 200ms ease-out, transform 150ms ease-out;
+}
+.mw-chrome-btn:hover {
+  filter: brightness(1.04);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.75),
+    inset 0 0 0 1px rgb(46 16 101 / 0.4),
+    0 10px 34px -8px rgb(139 92 246 / 0.95);
+}
+html.light .mw-chrome-btn {
+  background-image: linear-gradient(180deg, #9d80ff 0%, #7c4dff 50%, #6a35f5 100%);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 8px 24px -10px rgb(109 63 224 / 0.7);
+}
+
+/* The logo's four-point sparkle, for eyebrows and small accents. */
+.mw-sparkle::before {
+  content: "\2726";
+  margin-right: 0.5em;
+  color: var(--color-brand-soft);
+  text-shadow: 0 0 10px rgb(167 139 250 / 0.8);
+}
+
+/* A soft violet aurora behind the homepage hero. Decorative only. */
+.mw-aurora {
+  pointer-events: none;
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 640px;
+  z-index: -1;
+  background:
+    radial-gradient(60% 55% at 78% 18%, rgb(139 92 246 / 0.28), transparent 70%),
+    radial-gradient(45% 45% at 12% 8%, rgb(196 181 253 / 0.14), transparent 70%),
+    radial-gradient(70% 60% at 50% 100%, rgb(76 29 149 / 0.12), transparent 70%);
+  -webkit-mask-image: linear-gradient(to bottom, black 55%, transparent);
+  mask-image: linear-gradient(to bottom, black 55%, transparent);
+}
+html.light .mw-aurora {
+  background:
+    radial-gradient(60% 55% at 78% 18%, rgb(124 77 255 / 0.16), transparent 70%),
+    radial-gradient(45% 45% at 12% 8%, rgb(196 181 253 / 0.22), transparent 70%);
 }
 
 @media (prefers-reduced-motion: reduce) {

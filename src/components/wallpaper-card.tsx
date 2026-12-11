@@ -29,7 +29,7 @@ export function WallpaperCard({ wallpaper, onFavorite, priority, featureLabel, c
     <article
       className={cn(
         "group relative self-start overflow-hidden rounded-[16px] bg-elevated ring-1 ring-border/70",
-        "transition-[transform,box-shadow] duration-200 ease-out lg:hover:-translate-y-0.5 lg:hover:shadow-[0_14px_32px_rgba(0,0,0,0.18)] lg:hover:ring-fg/20",
+        "transition-[transform,box-shadow] duration-200 ease-out lg:hover:-translate-y-0.5 lg:hover:shadow-[0_16px_40px_-12px_rgb(139_92_246_/_0.45)] lg:hover:ring-brand/50",
         landscape && "col-span-2",
         className,
       )}

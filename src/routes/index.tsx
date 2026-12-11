@@ -167,7 +167,8 @@ function HomePage() {
 
   return (
     <>
-    <main className="mx-auto max-w-7xl px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1.5rem)] lg:pb-20 lg:pt-8">
+    <main className="relative isolate mx-auto max-w-7xl px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1.5rem)] lg:pb-20 lg:pt-8">
+      <div className="mw-aurora" aria-hidden="true" />
       <header className="flex items-center justify-between gap-3">
         <a href="/" className="flex min-h-11 items-center gap-2">
           <MwMark className="size-9" />
@@ -211,7 +212,7 @@ function HomePage() {
               Phones reach it from the bottom bar's Home tab, so the button is hidden there. */}
           <a
             href={HOME_PATH}
-            className="hidden h-11 place-items-center rounded-full bg-fg px-4 text-sm font-medium text-bg transition-opacity hover:opacity-90 sm:grid"
+            className="mw-chrome-btn hidden h-11 place-items-center rounded-full px-4 text-sm font-medium sm:grid"
           >
             Open app
           </a>
@@ -219,9 +220,11 @@ function HomePage() {
       </header>
 
       <section className="mt-6 grid gap-6 sm:mt-8 sm:gap-8 lg:mt-10 lg:grid-cols-2 lg:items-center lg:gap-10">
-        <div className="max-w-3xl">
-          <p className="text-xs font-medium tracking-[0.2em] text-subtle uppercase">{brand.tagline}</p>
-          <h1 className="mt-3 font-display text-4xl text-fg sm:text-6xl">HD & 4K wallpapers for every screen</h1>
+        {/* min-w-0: a grid item won't shrink below its content's minimum width, and the
+            search box made this column wider than a phone screen. */}
+        <div className="min-w-0 max-w-3xl">
+          <p className="mw-sparkle text-xs font-medium tracking-[0.2em] text-subtle uppercase">{brand.tagline}</p>
+          <h1 className="mt-3 font-display text-4xl text-fg sm:text-6xl">HD & <span className="mw-chrome-text">4K</span> wallpapers for every screen</h1>
           {/* Phones: skip the paragraph so wallpapers reach the first screen. It stays
               in the meta description and is shown from the sm breakpoint up. */}
           <p className="mt-4 hidden max-w-2xl text-base leading-relaxed text-muted sm:block sm:text-lg">{HOME_DESCRIPTION}</p>
@@ -251,7 +254,7 @@ function HomePage() {
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <a
               href="/wallpapers"
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-fg px-5 text-sm font-medium text-bg transition-opacity hover:opacity-90"
+              className="mw-chrome-btn inline-flex h-11 items-center gap-2 rounded-full px-5 text-sm font-medium"
             >
               Browse all wallpapers
               <ArrowRight className="size-4" aria-hidden="true" />
@@ -288,14 +291,16 @@ function HomePage() {
       </section>
 
       {categories.length > 0 ? (
-        <nav aria-label="All wallpaper collections" className="-mx-4 mt-8 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:mx-0 lg:overflow-visible lg:px-0">
+        <nav aria-label="All wallpaper collections" className="-mx-4 mt-8 overflow-x-auto pb-2 pl-4 pr-12 [mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:mx-0 lg:overflow-visible lg:px-0 lg:[mask-image:none]">
+          {/* Below lg the chips scroll sideways: the right edge fades out to show there is
+              more, and the extra right padding lets the last chip scroll clear of the fade. */}
           <div className="flex w-max gap-2 lg:w-auto lg:flex-wrap">
             <a
               href="/banners"
-              className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-fg px-4 text-sm font-medium text-bg transition-opacity hover:opacity-90"
+              className="mw-chrome-btn inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-medium"
             >
               TikTok banners
-              <span className="rounded-full bg-bg/15 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase">New</span>
+              <span className="rounded-full bg-brand-ink/15 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase">New</span>
             </a>
             {categories.map((category) => (
               <a
@@ -511,7 +516,7 @@ function SectionHeading({
   return (
     <div className="mb-4 flex items-end justify-between gap-3">
       <div className="min-w-0">
-        <p className="text-xs font-medium tracking-[0.18em] text-subtle uppercase">{eyebrow}</p>
+        <p className="mw-sparkle text-xs font-medium tracking-[0.18em] text-subtle uppercase">{eyebrow}</p>
         <h2 id={id} className="mt-1 flex items-center gap-2 font-display text-3xl text-fg">
           {Icon ? <Icon className="size-5 shrink-0 text-muted" aria-hidden="true" /> : null}
           {title}
