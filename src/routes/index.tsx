@@ -219,7 +219,9 @@ function HomePage() {
       </header>
 
       <section className="mt-6 grid gap-6 sm:mt-8 sm:gap-8 lg:mt-10 lg:grid-cols-2 lg:items-center lg:gap-10">
-        <div className="max-w-3xl">
+        {/* min-w-0: a grid item won't shrink below its content's minimum width, and the
+            search box made this column wider than a phone screen. */}
+        <div className="min-w-0 max-w-3xl">
           <p className="text-xs font-medium tracking-[0.2em] text-subtle uppercase">{brand.tagline}</p>
           <h1 className="mt-3 font-display text-4xl text-fg sm:text-6xl">HD & 4K wallpapers for every screen</h1>
           {/* Phones: skip the paragraph so wallpapers reach the first screen. It stays
@@ -288,7 +290,9 @@ function HomePage() {
       </section>
 
       {categories.length > 0 ? (
-        <nav aria-label="All wallpaper collections" className="-mx-4 mt-8 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:mx-0 lg:overflow-visible lg:px-0">
+        <nav aria-label="All wallpaper collections" className="-mx-4 mt-8 overflow-x-auto pb-2 pl-4 pr-12 [mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:mx-0 lg:overflow-visible lg:px-0 lg:[mask-image:none]">
+          {/* Below lg the chips scroll sideways: the right edge fades out to show there is
+              more, and the extra right padding lets the last chip scroll clear of the fade. */}
           <div className="flex w-max gap-2 lg:w-auto lg:flex-wrap">
             <a
               href="/banners"
