@@ -52,6 +52,9 @@ const FIRST_PARTY_DB_EVENTS = new Set<ClientAnalyticsEvent>([
   "share",
   "search",
   "search_zero_results",
+  // Sparse and high-signal: lets the admin panel show which placement sends
+  // people to the merch shop. The event's source holds the placement.
+  "shop_click",
 ]);
 
 function randomId(prefix: string): string {

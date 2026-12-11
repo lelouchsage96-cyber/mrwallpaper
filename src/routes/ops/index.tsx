@@ -1,16 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { format } from "date-fns";
 import {
-  BarChart3,
   CheckCircle2,
-  CloudDownload,
   Download,
   Flag,
   Heart,
   Image,
-  Images,
   Inbox,
-  Upload,
+  SearchX,
   Users,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -19,45 +16,25 @@ import { StatCard } from "@/components/ops/stat-card";
 import { OpsThumb } from "@/components/ops/thumb";
 import { ErrorState } from "@/components/empty-state";
 import { getOpsOverview } from "@/lib/server/ops";
+import { getOpsAnalytics } from "@/lib/server/ops-analytics";
 import type { OpsOverview } from "@/lib/types";
 import { formatCount } from "@/lib/utils";
 
 export const Route = createFileRoute("/ops/")({ component: OpsOverviewPage });
 
-function QuickAction({
-  to,
-  title,
-  description,
-  icon,
-}: {
-  to: "/ops/upload" | "/ops/bulk-upload" | "/ops/analytics" | "/ops/import-r2";
-  title: string;
-  description: string;
-  icon: React.ReactNode;
-}) {
-  return (
-    <Link
-      to={to}
-      className="group flex min-h-28 items-center gap-4 rounded-xl bg-elevated p-5 transition-colors hover:bg-surface"
-    >
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-fg text-bg">
-        {icon}
-      </span>
-      <span className="min-w-0">
-        <span className="block font-display text-xl text-fg">{title}</span>
-        <span className="mt-1 block text-sm leading-relaxed text-muted">{description}</span>
-      </span>
-    </Link>
-  );
-}
-
 function OpsOverviewPage() {
   const [data, setData] = useState<OpsOverview | null>(null);
   const [error, setError] = useState(false);
+  // Searches that found nothing: what visitors want but the catalog lacks.
+  // Admin only; for moderators the request is refused and the card stays hidden.
+  const [missedSearches, setMissedSearches] = useState<Array<{ query: string; searches: number }> | null>(null);
 
   function load() {
     setError(false);
     void getOpsOverview().then(setData).catch(() => setError(true));
+    void getOpsAnalytics({ data: { days: 30 } })
+      .then((a) => setMissedSearches(a.missedSearches))
+      .catch(() => setMissedSearches(null));
   }
 
   useEffect(() => {
@@ -88,73 +65,11 @@ function OpsOverviewPage() {
           <p className="text-xs font-medium tracking-widest text-subtle uppercase">MrWallpaper Admin</p>
           <h1 className="mt-1 font-display text-4xl text-fg">Dashboard</h1>
           <p className="mt-2 max-w-xl text-sm text-muted">
-            Content, submissions, performance, and site operations in one place.
+            What needs you today, and how the site is doing.
           </p>
         </div>
         <p className="text-sm text-muted">{format(new Date(), "EEEE, d MMM")}</p>
       </div>
-
-      <section>
-        <div className="mb-3 flex items-end justify-between">
-          <div>
-            <p className="text-xs font-medium tracking-widest text-subtle uppercase">Quick actions</p>
-            <h2 className="mt-1 font-display text-2xl text-fg">Work faster</h2>
-          </div>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <QuickAction
-            to="/ops/upload"
-            title="Add wallpaper"
-            description="Upload and publish a single wallpaper."
-            icon={<Upload className="size-5" />}
-          />
-          <QuickAction
-            to="/ops/bulk-upload"
-            title="Bulk upload"
-            description="Add a batch and generate metadata together."
-            icon={<Images className="size-5" />}
-          />
-          <QuickAction
-            to="/ops/analytics"
-            title="Analytics"
-            description="Check downloads, favorites, shares and searches."
-            icon={<BarChart3 className="size-5" />}
-          />
-          <QuickAction
-            to="/ops/import-r2"
-            title="Import from R2"
-            description="Publish files already stored in Cloudflare."
-            icon={<CloudDownload className="size-5" />}
-          />
-        </div>
-      </section>
-
-      <section className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        <StatCard
-          label="Wallpapers"
-          value={data.wallpapers}
-          hint={`${formatCount(data.approved)} published`}
-          to="/ops/wallpapers"
-          icon={<Image className="size-4" />}
-        />
-        <StatCard
-          label="Downloads today"
-          value={data.downloadsToday}
-          delta={data.downloadsToday - data.downloadsYesterday}
-          icon={<Download className="size-4" />}
-        />
-        <StatCard
-          label="Users"
-          value={data.users}
-          to="/ops/users"
-          icon={<Users className="size-4" />}
-        />
-        <StatCard
-          label="Favorites"
-          value={data.favorites}
-          icon={<Heart className="size-4" />}
-        />
-      </section>
 
       <section className="rounded-xl bg-elevated p-5 shadow-[var(--shadow-border)]">
         <div className="flex items-start justify-between gap-4">
@@ -204,6 +119,61 @@ function OpsOverviewPage() {
           </Link>
         </div>
       </section>
+
+      <section className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        <StatCard
+          label="Wallpapers"
+          value={data.wallpapers}
+          hint={`${formatCount(data.approved)} published`}
+          to="/ops/wallpapers"
+          icon={<Image className="size-4" />}
+        />
+        <StatCard
+          label="Downloads today"
+          value={data.downloadsToday}
+          delta={data.downloadsToday - data.downloadsYesterday}
+          icon={<Download className="size-4" />}
+        />
+        <StatCard
+          label="Users"
+          value={data.users}
+          to="/ops/users"
+          icon={<Users className="size-4" />}
+        />
+        <StatCard
+          label="Favorites"
+          value={data.favorites}
+          icon={<Heart className="size-4" />}
+        />
+      </section>
+
+      {missedSearches ? (
+        <section className="rounded-xl bg-elevated p-5">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-medium tracking-widest text-subtle uppercase">Ideas for new uploads</p>
+              <h2 className="mt-1 font-display text-2xl text-fg">Searched for, but not found</h2>
+              <p className="mt-1 text-sm text-muted">Last 30 days. Adding these gives visitors what they came for.</p>
+            </div>
+            <SearchX className="size-5 shrink-0 text-muted" />
+          </div>
+          {missedSearches.length === 0 ? (
+            <p className="mt-4 text-sm text-muted">Every search found something.</p>
+          ) : (
+            <ul className="mt-4 flex flex-wrap gap-2">
+              {missedSearches.slice(0, 12).map((row) => (
+                <li
+                  key={row.query}
+                  className="inline-flex items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-sm text-fg"
+                >
+                  {row.query}
+                  <span className="text-xs tabular-nums text-muted">{formatCount(row.searches)}×</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
 
       <section className="rounded-xl bg-elevated p-5">
         <div className="flex items-end justify-between gap-3">

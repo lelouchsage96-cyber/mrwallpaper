@@ -28,7 +28,12 @@ export const Route = createFileRoute("/ops")({
   component: OpsShell,
 });
 
+type NavGroup = "Insights" | "Content" | "Add content" | "Admin";
+
+const NAV_GROUPS: NavGroup[] = ["Insights", "Content", "Add content", "Admin"];
+
 type NavItem = {
+  group: NavGroup;
   to:
     | "/ops"
     | "/ops/analytics"
@@ -65,36 +70,20 @@ function OpsShell() {
     load();
   }, [user, isPending]);
 
-  const nav: NavItem[] = [
-    { to: "/ops", label: t.ops.overview, exact: true, icon: <LayoutDashboard className="size-4" /> },
-    ...(session?.canAdmin
-      ? [{ to: "/ops/analytics" as const, label: "Analytics", icon: <BarChart3 className="size-4" /> }]
-      : []),
-    { to: "/ops/wallpapers", label: t.ops.wallpapers, icon: <Image className="size-4" /> },
-    { to: "/ops/creators", label: "Submissions", icon: <Inbox className="size-4" /> },
-    ...(session?.canAdmin
-      ? [
-          { to: "/ops/upload" as const, label: "Add wallpaper", icon: <Upload className="size-4" /> },
-          { to: "/ops/bulk-upload" as const, label: "Bulk upload", icon: <Images className="size-4" /> },
-          {
-            to: "/ops/import-r2" as const,
-            label: "Import from R2",
-            icon: <CloudDownload className="size-4" />,
-          },
-        ]
-      : []),
-    { to: "/ops/reports", label: t.ops.reports, icon: <Flag className="size-4" /> },
-    ...(session?.canAdmin
-      ? [
-          { to: "/ops/users" as const, label: t.ops.users, icon: <Users className="size-4" /> },
-          {
-            to: "/ops/settings" as const,
-            label: t.ops.settings,
-            icon: <SlidersHorizontal className="size-4" />,
-          },
-        ]
-      : []),
+  // Listed in NAV_GROUPS order, so the phone's scrolling row follows the same order.
+  const allNav: Array<NavItem & { adminOnly?: boolean }> = [
+    { group: "Insights", to: "/ops", label: t.ops.overview, exact: true, icon: <LayoutDashboard className="size-4" /> },
+    { group: "Insights", to: "/ops/analytics", label: "Analytics", adminOnly: true, icon: <BarChart3 className="size-4" /> },
+    { group: "Content", to: "/ops/wallpapers", label: t.ops.wallpapers, icon: <Image className="size-4" /> },
+    { group: "Content", to: "/ops/creators", label: "Submissions", icon: <Inbox className="size-4" /> },
+    { group: "Content", to: "/ops/reports", label: t.ops.reports, icon: <Flag className="size-4" /> },
+    { group: "Add content", to: "/ops/upload", label: "Add wallpaper", adminOnly: true, icon: <Upload className="size-4" /> },
+    { group: "Add content", to: "/ops/bulk-upload", label: "Bulk upload", adminOnly: true, icon: <Images className="size-4" /> },
+    { group: "Add content", to: "/ops/import-r2", label: "Import from R2", adminOnly: true, icon: <CloudDownload className="size-4" /> },
+    { group: "Admin", to: "/ops/users", label: t.ops.users, adminOnly: true, icon: <Users className="size-4" /> },
+    { group: "Admin", to: "/ops/settings", label: t.ops.settings, adminOnly: true, icon: <SlidersHorizontal className="size-4" /> },
   ];
+  const nav: NavItem[] = allNav.filter((item) => !item.adminOnly || session?.canAdmin);
 
   const roleLabel =
     session?.role && session.role in t.ops.roleLabels
@@ -114,23 +103,34 @@ function OpsShell() {
           </span>
         </Link>
         {session?.canModerate ? (
-          <nav className="mt-8 flex flex-1 flex-col gap-1">
-            {nav.map((item) => {
-              const active = item.exact
-                ? pathname === item.to || pathname === `${item.to}/`
-                : pathname === item.to || pathname.startsWith(`${item.to}/`);
+          <nav className="mt-6 flex flex-1 flex-col gap-5 overflow-y-auto">
+            {NAV_GROUPS.map((group) => {
+              const items = nav.filter((item) => item.group === group);
+              if (items.length === 0) return null;
               return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  className={cn(
-                    "flex h-11 items-center gap-3 rounded-lg px-3 text-sm",
-                    active ? "bg-elevated text-fg" : "text-muted hover:text-fg",
-                  )}
-                >
-                  {item.icon}
-                  {item.label}
-                </Link>
+                <div key={group}>
+                  <p className="px-3 pb-1.5 text-[11px] font-medium tracking-widest text-subtle uppercase">{group}</p>
+                  <div className="flex flex-col gap-0.5">
+                    {items.map((item) => {
+                      const active = item.exact
+                        ? pathname === item.to || pathname === `${item.to}/`
+                        : pathname === item.to || pathname.startsWith(`${item.to}/`);
+                      return (
+                        <Link
+                          key={item.to}
+                          to={item.to}
+                          className={cn(
+                            "flex h-10 items-center gap-3 rounded-lg px-3 text-sm",
+                            active ? "bg-elevated text-fg" : "text-muted hover:text-fg",
+                          )}
+                        >
+                          {item.icon}
+                          {item.label}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
               );
             })}
           </nav>

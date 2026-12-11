@@ -33,12 +33,19 @@ export type AnalyticsOverview = {
     searches: number;
     searchMisses: number;
     searchMissRate: number;
+    shopClicks: number;
   };
   daily: Array<{ day: string; downloads: number }>;
   topWallpapers: Array<{ id: string; slug: string; title: string; downloads: number; favorites: number; shares: number }>;
   topSearches: Array<{ query: string; searches: number }>;
   missedSearches: Array<{ query: string; searches: number }>;
   topCategories: Array<{ category: string; actions: number; downloads: number; favorites: number; shares: number }>;
+  /** Where downloads came from: utm_source, else the referrer's host, else "direct". */
+  downloadSources: Array<{ source: string; downloads: number }>;
+  /** Downloads by screen size: mobile, tablet or desktop. */
+  downloadDevices: Array<{ device: string; downloads: number }>;
+  /** Shop clicks by placement (header, download_sheet, footer_fourthwall). */
+  shopClicksByPlacement: Array<{ placement: string; clicks: number }>;
 };
 
 export const getOpsAnalytics = createServerFn({ method: "GET" })
@@ -50,7 +57,17 @@ export const getOpsAnalytics = createServerFn({ method: "GET" })
     const params = [days];
     const windowSql = `occurred_at >= now() - ($1::int * interval '1 day')`;
 
-    const [metricRows, dailyRows, wallpaperRows, searchRows, missedSearchRows, categoryRows] = await Promise.all([
+    const [
+      metricRows,
+      dailyRows,
+      wallpaperRows,
+      searchRows,
+      missedSearchRows,
+      categoryRows,
+      sourceRows,
+      deviceRows,
+      shopRows,
+    ] = await Promise.all([
       sql.query<{
         downloads: number;
         favorites: number;
@@ -58,6 +75,7 @@ export const getOpsAnalytics = createServerFn({ method: "GET" })
         shares: number;
         searches: number;
         search_misses: number;
+        shop_clicks: number;
       }>(
         `select
            count(*) filter (where event_name = 'download')::int as downloads,
@@ -65,7 +83,8 @@ export const getOpsAnalytics = createServerFn({ method: "GET" })
            count(*) filter (where event_name = 'favorite_remove')::int as favorite_removes,
            count(*) filter (where event_name = 'share')::int as shares,
            count(*) filter (where event_name = 'search')::int as searches,
-           count(*) filter (where event_name = 'search_zero_results')::int as search_misses
+           count(*) filter (where event_name = 'search_zero_results')::int as search_misses,
+           count(*) filter (where event_name = 'shop_click')::int as shop_clicks
          from analytics_events where ${windowSql}`,
         params,
       ),
@@ -120,6 +139,27 @@ export const getOpsAnalytics = createServerFn({ method: "GET" })
          limit 10`,
         params,
       ),
+      sql.query<{ source: string; downloads: number }>(
+        `select coalesce(nullif(source, ''), 'direct') as source, count(*)::int as downloads
+         from analytics_events
+         where ${windowSql} and event_name = 'download'
+         group by 1 order by downloads desc limit 8`,
+        params,
+      ),
+      sql.query<{ device: string; downloads: number }>(
+        `select coalesce(nullif(device_type, ''), 'unknown') as device, count(*)::int as downloads
+         from analytics_events
+         where ${windowSql} and event_name = 'download'
+         group by 1 order by downloads desc`,
+        params,
+      ),
+      sql.query<{ placement: string; clicks: number }>(
+        `select coalesce(nullif(source, ''), 'unknown') as placement, count(*)::int as clicks
+         from analytics_events
+         where ${windowSql} and event_name = 'shop_click'
+         group by 1 order by clicks desc`,
+        params,
+      ),
     ]);
 
     const m = metricRows[0];
@@ -134,6 +174,7 @@ export const getOpsAnalytics = createServerFn({ method: "GET" })
         searches: Number(m?.searches) || 0,
         searchMisses: Number(m?.search_misses) || 0,
         searchMissRate: Number(m?.searches) > 0 ? ((Number(m?.search_misses) || 0) / Number(m?.searches)) * 100 : 0,
+        shopClicks: Number(m?.shop_clicks) || 0,
       },
       daily: dailyRows.map((r) => ({
         day: r.day,
@@ -156,5 +197,8 @@ export const getOpsAnalytics = createServerFn({ method: "GET" })
         favorites: Number(r.favorites) || 0,
         shares: Number(r.shares) || 0,
       })),
+      downloadSources: sourceRows.map((r) => ({ source: r.source, downloads: Number(r.downloads) || 0 })),
+      downloadDevices: deviceRows.map((r) => ({ device: r.device, downloads: Number(r.downloads) || 0 })),
+      shopClicksByPlacement: shopRows.map((r) => ({ placement: r.placement, clicks: Number(r.clicks) || 0 })),
     };
   });

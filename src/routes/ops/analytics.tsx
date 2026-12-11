@@ -6,7 +6,10 @@ import {
   Search,
   SearchX,
   Share2,
+  ShoppingBag,
+  Smartphone,
   TrendingUp,
+  Waypoints,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { ErrorState } from "@/components/empty-state";
@@ -44,6 +47,57 @@ function MetricCard({
       <p className="mt-4 font-display text-3xl text-fg">{typeof value === "number" ? n(value) : value}</p>
       {hint ? <p className="mt-1 text-xs text-subtle">{hint}</p> : null}
     </div>
+  );
+}
+
+const PLACEMENT_LABELS: Record<string, string> = {
+  header: "Homepage header",
+  download_sheet: "After a download",
+  footer_fourthwall: "Site footer",
+};
+
+const DEVICE_LABELS: Record<string, string> = {
+  mobile: "Phones",
+  tablet: "Tablets",
+  desktop: "Computers",
+};
+
+function sourceLabel(source: string) {
+  if (source === "direct") return "Direct or unknown";
+  return source.replace(/^www\./, "");
+}
+
+/** A ranked list with a proportional bar under each row, so shares read at a glance. */
+function BarList({
+  rows,
+  unit,
+  empty,
+}: {
+  rows: Array<{ label: string; value: number }>;
+  unit: string;
+  empty: string;
+}) {
+  const total = rows.reduce((sum, row) => sum + row.value, 0);
+  if (!total) return <p className="mt-4 text-sm text-muted">{empty}</p>;
+  return (
+    <ul className="mt-4 space-y-3">
+      {rows.map((row) => {
+        const pct = (row.value / total) * 100;
+        return (
+          <li key={row.label}>
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              <span className="min-w-0 truncate text-fg">{row.label}</span>
+              <span className="shrink-0 tabular-nums text-muted">
+                {n(row.value)} {unit} · {pct < 1 ? "<1" : Math.round(pct)}%
+              </span>
+            </div>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface">
+              <div className="h-full rounded-full bg-brand" style={{ width: `${Math.max(2, pct)}%` }} />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -97,7 +151,7 @@ function OpsAnalyticsPage() {
           <p className="text-xs font-medium tracking-widest text-subtle uppercase">Analytics</p>
           <h1 className="mt-1 font-display text-4xl text-fg">Performance</h1>
           <p className="mt-2 max-w-2xl text-sm text-muted">
-            The actions that matter most: downloads, favorites, shares, and failed searches.
+            What visitors do on your site: downloads, searches, favorites, shares and shop clicks.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -128,10 +182,9 @@ function OpsAnalyticsPage() {
         </div>
       </div>
 
-      <section className="rounded-xl border border-border bg-surface/40 px-4 py-3 text-sm text-muted">
-        Full traffic, page views, engagement time, and acquisition reports stay in GA4. This admin view stores only
-        high-signal actions so normal browsing does not create unnecessary database usage.
-      </section>
+      <p className="text-xs text-subtle">
+        Page views and visitor counts are in Google Analytics. This page counts actions only.
+      </p>
 
       {error ? (
         <ErrorState onRetry={() => setReloadKey((value) => value + 1)} />
@@ -141,7 +194,7 @@ function OpsAnalyticsPage() {
         </div>
       ) : data ? (
         <>
-          <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             <MetricCard
               label="Downloads"
               value={data.metrics.downloads}
@@ -159,6 +212,12 @@ function OpsAnalyticsPage() {
               value={data.metrics.shares}
               hint="Shared or copied links"
               icon={<Share2 className="size-4" />}
+            />
+            <MetricCard
+              label="Shop clicks"
+              value={data.metrics.shopClicks}
+              hint="Visits sent to your Fourthwall shop"
+              icon={<ShoppingBag className="size-4" />}
             />
             <MetricCard
               label="Searches"
@@ -197,6 +256,47 @@ function OpsAnalyticsPage() {
               <p className="mt-6 text-sm text-muted">Activity will appear here after the first downloads.</p>
             )}
           </section>
+
+          <div className="grid gap-5 lg:grid-cols-3">
+            <section className="rounded-xl bg-elevated p-5 shadow-[var(--shadow-border)]">
+              <div className="flex items-center gap-2">
+                <Waypoints className="size-4 text-muted" />
+                <p className="text-xs font-medium tracking-widest text-subtle uppercase">Traffic</p>
+              </div>
+              <h2 className="mt-1 font-display text-2xl text-fg">Where downloads come from</h2>
+              <BarList
+                rows={data.downloadSources.map((r) => ({ label: sourceLabel(r.source), value: r.downloads }))}
+                unit="↓"
+                empty="Sources will appear after the first downloads."
+              />
+            </section>
+
+            <section className="rounded-xl bg-elevated p-5 shadow-[var(--shadow-border)]">
+              <div className="flex items-center gap-2">
+                <Smartphone className="size-4 text-muted" />
+                <p className="text-xs font-medium tracking-widest text-subtle uppercase">Devices</p>
+              </div>
+              <h2 className="mt-1 font-display text-2xl text-fg">What people download on</h2>
+              <BarList
+                rows={data.downloadDevices.map((r) => ({ label: DEVICE_LABELS[r.device] ?? r.device, value: r.downloads }))}
+                unit="↓"
+                empty="Devices will appear after the first downloads."
+              />
+            </section>
+
+            <section className="rounded-xl bg-elevated p-5 shadow-[var(--shadow-border)]">
+              <div className="flex items-center gap-2">
+                <ShoppingBag className="size-4 text-muted" />
+                <p className="text-xs font-medium tracking-widest text-subtle uppercase">Merch</p>
+              </div>
+              <h2 className="mt-1 font-display text-2xl text-fg">Which shop link gets clicked</h2>
+              <BarList
+                rows={data.shopClicksByPlacement.map((r) => ({ label: PLACEMENT_LABELS[r.placement] ?? r.placement, value: r.clicks }))}
+                unit="clicks"
+                empty="Shop clicks are counted here from this release on."
+              />
+            </section>
+          </div>
 
           <div className="grid gap-5 lg:grid-cols-2">
             <section className="rounded-xl bg-elevated p-5 shadow-[var(--shadow-border)]">
