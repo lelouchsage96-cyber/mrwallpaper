@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Check, Download } from "lucide-react";
+import { Check, Download, ImagePlus, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
 import { DevicePreview, type PreviewMode } from "@/components/device-preview";
@@ -18,6 +18,7 @@ import {
   MAKER_SCREENS,
   QUOTE_PRESETS,
   VERSE_PRESETS,
+  type MakerBackground,
   type MakerDesign,
   type MakerMode,
   type MakerPosition,
@@ -37,7 +38,7 @@ export const Route = createFileRoute("/create")({
     pageHead({
       title: "Make Your Own Wallpaper – Bible Verse, Quote & Name Wallpaper Maker | MrWallpaper",
       description:
-        "Make a free phone wallpaper with your own Bible verse, quote or name. Pick a background and font, preview it on a lock screen and download it sized for your iPhone or Android.",
+        "Make a free phone wallpaper with your own Bible verse, quote or name. Pick a background or use your own photo, choose a font, preview it on a lock screen and download it sized for your iPhone or Android.",
       path: "/create",
     }),
   component: CreatePage,
@@ -58,6 +59,11 @@ const POSITIONS: Array<{ id: MakerPosition; label: string }> = [
 /** Preview canvas is drawn at a third of the real size: sharp enough for the
  * mock phone, and cheap to redraw on every keystroke. */
 const PREVIEW_SCALE = 1 / 3;
+
+/** Uploaded photos never leave the device: they are read from a local object
+ * URL and only drawn into the canvas. */
+const UPLOAD_ID = "upload";
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
 function defaultScreenId(): string {
   if (typeof navigator !== "undefined" && /android/i.test(navigator.userAgent)) return "android";
@@ -82,11 +88,15 @@ function CreatePage() {
   const [fontsReady, setFontsReady] = useState(0);
   const [photoReady, setPhotoReady] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [upload, setUpload] = useState<MakerBackground | null>(null);
+  const [uploadError, setUploadError] = useState("");
   const photoRef = useRef<HTMLImageElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => setScreenId(defaultScreenId()), []);
 
-  const background = MAKER_BACKGROUNDS.find((bg) => bg.id === backgroundId) ?? MAKER_BACKGROUNDS[0]!;
+  const background =
+    (backgroundId === UPLOAD_ID ? upload : MAKER_BACKGROUNDS.find((bg) => bg.id === backgroundId)) ?? MAKER_BACKGROUNDS[0]!;
   const font = MAKER_FONTS.find((f) => f.id === fontId) ?? MAKER_FONTS[0]!;
   const screen = MAKER_SCREENS.find((s) => s.id === screenId) ?? MAKER_SCREENS[0]!;
 
@@ -118,6 +128,44 @@ function CreatePage() {
       cancelled = true;
     };
   }, []);
+
+  // Free the uploaded photo's object URL when it is replaced or the page closes.
+  useEffect(() => {
+    const src = upload?.kind === "photo" ? upload.src : "";
+    return () => {
+      if (src) URL.revokeObjectURL(src);
+    };
+  }, [upload]);
+
+  function pickUpload(file: File | undefined) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setUploadError("That file isn't a photo. Try a JPG, PNG or HEIC image.");
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setUploadError("That photo is over 25 MB. Try a smaller one.");
+      return;
+    }
+    const src = URL.createObjectURL(file);
+    const probe = new Image();
+    probe.onload = () => {
+      setUploadError("");
+      setUpload({ id: UPLOAD_ID, label: "Your photo", kind: "photo", src, ink: "#ffffff" });
+      setBackgroundId(UPLOAD_ID);
+      setInk(null);
+    };
+    probe.onerror = () => {
+      URL.revokeObjectURL(src);
+      setUploadError("We couldn't open that photo. Try a JPG or PNG.");
+    };
+    probe.src = src;
+  }
+
+  function removeUpload() {
+    setUpload(null);
+    if (backgroundId === UPLOAD_ID) setBackgroundId("midnight");
+  }
 
   useEffect(() => {
     if (background.kind !== "photo") {
@@ -209,7 +257,7 @@ function CreatePage() {
           <p className="hidden text-xs font-medium tracking-[0.18em] text-subtle uppercase lg:block">Wallpaper maker</p>
           <h1 className="font-display text-3xl text-fg lg:mt-2 lg:text-5xl">Make your own wallpaper</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted sm:text-base">
-            Put a Bible verse, a quote or a name on a background you like, then download it sized for your phone. Made on
+            Put a Bible verse, a quote or a name on a background you like or your own photo, then download it sized for your phone. Made on
             your device, free, no sign-up.
           </p>
         </div>
@@ -284,7 +332,18 @@ function CreatePage() {
 
             <Field label="Background">
               <ul className="flex flex-wrap gap-2.5">
-                {MAKER_BACKGROUNDS.map((bg) => (
+                <li>
+                  <button
+                    type="button"
+                    aria-label={upload ? "Upload a different photo" : "Upload your own photo"}
+                    title="Upload your own photo"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="grid size-11 place-items-center rounded-full border border-dashed border-fg/40 bg-elevated text-fg transition-transform hover:scale-105"
+                  >
+                    <ImagePlus className="size-4" aria-hidden="true" />
+                  </button>
+                </li>
+                {[...(upload ? [upload] : []), ...MAKER_BACKGROUNDS].map((bg) => (
                   <li key={bg.id}>
                     <button
                       type="button"
@@ -310,6 +369,34 @@ function CreatePage() {
                   </li>
                 ))}
               </ul>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                tabIndex={-1}
+                aria-hidden="true"
+                onChange={(event) => {
+                  pickUpload(event.target.files?.[0]);
+                  event.target.value = "";
+                }}
+              />
+              {uploadError ? (
+                <p className="mt-2.5 text-sm text-red-400" role="alert">
+                  {uploadError}
+                </p>
+              ) : null}
+              {upload ? (
+                <p className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                  Your photo stays on your device. It isn't uploaded anywhere.
+                  <button type="button" onClick={removeUpload} className="inline-flex min-h-8 items-center gap-1 text-fg hover:underline">
+                    <X className="size-3.5" aria-hidden="true" />
+                    Remove photo
+                  </button>
+                </p>
+              ) : uploadError ? null : (
+                <p className="mt-2.5 text-xs text-muted">Tap the photo button to use your own picture. It stays on your device.</p>
+              )}
               {background.kind === "photo" ? (
                 <label className="mt-4 flex items-center gap-3 text-sm text-muted">
                   <span className="w-20 shrink-0">Darken</span>
