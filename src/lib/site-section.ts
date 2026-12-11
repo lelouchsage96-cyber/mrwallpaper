@@ -43,13 +43,13 @@ export type NavTarget = "/app" | "/app/explore" | "/pfps" | "/app/favorites" | "
 /**
  * Where a main-nav item leads from this page.
  *
- * Home always opens the app home. Explore opens /app/explore, except on the
- * public wallpaper catalogue pages, where it stays on /wallpapers so search
- * engines keep a crawlable path through the catalogue.
+ * Home always opens the app home, and Explore always opens /app/explore. It
+ * used to open /wallpapers from catalogue pages, which gave the same tab two
+ * different pages; crawlers still reach /wallpapers through breadcrumbs,
+ * collection links and the footer.
  */
-export function navHref(pathname: string, target: NavTarget): string {
+export function navHref(_pathname: string, target: NavTarget): string {
   if (target === "/app") return HOME_PATH;
-  if (target === "/app/explore" && siteSectionFor(pathname) === "wallpapers") return "/wallpapers";
   return target;
 }
 

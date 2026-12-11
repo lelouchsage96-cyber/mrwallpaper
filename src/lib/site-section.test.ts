@@ -43,21 +43,8 @@ test("Home opens the app home from every page", () => {
   }
 });
 
-test("Explore opens the Explore page, except inside the wallpaper catalogue", () => {
-  for (const page of [PAGES.catalogue, PAGES.category, PAGES.wallpaper]) {
-    assert.equal(navHref(page, "/app/explore"), "/wallpapers", `Explore from ${page}`);
-  }
-  for (const page of [
-    PAGES.appHome,
-    PAGES.appFavorites,
-    PAGES.pfps,
-    PAGES.pfpCategory,
-    PAGES.pfp,
-    PAGES.banners,
-    PAGES.banner,
-    PAGES.landing,
-    PAGES.about,
-  ]) {
+test("Explore opens the same Explore page from every page", () => {
+  for (const page of Object.values(PAGES)) {
     assert.equal(navHref(page, "/app/explore"), "/app/explore", `Explore from ${page}`);
   }
 });
