@@ -655,6 +655,23 @@ export function DownloadSheet({
           </div>
         )}
 
+        {showSupport && variant === "wallpaper" ? (
+          <a
+            href={brand.shop.fourthwall}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => trackEvent("shop_click", { source: "download_sheet", wallpaperId })}
+            className="mt-4 flex min-h-11 items-center justify-between gap-3 rounded-2xl bg-elevated px-4 py-3 text-sm transition-colors hover:bg-bg"
+          >
+            <span className="min-w-0">
+              <span className="block font-medium text-fg">Like this look?</span>
+              <span className="block text-xs text-muted">Shop phone cases & merch</span>
+            </span>
+            <span aria-hidden="true" className="shrink-0 text-muted">↗</span>
+            <span className="sr-only">(opens in a new tab)</span>
+          </a>
+        ) : null}
+
         {showSupport ? (
           <p className="mt-4 border-t border-border pt-4 text-center text-xs text-subtle">
             Enjoying {brand.name}?{" "}

@@ -11,6 +11,7 @@ import {
   Heart,
   Search,
   Shuffle,
+  ShoppingBag,
   Smartphone,
   Star,
   Tablet,
@@ -28,6 +29,7 @@ import { brand, HOME_PATH } from "@/lib/brand";
 import { categoryPreview } from "@/lib/media";
 import { catalogHref } from "@/lib/catalog-sort";
 import { cardSource, highQualityPreview } from "@/lib/wallpaper-card-media";
+import { trackEvent } from "@/lib/analytics";
 import {
   compactCount,
   pickFeatured,
@@ -169,7 +171,7 @@ function HomePage() {
       <header className="flex items-center justify-between gap-3">
         <a href="/" className="flex min-h-11 items-center gap-2">
           <MwMark className="size-9" />
-          <span className="font-display text-xl text-fg max-[359px]:sr-only">{brand.name}</span>
+          <span className="font-display text-xl text-fg max-[419px]:sr-only">{brand.name}</span>
         </a>
         <div className="flex items-center gap-1.5 sm:gap-2">
           <a
@@ -177,6 +179,18 @@ function HomePage() {
             className="grid h-11 place-items-center rounded-full bg-elevated px-3.5 text-sm text-fg transition-colors hover:bg-surface sm:px-4"
           >
             Banners
+          </a>
+          {/* Icon only on phones, where the row has no room for another word. */}
+          <a
+            href={brand.shop.fourthwall}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Shop cases & merch (opens in a new tab)"
+            onClick={() => trackEvent("shop_click", { source: "header" })}
+            className="grid h-11 min-w-11 grid-flow-col place-items-center gap-1.5 rounded-full bg-elevated px-3 text-sm text-fg transition-colors hover:bg-surface sm:px-4"
+          >
+            <ShoppingBag className="size-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Shop</span>
           </a>
           {/* On phones the bottom bar already has PFPs and Favorites. */}
           <a
