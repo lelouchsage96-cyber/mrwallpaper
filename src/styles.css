@@ -498,6 +498,30 @@ html.light .mw-search-field {
   background: color-mix(in oklab, var(--color-on-photo) 86%, transparent);
 }
 
+/* Lock screen: a bold clock like current iPhones, with a soft shadow so it
+   stays readable on pale wallpapers without looking outlined on dark ones. */
+.mw-lock-date {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.22), 0 1px 12px rgb(0 0 0 / 0.18);
+}
+
+.mw-lock-clock {
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.16), 0 2px 22px rgb(0 0 0 / 0.2);
+}
+
+.mw-lock-btn {
+  display: grid;
+  place-items: center;
+  color: var(--color-on-photo);
+  background: rgb(24 22 32 / 0.3);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+}
+
 .mw-home-shade {
   position: absolute;
   inset: 0;
@@ -514,6 +538,7 @@ html.light .mw-search-field {
   height: 2.4rem;
   padding: 0.5rem 1.1rem 0;
   color: var(--color-on-photo);
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.35));
 }
 
 .mw-home-widgets {
@@ -541,9 +566,11 @@ html.light .mw-search-field {
   border-radius: 1.35rem;
   padding: 0.7rem 0.75rem 0.65rem;
   color: var(--color-on-photo);
-  background: color-mix(in oklab, var(--color-on-photo) 12%, transparent);
-  backdrop-filter: blur(22px) saturate(1.7);
-  -webkit-backdrop-filter: blur(22px) saturate(1.7);
+  /* A dark tint under the glass keeps white text readable on pale wallpapers. */
+  background: rgb(30 28 40 / 0.26);
+  backdrop-filter: blur(22px) saturate(1.6);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
   box-shadow:
     inset 0 1px 0 color-mix(in oklab, white 40%, transparent),
     inset 0 -1px 0 color-mix(in oklab, white 8%, transparent),
@@ -598,7 +625,7 @@ html.light .mw-search-field {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--color-on-photo);
-  text-shadow: 0 1px 3px rgb(0 0 0 / 0.55);
+  text-shadow: 0 0 3px rgb(0 0 0 / 0.5), 0 1px 2px rgb(0 0 0 / 0.55), 0 1px 6px rgb(0 0 0 / 0.3);
 }
 
 .mw-app-icon {
@@ -643,20 +670,31 @@ html.light .mw-search-field {
   z-index: 1;
 }
 
-.mw-app-green,
-.mw-app-blue,
-.mw-app-sky,
-.mw-app-coral,
-.mw-app-orange,
-.mw-app-gray,
-.mw-app-navy,
-.mw-app-paper {
-  background: color-mix(in oklab, var(--color-on-photo) 14%, transparent);
-  color: var(--color-on-photo);
+/* App icon colours, close to the stock iPhone apps so the home screen reads as
+   a real phone. The base .mw-app-icon glass stays as the fallback. */
+.mw-app-icon[data-tone] {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.3),
+    inset 0 0 0 0.5px rgb(0 0 0 / 0.08),
+    0 1px 3px rgb(0 0 0 / 0.22);
 }
+.mw-app-icon[data-tone]::after { opacity: 0.35; }
+.mw-app-icon[data-tone="white"] { background: linear-gradient(180deg, #ffffff, #ececf0); color: #1c1c1e; }
+.mw-app-icon[data-tone="safari"] { background: linear-gradient(180deg, #ffffff, #e9edf3); color: #0a84ff; }
+.mw-app-icon[data-tone="green"] { background: linear-gradient(180deg, #67f283, #27c046); color: #fff; }
+.mw-app-icon[data-tone="blue"] { background: linear-gradient(180deg, #5ec9ff, #0b73f6); color: #fff; }
+.mw-app-icon[data-tone="music"] { background: linear-gradient(180deg, #ff6b82, #f8243c); color: #fff; }
+.mw-app-icon[data-tone="gray"] { background: linear-gradient(180deg, #b4b4bb, #6e6e75); color: #f5f5f7; }
+.mw-app-icon[data-tone="camera"] { background: linear-gradient(180deg, #e4e4e9, #a3a3aa); color: #1c1c1e; }
+.mw-app-icon[data-tone="black"] { background: #0c0c0e; color: #fff; }
+.mw-app-icon[data-tone="maps"] { background: linear-gradient(135deg, #7ad87a 0%, #f3e27a 55%, #6fb6ff 100%); color: #fff; }
+.mw-app-icon[data-tone="weather"] { background: linear-gradient(180deg, #52adff, #1d6fe0); color: #ffd60a; }
+.mw-app-icon[data-tone="notes"] { background: linear-gradient(180deg, #ffd84d 0 24%, #fffdf7 24%); color: #c7c7cc; }
 
 .mw-app-cal {
-  color: var(--color-on-photo);
+  color: #1c1c1e;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -677,15 +715,6 @@ html.light .mw-search-field {
   font-weight: 500;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-}
-
-.mw-app-photos {
-  background: color-mix(in oklab, var(--color-on-photo) 14%, transparent);
-}
-
-.mw-app-notes {
-  background: color-mix(in oklab, var(--color-on-photo) 14%, transparent);
-  color: var(--color-on-photo);
 }
 
 .mw-clock-face {
