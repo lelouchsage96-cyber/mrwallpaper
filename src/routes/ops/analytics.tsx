@@ -70,6 +70,7 @@ const MAKER_ENTRY_LABELS: Record<string, string> = {
   home: "Home page tile",
   download_sheet: "After a download",
   footer: "Site footer",
+  profile: "Profile page",
 };
 
 const DEVICE_LABELS: Record<string, string> = {
