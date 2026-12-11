@@ -12,6 +12,7 @@ export const ANALYTICS_EVENTS = [
   "share",
   "open_app",
   "shop_click",
+  "maker_download",
 ] as const;
 
 export type AnalyticsEventName = (typeof ANALYTICS_EVENTS)[number];

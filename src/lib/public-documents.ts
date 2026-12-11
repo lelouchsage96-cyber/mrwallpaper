@@ -6,7 +6,7 @@
  * Every route that sends `publicDocumentHeaders()` must match here, or a signed-in
  * visitor's favourites would be rendered into a shared cached page.
  */
-const EXACT = new Set(["/", "/wallpapers", "/pfps", "/banners"]);
+const EXACT = new Set(["/", "/wallpapers", "/pfps", "/banners", "/create"]);
 const ITEM = /^\/(?:wallpaper|wallpapers|pfp|pfps|banner|banners)\/[^/]+$/;
 
 export function isPublicCatalogPath(pathname: string): boolean {
