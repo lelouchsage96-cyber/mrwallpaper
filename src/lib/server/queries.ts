@@ -744,6 +744,43 @@ export async function fetchSimilarPfpCards(
   return rows.map((row) => mapPfpCard(row, premiumOn, kind));
 }
 
+/**
+ * Profile pictures or banners that match a wallpaper, for "Complete the look".
+ * Only items that share a tag with it or sit in its category qualify, ranked
+ * by shared tags first, so the strip stays empty rather than unrelated.
+ */
+export async function fetchMatchingKindCards(
+  source: WallpaperDetail,
+  kind: CatalogKind,
+  limit = 4,
+): Promise<WallpaperCard[]> {
+  const sql = await getSql();
+  const tags = [...new Set(source.tags.map((tag) => tag.trim().toLowerCase()).filter(Boolean))].slice(0, 16);
+  const rows = await sql.query<CardRow & { shared_tags: number | string }>(
+    `with tag_matches as (
+       select wt.wallpaper_id, count(*)::int as shared_tags
+       from wallpaper_tags wt
+       join tags t on t.id = wt.tag_id
+       where lower(t.name) = any($2::text[])
+       group by wt.wallpaper_id
+     )
+     select ${CARD_SELECT}, false as is_favorite, coalesce(tm.shared_tags, 0)::int as shared_tags
+     from wallpapers w
+     join categories c on c.id = w.category_id
+     left join tag_matches tm on tm.wallpaper_id = w.id
+     where w.status = 'approved' and ${STILL_ONLY} and ${kindOnlySql(kind)}
+       and w.id <> $1
+       and (tm.shared_tags is not null or w.category_id = $3)
+     order by coalesce(tm.shared_tags, 0) desc,
+              case when w.category_id = $3 then 0 else 1 end,
+              w.download_count desc, w.published_at desc
+     limit $4`,
+    [source.id, tags, source.categoryId, limit],
+  );
+  const premiumOn = await premiumEnabled();
+  return rows.map((row) => mapPfpCard(row, premiumOn, kind));
+}
+
 export async function fetchCategories(): Promise<Category[]> {
   const sql = await getSql();
   type CatRow = {
