@@ -25,6 +25,7 @@ import {
   fetchSimilarCards,
   fetchCollectionNeighbors,
   fetchSimilarPfpCards,
+  fetchMatchingKindCards,
   fetchSitemapEntries,
   lookupPfpRef,
   lookupWallpaperRef,
@@ -560,7 +561,7 @@ export const getWallpaper = createServerFn({ method: "GET" })
     const device = detail.deviceType === "tablet" ? "tablet" : "phone";
     const none: WallpaperCard[] = [];
     const noNeighbors = { previous: null, next: null };
-    const [categoryPool, relatedPool, neighbors] = await Promise.all([
+    const [categoryPool, relatedPool, neighbors, matchingPfps, matchingBanners] = await Promise.all([
       settle(
         "detail:category",
         fetchCardList(context.userId, { order: "trending", limit: 24, categoryId: detail.categoryId, device }),
@@ -579,6 +580,8 @@ export const getWallpaper = createServerFn({ method: "GET" })
           )
         : Promise.resolve(none),
       settle("detail:neighbors", fetchCollectionNeighbors(context.userId, detail), noNeighbors),
+      settle("detail:look-pfp", fetchMatchingKindCards(detail, "pfp", 4), none),
+      settle("detail:look-banner", fetchMatchingKindCards(detail, "banner", 2), none),
     ]);
     const sections = buildRelatedSections({
       currentId: detail.id,
@@ -596,6 +599,8 @@ export const getWallpaper = createServerFn({ method: "GET" })
       relatedCategories: relatedCategories.map(({ name, slug }) => ({ name, slug })),
       // Previous/next in the same collection, newest first.
       neighbors,
+      // "Complete the look": matching profile pictures and TikTok banners.
+      look: { pfps: matchingPfps, banners: matchingBanners },
       status: "ok" as const,
       canonicalSlug: canonical,
     };

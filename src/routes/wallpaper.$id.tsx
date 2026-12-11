@@ -6,6 +6,7 @@ import { trackEvent } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 import { showActionToast } from "@/components/action-toast";
 import { Breadcrumbs } from "@/components/breadcrumbs";
+import { CompleteTheLook } from "@/components/complete-the-look";
 import { DevicePreview, type PreviewMode } from "@/components/device-preview";
 import { DownloadSheet } from "@/components/download-sheet";
 import { DownloadSizeList, DownloadSizePicker } from "@/components/download-sizes";
@@ -118,6 +119,7 @@ type DetailPayload = {
   relatedWallpapers?: WallpaperCard[];
   relatedCategories?: Array<{ name: string; slug: string }>;
   neighbors?: { previous: WallpaperCard | null; next: WallpaperCard | null };
+  look?: { pfps: WallpaperCard[]; banners: WallpaperCard[] };
 };
 
 /** Keys typed into a field should never flip to another wallpaper. */
@@ -374,6 +376,7 @@ function DetailsPage() {
   const quality = qualityLabel(wallpaper.width, wallpaper.height);
   const hasDimensions = wallpaper.width > 0 && wallpaper.height > 0;
   const relatedCategories = initial.relatedCategories ?? [];
+  const look = initial.look;
 
   const info: Array<{ label: string; value: ReactNode }> = [
     ...(hasDimensions
@@ -735,6 +738,12 @@ function DetailsPage() {
           </section>
         </div>
       </div>
+
+      <CompleteTheLook
+        wallpaper={wallpaper}
+        pfps={look?.pfps ?? []}
+        banners={look?.banners ?? []}
+      />
 
       {sections.similar.length > 0 ? (
         <BrowseSection

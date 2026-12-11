@@ -54,6 +54,7 @@ const PLACEMENT_LABELS: Record<string, string> = {
   header: "Homepage header",
   download_sheet: "After a download",
   footer_fourthwall: "Site footer",
+  complete_the_look: "Complete the look (wallpaper page)",
 };
 
 const DEVICE_LABELS: Record<string, string> = {
