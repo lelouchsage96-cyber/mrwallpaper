@@ -174,9 +174,10 @@ function HomePage() {
           <span className="font-display text-xl text-fg max-[359px]:sr-only">{brand.name}</span>
         </a>
         <div className="flex items-center gap-1.5 sm:gap-2">
+          {/* Phones: the "TikTok banners" chip below the hero already links here. */}
           <a
             href="/banners"
-            className="grid h-11 place-items-center rounded-full bg-elevated px-3.5 text-sm text-fg transition-colors hover:bg-surface sm:px-4"
+            className="hidden h-11 place-items-center rounded-full bg-elevated px-4 text-sm text-fg transition-colors hover:bg-surface sm:grid"
           >
             Banners
           </a>
@@ -254,12 +255,6 @@ function HomePage() {
             >
               Browse all wallpapers
               <ArrowRight className="size-4" aria-hidden="true" />
-            </a>
-            <a
-              href="/wallpapers/iphone"
-              className="inline-flex h-11 items-center rounded-full bg-elevated px-5 text-sm text-fg transition-colors hover:bg-surface"
-            >
-              iPhone wallpapers
             </a>
           </div>
         </div>
@@ -385,7 +380,7 @@ function HomePage() {
             linkLabel="All categories"
           />
           <ol className="grid grid-cols-2 gap-2 lg:grid-cols-3">
-            {popularCategories.map(({ category, wallpaperCount }, index) => {
+            {popularCategories.map(({ category, wallpaperCount }) => {
               const cover = displayImage(category.coverUrl || categoryPreview(category.slug), 1080, 85);
               return (
                 <li key={category.id}>
@@ -403,10 +398,6 @@ function HomePage() {
                       />
                     </div>
                     <div className="absolute inset-0 bg-gradient-to-t from-bg via-transparent to-transparent" aria-hidden="true" />
-                    <span className="absolute left-2 top-2 grid size-7 place-items-center sm:left-3 sm:top-3 sm:size-8 rounded-full bg-bg/70 text-xs font-semibold text-on-photo backdrop-blur-sm">
-                      <span className="sr-only">Rank </span>
-                      {index + 1}
-                    </span>
                     <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 p-3 sm:p-4">
                       <div className="min-w-0">
                         <span className="sr-only">{category.description}</span>
