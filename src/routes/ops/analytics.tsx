@@ -3,6 +3,7 @@ import {
   Download,
   ExternalLink,
   Heart,
+  PenLine,
   Search,
   SearchX,
   Share2,
@@ -55,6 +56,20 @@ const PLACEMENT_LABELS: Record<string, string> = {
   download_sheet: "After a download",
   footer_fourthwall: "Site footer",
   complete_the_look: "Complete the look (wallpaper page)",
+};
+
+const MAKER_MODE_LABELS: Record<string, string> = {
+  verse: "Bible verse",
+  quote: "Quote",
+  name: "Name",
+};
+
+const MAKER_ENTRY_LABELS: Record<string, string> = {
+  direct: "Direct or a shared link",
+  wallpaper_page: "Card on a wallpaper page",
+  home: "Home page tile",
+  download_sheet: "After a download",
+  footer: "Site footer",
 };
 
 const DEVICE_LABELS: Record<string, string> = {
@@ -295,6 +310,36 @@ function OpsAnalyticsPage() {
                 rows={data.shopClicksByPlacement.map((r) => ({ label: PLACEMENT_LABELS[r.placement] ?? r.placement, value: r.clicks }))}
                 unit="clicks"
                 empty="Shop clicks are counted here from this release on."
+              />
+            </section>
+          </div>
+
+          <div className="grid gap-5 lg:grid-cols-2">
+            <section className="rounded-xl bg-elevated p-5 shadow-[var(--shadow-border)]">
+              <div className="flex items-center gap-2">
+                <PenLine className="size-4 text-muted" />
+                <p className="text-xs font-medium tracking-widest text-subtle uppercase">Wallpaper maker</p>
+              </div>
+              <h2 className="mt-1 font-display text-2xl text-fg">
+                {data.makerDownloads.total.toLocaleString()} made with “Make your own”
+              </h2>
+              <BarList
+                rows={data.makerDownloads.byMode.map((r) => ({ label: MAKER_MODE_LABELS[r.mode] ?? r.mode, value: r.downloads }))}
+                unit="↓"
+                empty="Wallpapers made at /create will be counted here."
+              />
+            </section>
+
+            <section className="rounded-xl bg-elevated p-5 shadow-[var(--shadow-border)]">
+              <div className="flex items-center gap-2">
+                <PenLine className="size-4 text-muted" />
+                <p className="text-xs font-medium tracking-widest text-subtle uppercase">Wallpaper maker</p>
+              </div>
+              <h2 className="mt-1 font-display text-2xl text-fg">Which link brought makers in</h2>
+              <BarList
+                rows={data.makerDownloads.byEntry.map((r) => ({ label: MAKER_ENTRY_LABELS[r.entry] ?? r.entry, value: r.downloads }))}
+                unit="↓"
+                empty="Shows which promo link led to each wallpaper made."
               />
             </section>
           </div>

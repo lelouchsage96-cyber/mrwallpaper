@@ -11,6 +11,7 @@ import { pageHead } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 import {
   drawWallpaper,
+  isMakerMode,
   MAKER_BACKGROUNDS,
   MAKER_FONTS,
   MAKER_INKS,
@@ -22,7 +23,15 @@ import {
   type MakerPosition,
 } from "@/lib/wallpaper-maker";
 
+/** Promo links open the page on a mode and say where they were (`from`), so
+ * the admin panel can show which link leads to wallpapers being made. */
+type CreateSearch = { mode?: MakerMode; from?: string };
+
 export const Route = createFileRoute("/create")({
+  validateSearch: (search: Record<string, unknown>): CreateSearch => ({
+    mode: isMakerMode(search.mode) ? search.mode : undefined,
+    from: typeof search.from === "string" && /^[a-z_]{1,24}$/.test(search.from) ? search.from : undefined,
+  }),
   headers: () => publicDocumentHeaders(),
   head: () =>
     pageHead({
@@ -56,7 +65,8 @@ function defaultScreenId(): string {
 }
 
 function CreatePage() {
-  const [mode, setMode] = useState<MakerMode>("verse");
+  const search = Route.useSearch();
+  const [mode, setMode] = useState<MakerMode>(search.mode ?? "verse");
   const [verse, setVerse] = useState(VERSE_PRESETS[0]!);
   const [quote, setQuote] = useState(QUOTE_PRESETS[0]!);
   const [name, setName] = useState("");
@@ -163,7 +173,7 @@ function CreatePage() {
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
       if (!blob) return;
       const filename = `mrwallpaper-${mode}-${screen.width}x${screen.height}.png`;
-      trackEvent("maker_download", { source: mode, metadata: { screen: screen.id, font: font.id, background: background.id } });
+      trackEvent("maker_download", { source: mode, metadata: { screen: screen.id, font: font.id, background: background.id, from: search.from ?? "direct" } });
       // Phones save to Photos from the share sheet; a plain download lands in Files.
       const file = new File([blob], filename, { type: "image/png" });
       const touch = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;

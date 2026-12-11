@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fitText, isLight, MAKER_SCREENS, wrapText } from "./wallpaper-maker.ts";
+import { fitText, isLight, MAKER_SCREENS, makerModeFor, wrapText } from "./wallpaper-maker.ts";
 
 // One unit per character, so widths are easy to reason about.
 const measure = (line: string) => line.length;
@@ -43,4 +43,11 @@ test("isLight tells light inks from dark ones", () => {
 
 test("every screen preset is portrait", () => {
   assert.ok(MAKER_SCREENS.every((screen) => screen.height > screen.width));
+});
+
+test("makerModeFor suggests a verse for faith wallpapers and a quote for motivational ones", () => {
+  assert.equal(makerModeFor({ categorySlug: "bible-verse", tags: [] }), "verse");
+  assert.equal(makerModeFor({ categorySlug: "aesthetic", tags: ["Jesus", "pink"] }), "verse");
+  assert.equal(makerModeFor({ categorySlug: "motivational-quotes", tags: [] }), "quote");
+  assert.equal(makerModeFor({ categorySlug: "anime", tags: ["cat", "night"] }), null);
 });

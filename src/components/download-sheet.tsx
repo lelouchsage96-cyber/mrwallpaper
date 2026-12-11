@@ -10,6 +10,7 @@ import { injectLiveJpeg, injectLiveMov, liveAssetId, zipStore } from "@/lib/live
 import { requestDownload } from "@/lib/server/api";
 import type { DeviceType } from "@/lib/device";
 import { coverCrop, fitsWithoutUpscale, sizedFilename, type DownloadSize } from "@/lib/download-sizes";
+import { MakerPromoLine } from "@/components/maker-promo";
 
 type DownloadFile = { data: Uint8Array; filename: string; mime: string };
 
@@ -671,6 +672,8 @@ export function DownloadSheet({
             <span className="sr-only">(opens in a new tab)</span>
           </a>
         ) : null}
+
+        {showSupport && variant === "wallpaper" ? <MakerPromoLine /> : null}
 
         {showSupport ? (
           <p className="mt-4 border-t border-border pt-4 text-center text-xs text-subtle">

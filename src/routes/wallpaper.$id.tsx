@@ -8,6 +8,8 @@ import { showActionToast } from "@/components/action-toast";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { CompleteTheLook } from "@/components/complete-the-look";
 import { DevicePreview, type PreviewMode } from "@/components/device-preview";
+import { MakerPromoCard } from "@/components/maker-promo";
+import { makerModeFor } from "@/lib/wallpaper-maker";
 import { DownloadSheet } from "@/components/download-sheet";
 import { DownloadSizeList, DownloadSizePicker } from "@/components/download-sizes";
 import { EmptyState } from "@/components/empty-state";
@@ -376,6 +378,8 @@ function DetailsPage() {
   const quality = qualityLabel(wallpaper.width, wallpaper.height);
   const hasDimensions = wallpaper.width > 0 && wallpaper.height > 0;
   const relatedCategories = initial.relatedCategories ?? [];
+  const makerModeRaw = makerModeFor(wallpaper);
+  const makerMode = makerModeRaw === "verse" || makerModeRaw === "quote" ? makerModeRaw : null;
   const look = initial.look;
 
   const info: Array<{ label: string; value: ReactNode }> = [
@@ -631,6 +635,8 @@ function DetailsPage() {
               <h2 id="download-heading" className="sr-only">Download</h2>
             )}
           </section>
+
+          {makerMode ? <MakerPromoCard mode={makerMode} /> : null}
 
           <section className="mt-4 border-t border-border pt-3 lg:mt-8 lg:pt-6" aria-labelledby="info-heading">
             <h2 id="info-heading" className="text-sm font-medium text-fg">
