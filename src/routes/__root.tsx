@@ -28,7 +28,7 @@ export const Route = createRootRoute({
     const meta = [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { name: "theme-color", content: "#0a0a0b" },
+      { name: "theme-color", content: "#0b0a10" },
       { name: "application-name", content: "MrWallpaper" },
       { name: "p:domain_verify", content: "32373938e8bff82b92f68399186a6b17" },
       { name: "mobile-web-app-capable", content: "yes" },
