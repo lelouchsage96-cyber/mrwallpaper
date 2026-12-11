@@ -44,7 +44,7 @@ function AnalogClock({ now, className }: { now: Date | null; className?: string 
 function CalendarFace({ now }: { now: Date | null }) {
   const d = now ?? new Date(2000, 7, 26);
   return (
-    <span className="mw-app-icon mw-app-cal">
+    <span className="mw-app-icon mw-app-cal" data-tone="white">
       <span className="mw-cal-month">
         {d.toLocaleDateString(undefined, { month: "short" }).toUpperCase()}
       </span>
@@ -113,8 +113,25 @@ function HomeApp({
   );
 }
 
-function GlassIcon({ children }: { children: ReactNode }) {
-  return <span className="mw-app-icon">{children}</span>;
+type IconTone =
+  | "white"
+  | "safari"
+  | "green"
+  | "blue"
+  | "music"
+  | "gray"
+  | "camera"
+  | "black"
+  | "maps"
+  | "weather"
+  | "notes";
+
+function GlassIcon({ children, tone }: { children: ReactNode; tone?: IconTone }) {
+  return (
+    <span className="mw-app-icon" data-tone={tone}>
+      {children}
+    </span>
+  );
 }
 
 export function DevicePreview({
@@ -226,8 +243,8 @@ export function DevicePreview({
               {plate}
               {mode === "lock" ? (
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center text-on-photo">
-                  <p className="mt-[7%] text-[clamp(10px,1.6vw,14px)] font-medium tracking-wide">{date}</p>
-                  <p className="font-sans text-[clamp(40px,8vw,84px)] font-light leading-none tracking-tight tabular-nums">
+                  <p className="mw-lock-date mt-[7%] text-[clamp(10px,1.6vw,14px)]">{date}</p>
+                  <p className="mw-lock-clock font-sans text-[clamp(40px,8vw,84px)] leading-none tabular-nums">
                     {time}
                   </p>
                   <span className="mt-auto mb-[6%] size-[clamp(22px,4vw,36px)] rounded-full bg-white/25 ring-1 ring-white/30 backdrop-blur-md" />
@@ -249,19 +266,19 @@ export function DevicePreview({
                   </div>
                   <div className="mt-auto mb-[2.5%] flex justify-center">
                     <div className="flex origin-bottom scale-[0.72] items-center gap-2 rounded-[20px] bg-white/15 p-2 ring-1 ring-white/20 backdrop-blur-xl sm:scale-90">
-                      <GlassIcon>
+                      <GlassIcon tone="safari">
                         <SafariGlyph />
                       </GlassIcon>
-                      <GlassIcon>
+                      <GlassIcon tone="blue">
                         <Mail className="size-5" fill="currentColor" strokeWidth={1.6} />
                       </GlassIcon>
-                      <GlassIcon>
+                      <GlassIcon tone="white">
                         <PhotosGlyph />
                       </GlassIcon>
-                      <GlassIcon>
+                      <GlassIcon tone="music">
                         <Music2 className="size-5" fill="currentColor" strokeWidth={1.6} />
                       </GlassIcon>
-                      <GlassIcon>
+                      <GlassIcon tone="gray">
                         <Settings className="size-5" strokeWidth={1.8} />
                       </GlassIcon>
                     </div>
@@ -303,10 +320,10 @@ export function DevicePreview({
                 )}
                 aria-hidden={mode !== "lock"}
               >
-                <p className="mt-10 text-center text-sm font-medium tracking-wide text-on-photo">
+                <p className="mw-lock-date mt-10 text-center text-sm text-on-photo">
                   {date}
                 </p>
-                <p className="mt-1 text-center font-sans text-6xl font-light leading-none tracking-tight text-on-photo tabular-nums sm:text-7xl">
+                <p className="mw-lock-clock mt-1 text-center font-sans text-6xl leading-none text-on-photo tabular-nums sm:text-7xl">
                   {time}
                 </p>
                 <div className="mt-auto flex flex-col items-center gap-4 pb-3">
@@ -331,16 +348,16 @@ export function DevicePreview({
                 </div>
                 <div className="relative mt-auto flex flex-col items-center gap-2.5 pb-3">
                   <div className="mw-dock">
-                    <GlassIcon>
+                    <GlassIcon tone="safari">
                       <SafariGlyph />
                     </GlassIcon>
-                    <GlassIcon>
+                    <GlassIcon tone="blue">
                       <Mail className="size-5" fill="currentColor" strokeWidth={1.6} />
                     </GlassIcon>
-                    <GlassIcon>
+                    <GlassIcon tone="white">
                       <PhotosGlyph />
                     </GlassIcon>
-                    <GlassIcon>
+                    <GlassIcon tone="music">
                       <Music2 className="size-5" fill="currentColor" strokeWidth={1.6} />
                     </GlassIcon>
                   </div>
@@ -420,18 +437,18 @@ export function DevicePreview({
               )}
               aria-hidden={mode !== "lock"}
             >
-              <p className="mt-14 whitespace-nowrap px-3 text-center text-sm font-medium tracking-wide text-on-photo">
+              <p className="mw-lock-date mt-14 whitespace-nowrap px-3 text-center text-sm text-on-photo">
                 {date}
               </p>
-              <p className="mt-1 whitespace-nowrap text-center font-sans text-7xl font-light leading-none tracking-tight text-on-photo tabular-nums sm:text-8xl">
+              <p className="mw-lock-clock mt-1 whitespace-nowrap text-center font-sans text-7xl leading-none text-on-photo tabular-nums sm:text-8xl">
                 {time}
               </p>
               <div className="mt-auto flex flex-col items-center gap-5 pb-3">
                 <div className="flex w-full justify-between px-8">
-                  <span className="grid size-12 place-items-center rounded-full bg-on-photo/20 text-on-photo backdrop-blur-md">
+                  <span className="mw-lock-btn size-12 rounded-full">
                     <Flashlight className="size-5" strokeWidth={1.6} />
                   </span>
-                  <span className="grid size-12 place-items-center rounded-full bg-on-photo/20 text-on-photo backdrop-blur-md">
+                  <span className="mw-lock-btn size-12 rounded-full">
                     <Camera className="size-5" strokeWidth={1.6} />
                   </span>
                 </div>
@@ -478,38 +495,38 @@ export function DevicePreview({
                   <CalendarFace now={now} />
                 </HomeApp>
                 <HomeApp label="Photos">
-                  <GlassIcon>
+                  <GlassIcon tone="white">
                     <PhotosGlyph />
                   </GlassIcon>
                 </HomeApp>
                 <HomeApp label="Camera">
-                  <GlassIcon>
+                  <GlassIcon tone="camera">
                     <Camera className="size-5" fill="currentColor" strokeWidth={1.6} />
                   </GlassIcon>
                 </HomeApp>
                 <HomeApp label="Clock">
-                  <GlassIcon>
+                  <GlassIcon tone="black">
                     <AnalogClock now={now} />
                   </GlassIcon>
                 </HomeApp>
                 <HomeApp label="Maps">
-                  <GlassIcon>
+                  <GlassIcon tone="maps">
                     <Map className="size-5" fill="currentColor" strokeWidth={1.6} />
                   </GlassIcon>
                 </HomeApp>
                 <HomeApp label="Weather">
-                  <GlassIcon>
+                  <GlassIcon tone="weather">
                     <Sun className="size-5" fill="currentColor" strokeWidth={1.6} />
                   </GlassIcon>
                 </HomeApp>
                 <HomeApp label="Notes">
-                  <GlassIcon>
-                    <FileText className="size-5" fill="currentColor" strokeWidth={1.6} />
+                  <GlassIcon tone="notes">
+                    <FileText className="size-5" strokeWidth={1.8} />
                   </GlassIcon>
                 </HomeApp>
                 <HomeApp label="Settings">
-                  <GlassIcon>
-                    <Settings className="size-5" fill="currentColor" strokeWidth={1.6} />
+                  <GlassIcon tone="gray">
+                    <Settings className="size-5" strokeWidth={1.9} />
                   </GlassIcon>
                 </HomeApp>
               </div>
@@ -520,16 +537,16 @@ export function DevicePreview({
                   <span className="size-1.5 rounded-full bg-on-photo/35" />
                 </span>
                 <div className="mw-dock">
-                  <GlassIcon>
+                  <GlassIcon tone="green">
                     <Phone className="size-5" fill="currentColor" strokeWidth={1.4} />
                   </GlassIcon>
-                  <GlassIcon>
+                  <GlassIcon tone="blue">
                     <Mail className="size-5" fill="currentColor" strokeWidth={1.6} />
                   </GlassIcon>
-                  <GlassIcon>
+                  <GlassIcon tone="safari">
                     <SafariGlyph />
                   </GlassIcon>
-                  <GlassIcon>
+                  <GlassIcon tone="music">
                     <Music2 className="size-5" fill="currentColor" strokeWidth={1.6} />
                   </GlassIcon>
                 </div>
