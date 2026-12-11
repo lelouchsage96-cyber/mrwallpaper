@@ -261,3 +261,25 @@ export const QUOTE_PRESETS: string[] = [
   "Be the energy you want to attract.",
   "Less perfection, more authenticity.",
 ];
+
+const VERSE_WORDS = /\b(bible|verse|verses|scripture|christian|jesus|christ|god|faith|psalm|prayer|gospel|church)\b/;
+const QUOTE_WORDS = /\b(quote|quotes|motivation|motivational|inspirational|inspiration|affirmation|affirmations|mindset|positive)\b/;
+
+/**
+ * The maker mode a wallpaper suggests, from its category and tags: verse for
+ * faith wallpapers, quote for motivational ones, null for everything else
+ * (where a "make your own" prompt would be out of place).
+ */
+export function makerModeFor(source: { categorySlug?: string; categoryName?: string; tags?: string[] }): MakerMode | null {
+  const text = [source.categorySlug ?? "", source.categoryName ?? "", ...(source.tags ?? [])]
+    .join(" ")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ");
+  if (VERSE_WORDS.test(text)) return "verse";
+  if (QUOTE_WORDS.test(text)) return "quote";
+  return null;
+}
+
+export function isMakerMode(value: unknown): value is MakerMode {
+  return value === "verse" || value === "quote" || value === "name";
+}

@@ -19,6 +19,7 @@ import { pageHead } from "@/lib/seo";
 import { discoveryCategoryOrder } from "@/lib/seo-discovery";
 import { readRecentlyViewed } from "@/lib/recently-viewed";
 import { cn } from "@/lib/utils";
+import { MakerPromoTile } from "@/components/maker-promo";
 
 const APP_HOME_TITLE = "Free HD & 4K Wallpapers for Phone & Tablet | MrWallpaper";
 const APP_HOME_DESCRIPTION = "Download free HD and 4K wallpapers for iPhone, Android, iPad and tablets. Explore aesthetic, motivational, Bible verse, anime, dark and more wallpapers.";
@@ -176,6 +177,8 @@ function HomePage() {
             <SectionHeader title={t.home.fresh} to="/app/explore" search={{ sort: "latest" }} />
             <WallpaperGrid items={homeDisplay.fresh} onFavorite={onFavorite} eager={2} mobileLimit={8} feature={data.wotd ? { id: data.wotd.id, label: "Wallpaper of the Day" } : undefined} />
           </section>
+
+          <MakerPromoTile />
 
           {recentlyViewed.length > 0 ? (
             <section>

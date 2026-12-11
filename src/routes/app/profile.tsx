@@ -119,9 +119,9 @@ function ProfilePage() {
         </div>
       </section>
 
-      {user ? (
-        <section className="mt-8 space-y-2">
-          <h2 className="font-display text-xl text-fg">{t.profile.settings}</h2>
+      <section className="mt-8 space-y-2">
+        <h2 className="font-display text-xl text-fg">{t.profile.settings}</h2>
+        {user ? (
           <Link
             to="/submit"
             className="flex items-center justify-between rounded-xl bg-elevated px-4 py-4"
@@ -132,37 +132,53 @@ function ProfilePage() {
             </span>
             <ChevronRight className="size-4 shrink-0 text-subtle" />
           </Link>
-          <Link
-            to="/app/taste"
-            className="flex items-center justify-between rounded-xl bg-elevated px-4 py-4"
-          >
-            <span>
-              <span className="block text-sm font-medium text-fg">{t.profile.taste}</span>
-              <span className="text-xs text-muted">{t.profile.tasteHint}</span>
-            </span>
-            <ChevronRight className="size-4 shrink-0 text-subtle" />
-          </Link>
-          <button
-            type="button"
-            onClick={async () => {
-              const next = !notifyOn;
-              setNotifyOn(next);
-              await updateNotificationPref({ data: { on: next } });
-            }}
-            className="flex min-h-12 w-full items-center justify-between rounded-xl bg-elevated px-4 text-left"
-          >
-            <span className="text-sm text-fg">{t.profile.notificationsOn}</span>
-            <span
-              className={cn(
-                "grid h-7 w-12 place-items-center rounded-full text-xs font-medium",
-                notifyOn ? "bg-fg text-bg" : "bg-surface text-muted",
-              )}
+        ) : null}
+        {/* The maker needs no account, so guests see this row too. */}
+        <Link
+          to="/create"
+          search={{ from: "profile" }}
+          className="flex items-center justify-between rounded-xl bg-elevated px-4 py-4"
+        >
+          <span>
+            <span className="block text-sm font-medium text-fg">Make your own wallpaper</span>
+            <span className="mt-0.5 block text-xs leading-snug text-muted">Put a Bible verse, a quote or your name on a background or your own photo.</span>
+          </span>
+          <ChevronRight className="size-4 shrink-0 text-subtle" />
+        </Link>
+        {user ? (
+          <>
+            <Link
+              to="/app/taste"
+              className="flex items-center justify-between rounded-xl bg-elevated px-4 py-4"
             >
-              {notifyOn ? t.ops.on : t.ops.off}
-            </span>
-          </button>
-        </section>
-      ) : null}
+              <span>
+                <span className="block text-sm font-medium text-fg">{t.profile.taste}</span>
+                <span className="text-xs text-muted">{t.profile.tasteHint}</span>
+              </span>
+              <ChevronRight className="size-4 shrink-0 text-subtle" />
+            </Link>
+            <button
+              type="button"
+              onClick={async () => {
+                const next = !notifyOn;
+                setNotifyOn(next);
+                await updateNotificationPref({ data: { on: next } });
+              }}
+              className="flex min-h-12 w-full items-center justify-between rounded-xl bg-elevated px-4 text-left"
+            >
+              <span className="text-sm text-fg">{t.profile.notificationsOn}</span>
+              <span
+                className={cn(
+                  "grid h-7 w-12 place-items-center rounded-full text-xs font-medium",
+                  notifyOn ? "bg-fg text-bg" : "bg-surface text-muted",
+                )}
+              >
+                {notifyOn ? t.ops.on : t.ops.off}
+              </span>
+            </button>
+          </>
+        ) : null}
+      </section>
 
       {user && showOps ? (
         <section className="mt-8">

@@ -46,7 +46,20 @@ export type AnalyticsOverview = {
   downloadDevices: Array<{ device: string; downloads: number }>;
   /** Shop clicks by placement (header, download_sheet, footer_fourthwall). */
   shopClicksByPlacement: Array<{ placement: string; clicks: number }>;
+  /** Wallpapers made with /create: total, by kind (verse, quote, name), and by
+   * which link brought the visitor there (the page's `from` parameter). */
+  makerDownloads: {
+    total: number;
+    byMode: Array<{ mode: string; downloads: number }>;
+    byEntry: Array<{ entry: string; downloads: number }>;
+  };
 };
+
+function tally<K extends string>(rows: Array<Record<K, string> & { downloads: number }>, key: K) {
+  const counts = new Map<string, number>();
+  for (const row of rows) counts.set(row[key], (counts.get(row[key]) ?? 0) + (Number(row.downloads) || 0));
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+}
 
 export const getOpsAnalytics = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
@@ -67,6 +80,7 @@ export const getOpsAnalytics = createServerFn({ method: "GET" })
       sourceRows,
       deviceRows,
       shopRows,
+      makerRows,
     ] = await Promise.all([
       sql.query<{
         downloads: number;
@@ -160,6 +174,15 @@ export const getOpsAnalytics = createServerFn({ method: "GET" })
          group by 1 order by clicks desc`,
         params,
       ),
+      sql.query<{ mode: string; entry: string; downloads: number }>(
+        `select coalesce(nullif(source, ''), 'unknown') as mode,
+                coalesce(nullif(metadata->>'from', ''), 'direct') as entry,
+                count(*)::int as downloads
+         from analytics_events
+         where ${windowSql} and event_name = 'maker_download'
+         group by 1, 2`,
+        params,
+      ),
     ]);
 
     const m = metricRows[0];
@@ -200,5 +223,10 @@ export const getOpsAnalytics = createServerFn({ method: "GET" })
       downloadSources: sourceRows.map((r) => ({ source: r.source, downloads: Number(r.downloads) || 0 })),
       downloadDevices: deviceRows.map((r) => ({ device: r.device, downloads: Number(r.downloads) || 0 })),
       shopClicksByPlacement: shopRows.map((r) => ({ placement: r.placement, clicks: Number(r.clicks) || 0 })),
+      makerDownloads: {
+        total: makerRows.reduce((sum, r) => sum + (Number(r.downloads) || 0), 0),
+        byMode: tally(makerRows, "mode").map(([mode, downloads]) => ({ mode, downloads })),
+        byEntry: tally(makerRows, "entry").map(([entry, downloads]) => ({ entry, downloads })),
+      },
     };
   });

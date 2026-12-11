@@ -48,7 +48,7 @@ export function SiteFooter({ faqHref = "/faq" }: { faqHref?: string }) {
             <a href={faqHref} className={footerLinkClass}>FAQ</a>
             <a href="/pfps" className={footerLinkClass}>PFPs</a>
             <a href="/banners" className={footerLinkClass}>TikTok banners</a>
-            <a href="/create" className={footerLinkClass}>Make your own</a>
+            <a href="/create?from=footer" className={footerLinkClass}>Make your own</a>
           </span>
 
           <span className="flex flex-wrap gap-x-5 gap-y-0 sm:border-l sm:border-border sm:px-4">
