@@ -6,17 +6,20 @@
  * `src/lib/public-documents.ts`), so the document never carries a visitor's
  * state and the CDN may hold one copy for all of them.
  *
- * A day at the edge, then up to a week of stale-while-revalidate: a crawler
- * sweeping ~1,500 catalog URLs is answered by the CDN rather than by a function,
- * so it no longer wakes Postgres once an hour per page. Publishing or editing
+ * A week at the edge, then up to 30 days of stale-while-revalidate: a crawler
+ * sweeping ~1,500 catalog URLs is answered by the CDN rather than by a function.
+ * Every function run that lands on a fresh instance restores the catalog
+ * snapshot (about 2.5 s of CPU), which used up the Hobby plan's 4 hours of
+ * Active CPU in December 2026 with a one-day edge cache. Publishing or editing
  * content invalidates every response tagged `PUBLIC_CACHE_TAG`
- * (`src/lib/server/public-cache.ts`), so updates do not wait for the day to pass.
+ * (`src/lib/server/public-cache.ts`), so updates do not wait for the week to
+ * pass; only download counts and trending order can lag by up to a week.
  *
  * Only send these headers from a route after adding its path to
  * `isPublicCatalogPath`. Caching a document that was rendered with a session
  * would put one visitor's favourites in front of everybody else.
  */
-export const PUBLIC_EDGE_CACHE = "max-age=86400, stale-while-revalidate=604800";
+export const PUBLIC_EDGE_CACHE = "max-age=604800, stale-while-revalidate=2592000";
 
 /**
  * What browsers (and any cache other than Vercel's) see: always check back.

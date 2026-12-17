@@ -144,7 +144,7 @@ function cachedPublicRead<T>(key: string, ttlMs: number, load: () => Promise<T>)
 /**
  * Public catalog reads only change when the catalog changes, which happens when
  * an admin publishes — not on a visitor's request. Hold them for an hour in the
- * instance, matching the `s-maxage` on the routes that render them, so a crawler
+ * instance (the edge holds the rendered pages longer), so a crawler
  * sweeping thousands of URLs cannot keep waking Postgres.
  *
  * Failures are never stored: `cachedPublicRead` drops a rejected entry, so an
