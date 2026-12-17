@@ -4,16 +4,17 @@ import { createHash } from "node:crypto";
  * Pretty public names can point at a replacement asset; media IDs are versioned.
  *
  * The unversioned values matter for compute: every `/media/<slug>-thumb.jpg`
- * miss used to resolve its target with a database read. An hour in the browser
- * and a day at the edge, with a week of stale serving, keeps that off Postgres.
- * Replacing a published image therefore takes up to a day to roll over for a
- * visitor who has already seen it.
+ * miss resolves its target with a database read, and on a fresh instance that
+ * read first restores the catalog snapshot (about 2.5 s of CPU) just to answer
+ * with a redirect. An hour in the browser and a week at the edge, with 30 days
+ * of stale serving, keeps that rare. Replacing a published image therefore
+ * takes up to a week to roll over for a visitor who has already seen it.
  */
 export function mediaCacheHeaders(versioned = false): Record<string, string> {
   const browser = versioned ? "public, max-age=31536000, immutable" : "public, max-age=3600";
   const edge = versioned
     ? "public, s-maxage=31536000"
-    : "public, s-maxage=86400, stale-while-revalidate=604800";
+    : "public, s-maxage=604800, stale-while-revalidate=2592000";
   return {
     "Cache-Control": browser,
     "CDN-Cache-Control": edge,
