@@ -6,7 +6,8 @@ import { bearer, genericOAuth } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { getCookie } from "@tanstack/react-start/server";
 import { randomBytes } from "node:crypto";
-import { Pool } from "pg";
+import { Client, Pool } from "pg";
+import { PostgresDialect } from "kysely";
 import { ensureDbReady, getPglite, normalizeDatabaseUrl } from "../db";
 import { emailAndPasswordEnabled } from "./email-password";
 import { GATE_PROVIDER_ID, gateIdentitySessions } from "./gate-session.server";
@@ -82,7 +83,45 @@ const grokAuthorizationUrl = `${issuerBase}/api/auth/oauth2/authorize`;
 const grokTokenUrl = `${issuerBase}/api/auth/oauth2/token`;
 const grokUserInfoUrl = `${issuerBase}/api/auth/oauth2/userinfo`;
 
-const database = databaseUrl
+const onWorkers = typeof __DEPLOY_TARGET__ !== "undefined" && __DEPLOY_TARGET__ === "cloudflare";
+
+/**
+ * On Cloudflare Workers a socket can't outlive the request that opened it, so
+ * each auth query gets its own short-lived client through Hyperdrive (which
+ * does the real pooling). Shaped like a pg Pool for Kysely's PostgresDialect.
+ */
+async function workersConnectionString(): Promise<string> {
+  try {
+    const { env: cfEnv } = (await import(/* @vite-ignore */ "cloudflare:workers")) as {
+      env: { HYPERDRIVE?: { connectionString: string } };
+    };
+    if (cfEnv.HYPERDRIVE?.connectionString) return cfEnv.HYPERDRIVE.connectionString;
+  } catch {
+    // Not on Workers: fall back to DATABASE_URL.
+  }
+  if (databaseUrl) return databaseUrl;
+  throw new Error("No HYPERDRIVE binding or DATABASE_URL on this Worker");
+}
+
+const workersPool = {
+  async connect() {
+    const client = new Client({
+      connectionString: await workersConnectionString(),
+      connectionTimeoutMillis: 10_000,
+    });
+    await client.connect();
+    return Object.assign(client, {
+      release: () => {
+        client.end().catch(() => {});
+      },
+    });
+  },
+  async end() {},
+};
+
+const database = onWorkers
+  ? { dialect: new PostgresDialect({ pool: workersPool }), type: "postgres" as const }
+  : databaseUrl
   ? new Pool({
       connectionString: databaseUrl,
       // Keep auth lightweight on serverless/Neon Free. The pg default is 10
