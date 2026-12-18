@@ -9,6 +9,7 @@ import {
   Inbox,
   SearchX,
   Users,
+  Eye,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { DownloadChart } from "@/components/ops/download-chart";
@@ -16,7 +17,7 @@ import { StatCard } from "@/components/ops/stat-card";
 import { OpsThumb } from "@/components/ops/thumb";
 import { ErrorState } from "@/components/empty-state";
 import { getOpsOverview } from "@/lib/server/ops";
-import { getOpsAnalytics } from "@/lib/server/ops-analytics";
+import { getOpsAnalytics, getOpsTodayStats, type TodayStats } from "@/lib/server/ops-analytics";
 import type { OpsOverview } from "@/lib/types";
 import { formatCount } from "@/lib/utils";
 
@@ -28,6 +29,8 @@ function OpsOverviewPage() {
   // Searches that found nothing: what visitors want but the catalog lacks.
   // Admin only; for moderators the request is refused and the card stays hidden.
   const [missedSearches, setMissedSearches] = useState<Array<{ query: string; searches: number }> | null>(null);
+  // Today's visitors and top wallpapers. Admin only; hidden if refused.
+  const [today, setToday] = useState<TodayStats | null>(null);
 
   function load() {
     setError(false);
@@ -35,6 +38,9 @@ function OpsOverviewPage() {
     void getOpsAnalytics({ data: { days: 30 } })
       .then((a) => setMissedSearches(a.missedSearches))
       .catch(() => setMissedSearches(null));
+    void getOpsTodayStats()
+      .then(setToday)
+      .catch(() => setToday(null));
   }
 
   useEffect(() => {
@@ -119,6 +125,8 @@ function OpsOverviewPage() {
           </Link>
         </div>
       </section>
+
+      {today ? <TodayBox stats={today} /> : null}
 
       <section className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <StatCard
@@ -223,5 +231,74 @@ function OpsOverviewPage() {
         )}
       </section>
     </div>
+  );
+}
+
+function TodayBox({ stats }: { stats: TodayStats }) {
+  const diff = stats.visitorsToday - stats.visitorsYesterday;
+  return (
+    <section className="relative overflow-hidden rounded-xl bg-elevated p-5 shadow-[var(--shadow-border)]">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-16 -right-16 size-48 rounded-full bg-[radial-gradient(circle,rgba(150,90,255,0.28),transparent_70%)]"
+      />
+      <div className="relative flex items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-medium tracking-widest text-subtle uppercase">Today</p>
+          <h2 className="mt-1 font-display text-2xl text-fg">Visitors and top wallpapers</h2>
+          <p className="mt-1 text-sm text-muted">Nepal time, counted without cookies or personal details.</p>
+        </div>
+        <Eye className="size-5 shrink-0 text-muted" />
+      </div>
+
+      <div className="relative mt-4 grid grid-cols-3 gap-2">
+        <div className="rounded-lg bg-surface p-4">
+          <p className="text-xs text-muted">Visitors today</p>
+          <p className="mt-1 font-display text-3xl tabular-nums text-fg">{formatCount(stats.visitorsToday)}</p>
+          {diff !== 0 ? (
+            <p className={diff > 0 ? "mt-1 text-xs tabular-nums text-success" : "mt-1 text-xs tabular-nums text-danger"}>
+              {diff > 0 ? "+" : ""}
+              {diff} vs yesterday
+            </p>
+          ) : (
+            <p className="mt-1 text-xs text-muted">Same as yesterday</p>
+          )}
+        </div>
+        <div className="rounded-lg bg-surface p-4">
+          <p className="text-xs text-muted">Yesterday</p>
+          <p className="mt-1 font-display text-3xl tabular-nums text-fg">{formatCount(stats.visitorsYesterday)}</p>
+          <p className="mt-1 text-xs text-muted">visitors</p>
+        </div>
+        <div className="rounded-lg bg-surface p-4">
+          <p className="text-xs text-muted">7-day average</p>
+          <p className="mt-1 font-display text-3xl tabular-nums text-fg">{formatCount(stats.visitorsWeekAverage)}</p>
+          <p className="mt-1 text-xs text-muted">a day</p>
+        </div>
+      </div>
+
+      <div className="relative mt-5">
+        <p className="text-sm font-medium text-fg">Top wallpapers today</p>
+        {stats.topToday.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">No downloads, saves or shares yet today.</p>
+        ) : (
+          <ol className="mt-2 divide-y divide-border overflow-hidden rounded-lg bg-surface">
+            {stats.topToday.map((w, i) => (
+              <li key={w.id} className="flex min-h-14 items-center gap-3 px-3 py-2">
+                <span className="w-5 text-center text-xs tabular-nums text-subtle">{i + 1}</span>
+                <OpsThumb src={w.thumbnailUrl} alt={w.title} id={w.id} size="sm" />
+                <Link to="/wallpaper/$id" params={{ id: w.slug }} className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium text-fg">{w.title}</span>
+                  <span className="text-xs tabular-nums text-muted">
+                    {formatCount(w.downloads)} downloads
+                    {w.saves ? ` · ${formatCount(w.saves)} saves` : ""}
+                    {w.shares ? ` · ${formatCount(w.shares)} shares` : ""}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    </section>
   );
 }

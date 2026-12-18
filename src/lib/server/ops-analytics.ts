@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql } from "@/lib/db";
+import { resolveOwnedThumb } from "@/lib/media";
 
 class ForbiddenError extends Error {
   readonly status = 403;
@@ -228,5 +229,77 @@ export const getOpsAnalytics = createServerFn({ method: "GET" })
         byMode: tally(makerRows, "mode").map(([mode, downloads]) => ({ mode, downloads })),
         byEntry: tally(makerRows, "entry").map(([entry, downloads]) => ({ entry, downloads })),
       },
+    };
+  });
+
+export type TodayStats = {
+  visitorsToday: number;
+  visitorsYesterday: number;
+  /** Average visitors per day over the 7 days before today. */
+  visitorsWeekAverage: number;
+  visitsToday: number;
+  downloadsToday: number;
+  topToday: Array<{ id: string; slug: string; title: string; thumbnailUrl: string; downloads: number; saves: number; shares: number }>;
+};
+
+/** Today's visitors and top wallpapers for the admin dashboard. Days follow
+ * Nepal time. Visitors are distinct anonymous browser ids that sent any event
+ * that day; every first page of a browser session sends one. */
+export const getOpsTodayStats = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }): Promise<TodayStats> => {
+    const sql = await requireAdmin(context.userId);
+    const tz = "Asia/Kathmandu";
+    const todayStart = `(date_trunc('day', now() at time zone $1) at time zone $1)`;
+    const [countRows, topRows] = await Promise.all([
+      sql.query<{ today: number; yesterday: number; week: number; visits: number; downloads: number }>(
+        `select
+           count(distinct coalesce(visitor_id, session_id)) filter (where occurred_at >= ${todayStart})::int as today,
+           count(distinct coalesce(visitor_id, session_id)) filter (
+             where occurred_at >= ${todayStart} - interval '1 day' and occurred_at < ${todayStart})::int as yesterday,
+           (select count(*)::int from (
+              select distinct (occurred_at at time zone $1)::date as d, coalesce(visitor_id, session_id) as v
+              from analytics_events
+              where occurred_at >= ${todayStart} - interval '7 days' and occurred_at < ${todayStart}
+                and coalesce(visitor_id, session_id) is not null) x) as week,
+           count(distinct session_id) filter (where occurred_at >= ${todayStart})::int as visits,
+           count(*) filter (where occurred_at >= ${todayStart} and event_name = 'download')::int as downloads
+         from analytics_events
+         where occurred_at >= ${todayStart} - interval '1 day'`,
+        [tz],
+      ),
+      sql.query<{ id: string; slug: string | null; title: string; thumbnail_url: string | null; downloads: number; saves: number; shares: number }>(
+        `select w.id, w.slug, w.title,
+                (select a.path from wallpaper_assets a
+                  where a.wallpaper_id = w.id and a.kind = 'thumbnail' limit 1) as thumbnail_url,
+                count(*) filter (where e.event_name = 'download')::int as downloads,
+                count(*) filter (where e.event_name = 'favorite_add')::int as saves,
+                count(*) filter (where e.event_name = 'share')::int as shares
+         from analytics_events e
+         join wallpapers w on w.id = e.wallpaper_id or w.slug = e.wallpaper_id
+         where e.occurred_at >= ${todayStart}
+           and e.event_name in ('download', 'favorite_add', 'share')
+         group by w.id, w.slug, w.title
+         order by downloads desc, saves desc, shares desc
+         limit 5`,
+        [tz],
+      ),
+    ]);
+    const c = countRows[0];
+    return {
+      visitorsToday: Number(c?.today) || 0,
+      visitorsYesterday: Number(c?.yesterday) || 0,
+      visitorsWeekAverage: Math.round((Number(c?.week) || 0) / 7),
+      visitsToday: Number(c?.visits) || 0,
+      downloadsToday: Number(c?.downloads) || 0,
+      topToday: topRows.map((r) => ({
+        id: r.id,
+        slug: r.slug || r.id,
+        title: r.title,
+        thumbnailUrl: resolveOwnedThumb(r.id, r.thumbnail_url, r.slug),
+        downloads: Number(r.downloads) || 0,
+        saves: Number(r.saves) || 0,
+        shares: Number(r.shares) || 0,
+      })),
     };
   });

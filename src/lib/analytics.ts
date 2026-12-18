@@ -45,6 +45,19 @@ const VISITOR_KEY = "mrwallpapers.analytics.visitor.v1";
 const SESSION_KEY = "mrwallpapers.analytics.session.v1";
 const SOURCE_KEY = "mrwallpapers.analytics.source.v1";
 const ATTRIBUTION_KEY = "mrwallpapers.analytics.attribution.v1";
+const VISIT_KEY = "mrwallpapers.analytics.visit.v1";
+
+/** True only for the first page of a browser session, so the admin visitor
+ * count costs one small database write per visit, not one per page. */
+function firstPageOfSession(): boolean {
+  try {
+    if (sessionStorage.getItem(VISIT_KEY)) return false;
+    sessionStorage.setItem(VISIT_KEY, "1");
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const FIRST_PARTY_DB_EVENTS = new Set<ClientAnalyticsEvent>([
   "download",
@@ -172,7 +185,8 @@ export function trackEvent(eventName: ClientAnalyticsEvent, data: EventData = {}
 
   // GA4 handles high-volume navigation. Postgres stores only sparse, high-signal
   // actions so routine browsing does not keep Neon awake.
-  if (FIRST_PARTY_DB_EVENTS.has(eventName)) {
+  const countsVisit = eventName === "page_view" && firstPageOfSession();
+  if (FIRST_PARTY_DB_EVENTS.has(eventName) || countsVisit) {
     try {
       const body = JSON.stringify(payload);
       if (typeof navigator.sendBeacon === "function") {
