@@ -7,6 +7,7 @@ import { WallpaperGrid, WallpaperGridSkeleton } from "@/components/wallpaper-gri
 import { InfiniteSentinel } from "@/components/lazy";
 import { trackEvent } from "@/lib/analytics";
 import { noindexHead } from "@/lib/seo";
+import { resolveExploreCategory } from "@/lib/explore-links";
 import { t } from "@/lib/i18n/en";
 import { getAppConfig } from "@/lib/server/api";
 import { getSearchMetaV2, searchWallpapersV2 } from "@/lib/server/search-v2";
@@ -31,14 +32,9 @@ const sortChips: { id: Sort; label: string }[] = [
   { id: "favorites", label: t.explore.sort.favorites },
 ];
 
-const quickDiscovery = [
-  { label: "Motivational", category: "motivational" },
-  { label: "Bible", category: "bible-verse" },
-  { label: "Aesthetic", category: "aesthetic" },
-  { label: "Dark", category: "dark" },
-  { label: "Anime", category: "anime" },
-  { label: "Cars", category: "cars" },
-] as const;
+// Quick category chips on mobile: the first categories in the catalogue's own
+// order, so they always use real slugs and follow the ops ordering.
+const QUICK_CATEGORY_COUNT = 6;
 
 const vibeChips = ["cute", "minimal", "calm", "faith", "discipline", "space"] as const;
 
@@ -78,6 +74,9 @@ function ExplorePage() {
   const [q, setQ] = useState(search.q ?? "");
   const [debounced, setDebounced] = useState(search.q ?? "");
   const [categories, setCategories] = useState<Category[]>([]);
+  // True once the category list has been fetched (or failed to). Until then a
+  // `?category=` value cannot be checked, so the grid waits for it.
+  const [categoriesReady, setCategoriesReady] = useState(false);
   const [popular, setPopular] = useState<string[]>([]);
   const [items, setItems] = useState<WallpaperCard[]>([]);
   const [offset, setOffset] = useState(0);
@@ -97,7 +96,13 @@ function ExplorePage() {
   const zeroTracked = useRef<string | null>(null);
   const access = search.access;
   const sort = search.sort ?? "trending";
-  const categorySlug = search.category;
+  // `?category=` is matched against the full category list (the same list as
+  // the dropdown). A match is used by its canonical slug; anything else falls
+  // back to all categories. If the list could not be loaded, the value is
+  // passed through as-is rather than silently dropped.
+  const resolvedCategory = useMemo(() => resolveExploreCategory(search.category, categories), [search.category, categories]);
+  const categorySlug = categories.length > 0 ? resolvedCategory?.slug : search.category;
+  const categoryPending = Boolean(search.category) && !categoriesReady;
   // Searching covers all devices by default; plain browsing shows phone
   // wallpapers. Only a device the visitor picked is kept in the URL.
   const defaultDevice: Device = debounced ? "all" : "phone";
@@ -116,7 +121,10 @@ function ExplorePage() {
       : undefined;
 
   useEffect(() => {
-    void getSearchMetaV2().then((meta) => { setCategories(meta.categories); setPopular(meta.popular); }).catch(() => undefined);
+    void getSearchMetaV2()
+      .then((meta) => { setCategories(meta.categories); setPopular(meta.popular); })
+      .catch(() => undefined)
+      .finally(() => setCategoriesReady(true));
     void getAppConfig().then((config) => {
       if (!config.featureFlags.premium_enabled && search.access) {
         void navigate({ to: "/app/explore", search: { q: search.q, category: search.category, sort: search.sort, device: search.device }, replace: true });
@@ -147,6 +155,14 @@ function ExplorePage() {
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = previous; };
   }, [filtersOpen]);
+
+  useEffect(() => {
+    // Bring the URL in line with what is shown: an unknown category is
+    // removed, and a loosely written one ("Bible Verses") becomes its slug.
+    if (!categoriesReady || categories.length === 0 || !search.category) return;
+    if (resolvedCategory?.slug === search.category) return;
+    setSearch({ q: search.q, category: resolvedCategory?.slug, access, sort: search.sort, device: search.device });
+  }, [categoriesReady, categories, search.category]);
 
   function setSearch(next: ExploreSearch) {
     void navigate({
@@ -221,7 +237,10 @@ function ExplorePage() {
     })();
   }
 
-  useEffect(() => { load(true); }, [debounced, access, sort, categorySlug, device]);
+  useEffect(() => {
+    if (categoryPending) return;
+    load(true);
+  }, [debounced, access, sort, categorySlug, device, categoryPending]);
   useEffect(() => {
     if (debounced === (search.q ?? "")) return;
     setSearch({ q: debounced || undefined, category: categorySlug, access, sort, device: search.device });
@@ -269,16 +288,16 @@ function ExplorePage() {
           className="mw-glass-button text-base sm:text-sm"
         />
 
-        {!q && !categorySlug ? (
+        {!q && !categorySlug && categories.length > 0 ? (
           <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {quickDiscovery.map((item) => (
+            {categories.slice(0, QUICK_CATEGORY_COUNT).map((category) => (
               <button
-                key={item.category}
+                key={category.id}
                 type="button"
-                onClick={() => setSearch({ category: item.category, access, sort, device: "phone" })}
+                onClick={() => setSearch({ category: category.slug, access, sort, device: "phone" })}
                 className="h-9 shrink-0 rounded-full bg-elevated px-3.5 text-sm text-muted transition-colors hover:text-fg"
               >
-                {item.label}
+                {category.name}
               </button>
             ))}
           </div>
