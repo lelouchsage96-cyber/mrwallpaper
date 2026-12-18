@@ -1,7 +1,7 @@
-const VERSION = "mrwallpapers-v28";
+const VERSION = "mrwallpapers-v29";
 const SHELL_CACHE = `${VERSION}-shell`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
-const APP_SHELL = ["/app", "/manifest.webmanifest?v=20", "/mrwallpaper-favicon-v20.ico", "/apple-touch-icon.png?v=20", "/mrwallpaper-icon-192-v20.png", "/mrwallpaper-icon-512-v20.png"];
+const APP_SHELL = ["/app", "/manifest.webmanifest?v=21", "/mrwallpaper-favicon-v21.ico", "/apple-touch-icon.png?v=21", "/mrwallpaper-icon-192-v21.png", "/mrwallpaper-icon-512-v21.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
@@ -75,7 +75,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(networkFirst(request));
     return;
   }
-  if (url.pathname.startsWith("/assets/") || url.pathname === "/favicon.ico" || url.pathname === "/mrwallpaper-favicon-v20.ico" || url.pathname === "/apple-touch-icon.png" || url.pathname === "/icon-192.png" || url.pathname === "/icon-512.png" || url.pathname === "/mrwallpaper-icon-192-v20.png" || url.pathname === "/mrwallpaper-icon-512-v20.png" || url.pathname === "/manifest.webmanifest") {
+  if (url.pathname.startsWith("/assets/") || url.pathname === "/favicon.ico" || url.pathname === "/mrwallpaper-favicon-v21.ico" || url.pathname === "/apple-touch-icon.png" || url.pathname === "/icon-192.png" || url.pathname === "/icon-512.png" || url.pathname === "/mrwallpaper-icon-192-v21.png" || url.pathname === "/mrwallpaper-icon-512-v21.png" || url.pathname === "/manifest.webmanifest") {
     event.respondWith(cacheFirst(request));
   }
 });

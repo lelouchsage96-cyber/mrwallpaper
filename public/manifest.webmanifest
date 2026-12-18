@@ -11,13 +11,13 @@
   "orientation": "any",
   "icons": [
     {
-      "src": "/mrwallpaper-icon-192-v20.png",
+      "src": "/mrwallpaper-icon-192-v21.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/mrwallpaper-icon-512-v20.png",
+      "src": "/mrwallpaper-icon-512-v21.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"

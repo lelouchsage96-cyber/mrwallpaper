@@ -44,7 +44,7 @@ export function DesktopNav() {
           aria-label={`${brand.name} home`}
           className="shrink-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
         >
-          <MwLockup markClassName="size-8" wordClassName="text-[1.65rem]" />
+          <MwLockup wordClassName="h-8" />
         </Link>
         <div className="mx-auto min-w-0 max-w-2xl flex-1">
           <DesktopSearch />

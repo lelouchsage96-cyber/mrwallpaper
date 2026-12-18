@@ -106,7 +106,7 @@ function HomePage() {
       >
         <div className="mx-auto flex h-14 max-w-lg items-center justify-between px-4">
           <Link to="/app" aria-label={`${brand.name} home`}>
-            <MwLockup markClassName="size-7" wordClassName="text-[1.4rem]" />
+            <MwLockup wordClassName="h-6" />
           </Link>
           <div className="flex items-center gap-1">
             <button
@@ -134,7 +134,7 @@ function HomePage() {
         <div>
           <p className="text-xs tracking-[0.22em] text-muted uppercase">{brand.tagline}</p>
           <h1 className="mt-2 text-fg">
-            <MwLockup markClassName="size-10" wordClassName="text-[2rem]" />
+            <MwLockup wordClassName="h-9" />
           </h1>
           <p className="mt-1 max-w-sm text-sm text-muted">Find it. Preview it. Download it.</p>
         </div>

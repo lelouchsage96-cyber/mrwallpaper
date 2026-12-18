@@ -1,18 +1,116 @@
 import { useId } from "react";
 import { brand } from "@/lib/brand";
 import { cn } from "@/lib/utils";
+import { GLOW_MARK_PATH, GLOW_WORD_BOX, GLOW_WORD_PATH } from "@/components/mw-glow-paths";
 
 /**
- * The MrWallpaper mark: a lavender chrome tile (the same banded fill as the
- * site's chrome buttons) holding a bold "M" whose middle dips like two phone
- * screens leaning together, with the brand's four-point sparkle in the corner.
- * Ids are per instance so several marks on one page don't share gradients.
+ * The Glow logo: heavy lowercase letters, bright on top, deep violet below,
+ * with a curved band of violet light cutting across them and a soft aura
+ * where the light leaves the letters. Everything is drawn in user space so
+ * the same recipe serves the wide wordmark and the small "m" tile.
  */
+type GlowGeometry = {
+  d: string;
+  x0: number;
+  x1: number;
+  top: number;
+  bottom: number;
+  /** Where the band of light meets the left edge, its control point, and the right edge. */
+  yA: number;
+  yC: number;
+  yB: number;
+  band: number;
+  core: number;
+  aura: number;
+};
+
+function GlowLetters({ g, uid }: { g: GlowGeometry; uid: string }) {
+  const id = (name: string) => `mw-${name}-${uid}`;
+  const mid = 0.25 * g.yA + 0.5 * g.yC + 0.25 * g.yB;
+  const xm = (g.x0 + g.x1) / 2;
+  const curve = `M${g.x0} ${g.yA} Q${xm} ${g.yC} ${g.x1} ${g.yB}`;
+  const above = `M${g.x0} ${g.top} H${g.x1} V${g.yB} Q${xm} ${g.yC} ${g.x0} ${g.yA} Z`;
+  const pad = g.aura * 3;
+  const region = { x: g.x0 - pad, y: g.top - pad, width: g.x1 - g.x0 + 2 * pad, height: g.bottom - g.top + 2 * pad };
+  return (
+    <>
+      <defs>
+        <clipPath id={id("clip")}>
+          <path d={g.d} />
+        </clipPath>
+        <linearGradient id={id("top")} x1="0" y1={g.top} x2="0" y2={mid} gradientUnits="userSpaceOnUse">
+          <stop offset="0" className="mw-glow-top-a" />
+          <stop offset="1" className="mw-glow-top-b" />
+        </linearGradient>
+        <linearGradient id={id("low")} x1="0" y1={mid} x2="0" y2={g.bottom} gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#3a288c" />
+          <stop offset="0.45" stopColor="#8a7ad6" />
+          <stop offset="1" className="mw-glow-low-end" />
+        </linearGradient>
+        <filter id={id("soft")} filterUnits="userSpaceOnUse" {...region}>
+          <feGaussianBlur stdDeviation={g.band / 2} />
+        </filter>
+        <filter id={id("fine")} filterUnits="userSpaceOnUse" {...region}>
+          <feGaussianBlur stdDeviation={g.core / 2.5} />
+        </filter>
+        <filter id={id("aura")} filterUnits="userSpaceOnUse" {...region}>
+          <feGaussianBlur stdDeviation={g.aura} />
+        </filter>
+        <mask id={id("beam")} maskUnits="userSpaceOnUse" {...region}>
+          <path d={curve} stroke="#fff" strokeWidth={g.band * 2.6} fill="none" />
+        </mask>
+      </defs>
+      <g className="mw-glow-aura" filter={`url(#${id("aura")})`}>
+        <g mask={`url(#${id("beam")})`}>
+          <path d={g.d} fill="#7c5cff" />
+        </g>
+      </g>
+      <g clipPath={`url(#${id("clip")})`}>
+        <rect x={g.x0 - 1} y={g.top - 1} width={g.x1 - g.x0 + 2} height={g.bottom - g.top + 2} fill={`url(#${id("low")})`} />
+        <path d={above} fill={`url(#${id("top")})`} />
+        <path d={curve} stroke="#8f73ff" strokeWidth={g.band} fill="none" filter={`url(#${id("soft")})`} />
+        <path d={curve} stroke="#f0eaff" strokeWidth={g.core} fill="none" filter={`url(#${id("fine")})`} />
+      </g>
+    </>
+  );
+}
+
+const [wx, wy, ww, wh] = GLOW_WORD_BOX;
+const WORD: GlowGeometry = {
+  d: GLOW_WORD_PATH,
+  x0: wx,
+  x1: wx + ww,
+  top: wy,
+  bottom: wy + wh,
+  yA: -34,
+  yC: -52,
+  yB: -30,
+  band: 12,
+  core: 3,
+  aura: 14,
+};
+
+const MARK: GlowGeometry = {
+  d: GLOW_MARK_PATH,
+  x0: 0,
+  x1: 40,
+  top: 12,
+  bottom: 30,
+  yA: 17.7,
+  yC: 12.1,
+  yB: 18.9,
+  band: 3.7,
+  core: 0.95,
+  aura: 4.3,
+};
+
+function useUid() {
+  return useId().replace(/[^a-zA-Z0-9_-]/g, "");
+}
+
+/** The app mark: a dark rounded tile holding a glowing lowercase "m". */
 export function MwMark({ className, decorative = false }: { className?: string; decorative?: boolean }) {
-  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const fill = `mw-fill-${uid}`;
-  const gloss = `mw-gloss-${uid}`;
-  const ink = `mw-ink-${uid}`;
+  const uid = useUid();
   return (
     <svg
       viewBox="0 0 40 40"
@@ -24,61 +122,37 @@ export function MwMark({ className, decorative = false }: { className?: string; 
       aria-hidden={decorative ? true : undefined}
       aria-label={decorative ? undefined : brand.name}
     >
-      <defs>
-        <linearGradient id={fill} x1="8" y1="2" x2="32" y2="38" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#f7f2ff" />
-          <stop offset="0.38" stopColor="#d9c9ff" />
-          <stop offset="0.52" stopColor="#ffffff" />
-          <stop offset="0.58" stopColor="#b294ff" />
-          <stop offset="0.86" stopColor="#7c4dff" />
-          <stop offset="1" stopColor="#5b2fd6" />
-        </linearGradient>
-        <linearGradient id={gloss} x1="20" y1="1" x2="20" y2="20" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#ffffff" stopOpacity="0.75" />
-          <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
-        </linearGradient>
-        <linearGradient id={ink} x1="20" y1="11" x2="20" y2="30" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#2e1065" />
-          <stop offset="1" stopColor="#16072f" />
-        </linearGradient>
-      </defs>
-      <rect x="1" y="1" width="38" height="38" rx="11" fill={`url(#${fill})`} />
-      <path d="M3 12 C3 6 6 3 12 3 H28 C34 3 37 6 37 12 V15 C27 19 13 19 3 15 Z" fill={`url(#${gloss})`} />
-      <rect x="1.5" y="1.5" width="37" height="37" rx="10.5" stroke="#ffffff" strokeOpacity="0.55" />
-      <path
-        d="M10.5 29 V13.6 C10.5 12.2 12.2 11.6 13.1 12.7 L20 21.4 L26.9 12.7 C27.8 11.6 29.5 12.2 29.5 13.6 V29"
-        stroke={`url(#${ink})`}
-        strokeWidth="3.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="mw-mark-spark"
-        d="M31.5 4.6 C31.9 7 32.6 7.7 35 8.1 C32.6 8.5 31.9 9.2 31.5 11.6 C31.1 9.2 30.4 8.5 28 8.1 C30.4 7.7 31.1 7 31.5 4.6 Z"
-        fill="#ffffff"
-      />
+      <rect x="0.5" y="0.5" width="39" height="39" rx="9" fill="#0d0b14" stroke="#ffffff" strokeOpacity="0.14" />
+      <GlowLetters g={MARK} uid={uid} />
+    </svg>
+  );
+}
+
+/** "mrwallpaper" in the Glow lettering. Screen readers hear the plain name. */
+export function MwWordmark({ className }: { className?: string }) {
+  const uid = useUid();
+  return (
+    <svg
+      viewBox={`${wx} ${wy} ${ww} ${wh}`}
+      width={ww / 4}
+      height={wh / 4}
+      fill="none"
+      overflow="visible"
+      className={cn("mw-wordmark h-7 w-auto shrink-0", className)}
+      role="img"
+      aria-label={brand.name}
+    >
+      <GlowLetters g={WORD} uid={uid} />
     </svg>
   );
 }
 
 /**
- * "MrWallpaper" set as a wordmark: a small italic "Mr" leaning into
- * "Wallpaper" in the chrome gradient. Screen readers hear the plain name.
+ * The header logo. The Glow design is a wordmark on its own; the props stay
+ * so existing headers keep working, and wordClassName sets its height.
  */
-export function MwWordmark({ className }: { className?: string }) {
-  return (
-    <span className={cn("mw-wordmark font-display leading-none", className)}>
-      <span className="sr-only">{brand.name}</span>
-      <span aria-hidden="true" className="mw-wordmark-mr">Mr</span>
-      <span aria-hidden="true" className="mw-chrome-text mw-wordmark-main">Wallpaper</span>
-    </span>
-  );
-}
-
-/** Mark and wordmark together, for headers. */
 export function MwLockup({
   className,
-  markClassName,
   wordClassName,
 }: {
   className?: string;
@@ -86,9 +160,8 @@ export function MwLockup({
   wordClassName?: string;
 }) {
   return (
-    <span className={cn("mw-lockup inline-flex items-center gap-2.5", className)}>
-      <MwMark decorative className={cn("size-9", markClassName)} />
-      <MwWordmark className={cn("text-2xl", wordClassName)} />
+    <span className={cn("mw-lockup inline-flex items-center", className)}>
+      <MwWordmark className={wordClassName} />
     </span>
   );
 }

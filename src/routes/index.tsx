@@ -173,7 +173,7 @@ function HomePage() {
       <div className="mw-aurora" aria-hidden="true" />
       <header className="flex items-center justify-between gap-3">
         <a href="/" aria-label={`${brand.name} home`} className="flex min-h-11 items-center">
-          <MwLockup wordClassName="text-[1.6rem] max-[359px]:sr-only" />
+          <MwLockup wordClassName="h-7 max-[359px]:h-5" />
         </a>
         <div className="flex items-center gap-1.5 sm:gap-2">
           {/* Phones: the "TikTok banners" chip below the hero already links here. */}
