@@ -117,6 +117,9 @@ function CreatePage() {
   const [screenId, setScreenId] = useState("iphone");
   const [previewMode, setPreviewMode] = useState<PreviewMode>("lock");
   const [previewUrl, setPreviewUrl] = useState("");
+  // While someone types on a phone the keyboard takes half the screen, so the
+  // pinned preview shrinks to keep the text box they are typing in visible.
+  const [typing, setTyping] = useState(false);
   const [fontsReady, setFontsReady] = useState(0);
   const [photoReady, setPhotoReady] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -365,10 +368,24 @@ function CreatePage() {
         </div>
 
         <div className="mt-6 grid gap-8 lg:mt-10 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:gap-12">
-          <div className="lg:sticky lg:top-24 lg:self-start">
-            <div className="mx-auto w-full max-w-[260px] lg:max-w-[320px]">
+          {/* Below lg the preview pins to the top of the screen and shrinks to fit about
+              half of it, so the wallpaper stays in view while the controls scroll under it. */}
+          <div className="sticky top-0 z-30 -mx-4 border-b border-border bg-bg/90 px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-3 backdrop-blur-xl lg:top-24 lg:mx-0 lg:self-start lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+            <div
+              className={cn(
+                "mx-auto transition-[width] duration-200 lg:w-full lg:max-w-[320px]",
+                typing ? "w-[min(120px,calc(22svh*9/19.5))]" : "w-[min(260px,calc((46svh_-_3rem)*9/19.5))]",
+              )}
+            >
               {previewUrl ? (
-                <DevicePreview src={previewUrl} alt="Your wallpaper on a phone" mode={previewMode} onModeChange={setPreviewMode} />
+                <DevicePreview
+                  src={previewUrl}
+                  alt="Your wallpaper on a phone"
+                  mode={previewMode}
+                  onModeChange={setPreviewMode}
+                  hideToggle={typing}
+                  compactToggle
+                />
               ) : (
                 <div className="aspect-[9/19.5] w-full animate-pulse rounded-[2.5rem] bg-elevated" />
               )}
@@ -392,7 +409,15 @@ function CreatePage() {
             ) : null}
           </div>
 
-          <div className="space-y-6">
+          <div
+            className="space-y-6"
+            onFocus={(event) => {
+              if (isTypingField(event.target) && window.matchMedia("(max-width: 1023.98px)").matches) setTyping(true);
+            }}
+            onBlur={(event) => {
+              if (isTypingField(event.target)) setTyping(false);
+            }}
+          >
             <Field label="What should it say?">
               <Segmented items={MODES} value={mode} onChange={setMode} />
               {mode === "verse" ? (
@@ -778,4 +803,11 @@ function Presets({
       ))}
     </ul>
   );
+}
+
+/** Text boxes that bring up the on-screen keyboard (not colour, range or checkbox inputs). */
+function isTypingField(target: EventTarget): boolean {
+  if (target instanceof HTMLTextAreaElement) return true;
+  if (!(target instanceof HTMLInputElement)) return false;
+  return ["text", "search", "url", "email", ""].includes(target.type);
 }
