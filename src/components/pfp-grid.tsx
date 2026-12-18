@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { FavoriteButton } from "@/components/favorite-button";
+import { SaveToBoardButton } from "@/components/save-to-board";
 import type { ReactNode } from "react";
 import { InfiniteSentinel, LazyImage } from "@/components/lazy";
 import { cardSource, highQualityPreview } from "@/lib/wallpaper-card-media";
@@ -11,11 +11,9 @@ const GRID_CLASSES = "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:gr
 export function PfpGrid({
   items,
   eager = 0,
-  onFavorite,
 }: {
   items: WallpaperCard[];
   eager?: number;
-  onFavorite?: (id: string, next: boolean) => void;
 }) {
   return (
     <div className={GRID_CLASSES}>
@@ -53,11 +51,9 @@ export function PfpGrid({
                 </div>
               </div>
             </Link>
-            <FavoriteButton
+            <SaveToBoardButton
               wallpaperId={pfp.id}
-              isFavorite={pfp.isFavorite}
               loginNext={`/pfp/${pfp.slug || pfp.id}`}
-              onChange={(next) => onFavorite?.(pfp.id, next)}
               className="absolute right-1.5 top-1.5 size-10 bg-bg/70 lg:opacity-70 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100"
             />
           </article>

@@ -43,7 +43,6 @@ import type {
   DownloadRequestResult,
   ExploreMeta,
   FeatureFlags,
-  FavoriteItem,
   HomePayload,
   WallpaperCard,
 } from "@/lib/types";
@@ -848,58 +847,6 @@ export const getSeoRedirect = createServerFn({ method: "GET" })
   .middleware([publicServerFnCache(PUBLIC_EDGE_CACHE)])
   .validator(z.object({ path: z.string() }))
   .handler(async ({ data }) => cachedPublicRead(`seo-redirect:${data.path}`, PUBLIC_READ_TTL_MS, () => fetchSeoRedirect(data.path)));
-
-export const toggleFavorite = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(z.object({ wallpaperId: z.string() }))
-  .handler(async ({ context, data }) => {
-    const sql = await getSql();
-    const existing = await sql.query<{ wallpaper_id: string }>(
-      `select wallpaper_id from favorites where user_id = $1 and wallpaper_id = $2`,
-      [context.userId, data.wallpaperId],
-    );
-    if (existing[0]) {
-      await sql.query(`delete from favorites where user_id = $1 and wallpaper_id = $2`, [
-        context.userId,
-        data.wallpaperId,
-      ]);
-      await sql.query(
-        `update wallpapers set favorite_count = greatest(favorite_count - 1, 0) where id = $1`,
-        [data.wallpaperId],
-      );
-      return { isFavorite: false };
-    }
-    await sql.query(`insert into favorites (user_id, wallpaper_id) values ($1, $2) on conflict do nothing`, [
-      context.userId,
-      data.wallpaperId,
-    ]);
-    await sql.query(`update wallpapers set favorite_count = favorite_count + 1 where id = $1`, [data.wallpaperId]);
-    return { isFavorite: true };
-  });
-
-export const listFavorites = createServerFn({ method: "GET" })
-  .middleware([authMiddleware])
-  .validator(z.object({ offset: z.number().int().min(0).optional() }).optional())
-  .handler(async ({ context, data }) => {
-    const sql = await getSql();
-    const offset = data?.offset ?? 0;
-    const rows = await sql.query<{ wallpaper_id: string }>(
-      `select wallpaper_id from favorites where user_id = $1
-       order by created_at desc limit 24 offset $2`,
-      [context.userId, offset],
-    );
-    const ids = rows.map((row) => row.wallpaper_id);
-    const [wallpapers, pfps] = await Promise.all([
-      fetchCardsByIds(ids, context.userId),
-      fetchPfpCardsByIds(ids, context.userId),
-    ]);
-    const byId = new Map<string, FavoriteItem>([
-      ...wallpapers.map((item) => [item.id, { ...item, contentType: "wallpaper" as const }] as const),
-      ...pfps.map((item) => [item.id, { ...item, contentType: "pfp" as const }] as const),
-    ]);
-    const items = ids.map((id) => byId.get(id)).filter((item): item is FavoriteItem => Boolean(item));
-    return { items, offset: offset + rows.length, hasMore: rows.length === 24 };
-  });
 
 export const requestDownload = createServerFn({ method: "POST" })
   .middleware([optionalAuthMiddleware])

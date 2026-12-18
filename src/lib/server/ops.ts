@@ -189,7 +189,10 @@ export const getOpsOverview = createServerFn({ method: "GET" })
          where status in ('active', 'grace')
            and (expires_at is null or expires_at > now())`,
       ),
-      sql.query<{ n: number }>(`select count(*)::int as n from favorites`),
+      // Saves: one per person per item, however many of their boards hold it.
+      sql.query<{ n: number }>(
+        `select count(*)::int as n from (select distinct b.user_id, i.wallpaper_id from board_items i join boards b on b.id = i.board_id) s`,
+      ),
       sql.query<{
         date: string;
         total: number;

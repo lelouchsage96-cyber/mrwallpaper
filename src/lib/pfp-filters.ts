@@ -9,7 +9,7 @@ export const PFP_SORTS: { id: PfpSort; label: string }[] = [
   { id: "trending", label: "Trending" },
   { id: "latest", label: "Latest" },
   { id: "downloads", label: "Most Downloaded" },
-  { id: "favorites", label: "Most Favorited" },
+  { id: "favorites", label: "Most Saved" },
 ];
 
 export function parsePfpSort(value: unknown): PfpSort | undefined {

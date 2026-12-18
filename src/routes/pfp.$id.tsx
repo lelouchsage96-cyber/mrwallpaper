@@ -1,10 +1,9 @@
 import { createFileRoute, notFound, redirect, useNavigate } from "@tanstack/react-router";
 import { publicDocumentHeaders } from "@/lib/cache-headers";
 import { ChevronDown, ChevronLeft, Coffee, Download, Share2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { DownloadSheet } from "@/components/download-sheet";
-import { FavoriteButton } from "@/components/favorite-button";
 import { SaveToBoardButton } from "@/components/save-to-board";
 import { PfpGrid } from "@/components/pfp-grid";
 import { SiteFooter } from "@/components/site-footer";
@@ -117,12 +116,6 @@ function PfpDetailPage() {
   const { pfp, related } = Route.useLoaderData();
   const navigate = useNavigate();
   const [downloadOpen, setDownloadOpen] = useState(false);
-  const [isFavorite, setIsFavorite] = useState(Boolean(pfp?.isFavorite));
-
-  useEffect(() => {
-    setIsFavorite(Boolean(pfp?.isFavorite));
-  }, [pfp?.id, pfp?.isFavorite]);
-
   if (!pfp) return null;
 
   function goBack() {
@@ -176,13 +169,6 @@ function PfpDetailPage() {
                 <Share2 className="size-5" strokeWidth={1.75} />
               </button>
               <SaveToBoardButton wallpaperId={pfp.id} loginNext={pfpPath(pfp.slug || pfp.id)} />
-              <FavoriteButton
-                wallpaperId={pfp.id}
-                isFavorite={isFavorite}
-                loginNext={pfpPath(pfp.slug || pfp.id)}
-                onChange={setIsFavorite}
-                className=""
-              />
             </div>
           </div>
 
@@ -308,11 +294,9 @@ function PfpDetailPage() {
 
       <div className="mw-glass mw-glass-nav fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 lg:hidden">
         <div className="mx-auto flex max-w-md items-center gap-2">
-          <FavoriteButton
+          <SaveToBoardButton
             wallpaperId={pfp.id}
-            isFavorite={isFavorite}
             loginNext={pfpPath(pfp.slug || pfp.id)}
-            onChange={setIsFavorite}
             className="size-12 shrink-0"
           />
           <a

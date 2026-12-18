@@ -52,6 +52,33 @@ function parseCovers(value: SummaryRow["covers"]): CoverRow[] {
   return Array.isArray(value) ? value : [];
 }
 
+/** Whether this person has the wallpaper on any of their boards. */
+async function savedAnywhere(userId: string, wallpaperId: string): Promise<boolean> {
+  const sql = await getSql();
+  const rows = await sql.query<{ one: number }>(
+    `select 1 as one from board_items i join boards b on b.id = i.board_id
+      where b.user_id = $1 and i.wallpaper_id = $2 limit 1`,
+    [userId, wallpaperId],
+  );
+  return Boolean(rows[0]);
+}
+
+/**
+ * favorite_count is the number of people who saved a wallpaper to any board.
+ * Call before and after a change with whether it was saved anywhere; the
+ * count moves only when that flips.
+ */
+async function adjustSaveCount(wallpaperId: string, before: boolean, after: boolean) {
+  if (before === after) return;
+  const sql = await getSql();
+  await sql.query(
+    after
+      ? `update wallpapers set favorite_count = favorite_count + 1 where id = $1`
+      : `update wallpapers set favorite_count = greatest(favorite_count - 1, 0) where id = $1`,
+    [wallpaperId],
+  );
+}
+
 async function ownBoard(boardId: string, userId: string): Promise<boolean> {
   const sql = await getSql();
   const rows = await sql.query<{ id: string }>(`select id from boards where id = $1 and user_id = $2`, [boardId, userId]);
@@ -115,12 +142,15 @@ export const createBoard = createServerFn({ method: "POST" })
     const id = newBoardId();
     await sql.query(`insert into boards (id, user_id, name) values ($1, $2, $3)`, [id, context.userId, name]);
     if (data.wallpaperId) {
-      await sql.query(
+      const before = await savedAnywhere(context.userId, data.wallpaperId);
+      const added = await sql.query<{ wallpaper_id: string }>(
         `insert into board_items (board_id, wallpaper_id)
          select $1, w.id from wallpapers w where w.id = $2 and w.status = 'approved'
-         on conflict do nothing`,
+         on conflict do nothing
+         returning wallpaper_id`,
         [id, data.wallpaperId],
       );
+      if (added[0]) await adjustSaveCount(data.wallpaperId, before, true);
     }
     return { ok: true as const, id, name };
   });
@@ -149,7 +179,22 @@ export const deleteBoard = createServerFn({ method: "POST" })
   .validator(z.object({ boardId: boardIdSchema }))
   .handler(async ({ context, data }) => {
     const sql = await getSql();
+    const items = await sql.query<{ wallpaper_id: string }>(
+      `select i.wallpaper_id from board_items i join boards b on b.id = i.board_id
+        where b.id = $1 and b.user_id = $2`,
+      [data.boardId, context.userId],
+    );
     await sql.query(`delete from boards where id = $1 and user_id = $2`, [data.boardId, context.userId]);
+    // Items still on another of this person's boards stay counted.
+    if (items.length) {
+      await sql.query(
+        `update wallpapers w set favorite_count = greatest(w.favorite_count - 1, 0)
+          where w.id = any($1)
+            and not exists (select 1 from board_items i join boards b on b.id = i.board_id
+                             where b.user_id = $2 and i.wallpaper_id = w.id)`,
+        [items.map((row) => row.wallpaper_id), context.userId],
+      );
+    }
     return { ok: true as const };
   });
 
@@ -166,8 +211,10 @@ export const toggleBoardItem = createServerFn({ method: "POST" })
     );
     if (removed[0]) {
       await sql.query(`update boards set updated_at = now() where id = $1`, [data.boardId]);
+      await adjustSaveCount(data.wallpaperId, true, await savedAnywhere(context.userId, data.wallpaperId));
       return { ok: true as const, saved: false };
     }
+    const before = await savedAnywhere(context.userId, data.wallpaperId);
     const count = await sql.query<{ n: number }>(`select count(*)::int as n from board_items where board_id = $1`, [data.boardId]);
     if ((Number(count[0]?.n) || 0) >= BOARD_LIMITS.itemsPerBoard) {
       return { ok: false as const, message: `A board holds up to ${BOARD_LIMITS.itemsPerBoard} items.` };
@@ -181,6 +228,7 @@ export const toggleBoardItem = createServerFn({ method: "POST" })
     );
     if (!added[0]) return { ok: false as const, message: "That wallpaper isn't available." };
     await sql.query(`update boards set updated_at = now() where id = $1`, [data.boardId]);
+    await adjustSaveCount(data.wallpaperId, before, true);
     return { ok: true as const, saved: true };
   });
 

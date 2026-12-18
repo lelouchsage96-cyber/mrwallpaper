@@ -13,7 +13,6 @@ import { makerModeFor } from "@/lib/wallpaper-maker";
 import { DownloadSheet } from "@/components/download-sheet";
 import { DownloadSizeList, DownloadSizePicker } from "@/components/download-sizes";
 import { EmptyState } from "@/components/empty-state";
-import { FavoriteButton } from "@/components/favorite-button";
 import { SaveToBoardButton } from "@/components/save-to-board";
 import { MobileWallpaperViewer } from "@/components/mobile-wallpaper-viewer";
 import { Button } from "@/components/ui/button";
@@ -404,7 +403,7 @@ function DetailsPage() {
       ),
     },
     { label: "Downloads", value: formatCount(wallpaper.downloadCount) },
-    { label: "Favorites", value: formatCount(wallpaper.favoriteCount) },
+    { label: "Saves", value: formatCount(wallpaper.favoriteCount) },
     ...(wallpaper.publishedAt ? [{ label: "Added", value: formatDate(wallpaper.publishedAt) }] : []),
   ];
 
@@ -430,12 +429,6 @@ function DetailsPage() {
               <Share2 className="size-5" strokeWidth={1.75} />
             </button>
             <SaveToBoardButton wallpaperId={wallpaper.id} loginNext={`/wallpaper/${wallpaper.slug || wallpaper.id}`} />
-            <FavoriteButton
-              wallpaperId={wallpaper.id}
-              isFavorite={wallpaper.isFavorite}
-              onChange={(next) => setWallpaper((w) => (w ? { ...w, isFavorite: next } : w))}
-              className=""
-            />
           </div>
         </div>
         <div className="mt-3 hidden lg:block">
@@ -808,7 +801,6 @@ function DetailsPage() {
         alt={wallpaper.altText || wallpaper.title}
         title={wallpaper.title}
         wallpaperId={wallpaper.id}
-        isFavorite={wallpaper.isFavorite}
         hasNext={viewerIndex < viewerQueue.length - 1}
         hasPrevious={viewerIndex > 0}
         onBackToBrowse={() => {
@@ -838,19 +830,13 @@ function DetailsPage() {
         }}
         onDownload={() => startDownload(screenFit ?? originalSize)}
         onShare={() => void share()}
-        onFavoriteChange={(next) =>
-          setWallpaper((current: WallpaperDetail | null) => (current ? { ...current, isFavorite: next } : current))
-        }
       />
 
       <div className="mw-glass mw-glass-nav fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 lg:hidden">
         <div className="mx-auto flex max-w-md items-center gap-2">
-          <FavoriteButton
+          <SaveToBoardButton
             wallpaperId={wallpaper.id}
-            isFavorite={wallpaper.isFavorite}
-            onChange={(next) =>
-              setWallpaper((current: WallpaperDetail | null) => (current ? { ...current, isFavorite: next } : current))
-            }
+            loginNext={`/wallpaper/${wallpaper.slug || wallpaper.id}`}
             className="size-12 shrink-0"
           />
           <a

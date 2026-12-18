@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Bookmark, Check, Lock, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { showActionToast } from "@/components/action-toast";
+import { trackEvent } from "@/lib/analytics";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { BOARD_LIMITS } from "@/lib/boards";
 import { createBoard, listMyBoards, toggleBoardItem, type BoardSummary } from "@/lib/server/boards";
@@ -92,6 +93,8 @@ function SaveToBoardSheet({ wallpaperId, onClose }: { wallpaperId: string; onClo
     try {
       const res = await toggleBoardItem({ data: { boardId: board.id, wallpaperId } });
       if (!res.ok) throw new Error(res.message);
+      // Saves keep the old favorite events, so admin analytics stay comparable.
+      trackEvent(res.saved ? "favorite_add" : "favorite_remove", { wallpaperId, source: "board" });
       showActionToast(res.saved ? `Saved to ${board.name}` : `Removed from ${board.name}`);
     } catch (err) {
       setBoards((list) => list?.map((b) => (b.id === board.id ? { ...b, contains: wasOn, count: board.count } : b)) ?? null);
@@ -114,6 +117,7 @@ function SaveToBoardSheet({ wallpaperId, onClose }: { wallpaperId: string; onClo
       }
       setBoards((list) => [{ id: res.id, name: res.name, isPublic: false, count: 1, covers: [], contains: true }, ...(list ?? [])]);
       setName("");
+      trackEvent("favorite_add", { wallpaperId, source: "board" });
       showActionToast(`Saved to ${res.name}`);
     } catch {
       setMessage("Couldn’t make that board. Try again.");

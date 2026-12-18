@@ -8,7 +8,7 @@ import {
   ArrowRight,
   Clock,
   Flame,
-  Heart,
+  Bookmark,
   Search,
   Shuffle,
   ShoppingBag,
@@ -194,7 +194,7 @@ function HomePage() {
             <ShoppingBag className="size-4" aria-hidden="true" />
             <span className="hidden sm:inline">Shop</span>
           </a>
-          {/* On phones the bottom bar already has PFPs and Favorites. */}
+          {/* On phones the bottom bar already has PFPs and Saved. */}
           <a
             href="/pfps"
             className="hidden h-11 place-items-center rounded-full bg-elevated px-4 text-sm text-fg transition-colors hover:bg-surface sm:grid"
@@ -202,13 +202,13 @@ function HomePage() {
             PFPs
           </a>
           <a
-            href="/app/favorites"
-            aria-label="Favorites"
+            href="/app/boards"
+            aria-label="Saved boards"
             className="hidden size-11 place-items-center rounded-full bg-elevated text-fg transition-colors hover:bg-surface sm:grid"
           >
-            <Heart className="size-4" aria-hidden="true" />
+            <Bookmark className="size-4" aria-hidden="true" />
           </a>
-          {/* /app is the home screen: favorites, sign-in, settings and the full app.
+          {/* /app is the home screen: saved boards, sign-in, settings and the full app.
               Phones reach it from the bottom bar's Home tab, so the button is hidden there. */}
           <a
             href={HOME_PATH}

@@ -38,7 +38,7 @@ export function wallpaperSearchTarget(pathname: string): "/app/explore" | "/wall
   return siteSectionFor(pathname) === "app" ? "/app/explore" : "/wallpapers";
 }
 
-export type NavTarget = "/app" | "/app/explore" | "/pfps" | "/app/favorites" | "/app/profile" | "/banners";
+export type NavTarget = "/app" | "/app/explore" | "/pfps" | "/app/boards" | "/app/profile" | "/banners";
 
 /**
  * Where a main-nav item leads from this page.

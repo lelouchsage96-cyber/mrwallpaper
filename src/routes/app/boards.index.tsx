@@ -2,7 +2,6 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Globe, Lock, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { EmptyState, ErrorState } from "@/components/empty-state";
-import { SavedTabs } from "@/components/saved-tabs";
 import { BoardThumb } from "@/components/save-to-board";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { BOARD_LIMITS } from "@/lib/boards";
@@ -54,17 +53,15 @@ function BoardsPage() {
 
   return (
     <div className="px-4 pt-5 lg:px-6 lg:pt-5 xl:px-8">
-      <h1 className="font-display text-3xl text-fg lg:hidden">Saved</h1>
-      <div className="mt-4 lg:mt-0">
-        <SavedTabs active="boards" />
-      </div>
+      <h1 className="font-display text-3xl text-fg lg:text-4xl">Saved</h1>
+      <p className="mt-1 text-sm text-muted">Your boards. Tap the bookmark on any wallpaper or PFP to save it.</p>
 
       {isPending ? (
         <BoardGridSkeleton />
       ) : !user ? (
         <EmptyState
-          title="Sign in to make boards"
-          body="Boards let you sort wallpapers and PFPs into your own collections and share them with a link."
+          title="Sign in to save wallpapers"
+          body="Save wallpapers and PFPs into boards, like “Lock screens” or “Spring”, and share a board with a link."
           action={{ label: t.auth.signIn, onClick: () => void navigate({ to: "/login", search: { next: "/app/boards" } }) }}
         />
       ) : (

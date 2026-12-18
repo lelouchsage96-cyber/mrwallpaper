@@ -35,10 +35,6 @@ export const Route = createFileRoute("/app/")({
   component: HomePage,
 });
 
-function patchFav(list: Card[], id: string, next: boolean): Card[] {
-  return list.map((w) => w.id === id ? { ...w, isFavorite: next, favoriteCount: w.favoriteCount + (next ? 1 : -1) } : w);
-}
-
 function HomePage() {
   const initial = Route.useLoaderData();
   const { user, isPending } = useCurrentUserState();
@@ -95,20 +91,7 @@ function HomePage() {
 
   const homeDisplay = useMemo(() => data ? buildHomeDisplay(data) : { forYou: [], fresh: [], tablet: [] }, [data]);
 
-  function onFavorite(id: string, next: boolean) {
-    setData((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        wotd: prev.wotd?.id === id ? { ...prev.wotd, isFavorite: next, favoriteCount: prev.wotd.favoriteCount + (next ? 1 : -1) } : prev.wotd,
-        trending: patchFav(prev.trending, id, next),
-        fresh: patchFav(prev.fresh, id, next),
-        recommended: patchFav(prev.recommended, id, next),
-        editors: patchFav(prev.editors, id, next),
-        tablet: patchFav(prev.tablet ?? [], id, next),
-      };
-    });
-  }
+
 
   if (error && !data) return <ErrorState onRetry={() => setRefreshKey((n) => n + 1)} />;
 
@@ -170,12 +153,12 @@ function HomePage() {
       ) : (
         <div className="space-y-11 lg:space-y-14 xl:space-y-16">
           {homeDisplay.forYou.length > 0 ? (
-            <section><SectionHeader title={t.home.forYou} meta="Refreshes daily" /><WallpaperGrid items={homeDisplay.forYou} onFavorite={onFavorite} eager={4} mobileLimit={8} /></section>
+            <section><SectionHeader title={t.home.forYou} meta="Refreshes daily" /><WallpaperGrid items={homeDisplay.forYou} eager={4} mobileLimit={8} /></section>
           ) : null}
 
           <section>
             <SectionHeader title={t.home.fresh} to="/app/explore" search={{ sort: "latest" }} />
-            <WallpaperGrid items={homeDisplay.fresh} onFavorite={onFavorite} eager={2} mobileLimit={8} feature={data.wotd ? { id: data.wotd.id, label: "Wallpaper of the Day" } : undefined} />
+            <WallpaperGrid items={homeDisplay.fresh} eager={2} mobileLimit={8} feature={data.wotd ? { id: data.wotd.id, label: "Wallpaper of the Day" } : undefined} />
           </section>
 
           <MakerPromoTile />
@@ -186,15 +169,12 @@ function HomePage() {
               <WallpaperGrid
                 items={recentlyViewed}
                 mobileLimit={6}
-                onFavorite={(id, next) =>
-                  setRecentlyViewed((current) => patchFav(current, id, next))
-                }
               />
             </section>
           ) : null}
 
           {homeDisplay.tablet.length > 0 ? (
-            <section><SectionHeader title="For iPad & Tablets" to="/app/explore" search={{ device: "tablet", sort: "latest" }} /><WallpaperGrid items={homeDisplay.tablet} onFavorite={onFavorite} mobileLimit={4} /></section>
+            <section><SectionHeader title="For iPad & Tablets" to="/app/explore" search={{ device: "tablet", sort: "latest" }} /><WallpaperGrid items={homeDisplay.tablet} mobileLimit={4} /></section>
           ) : null}
 
           <section>

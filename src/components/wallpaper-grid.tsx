@@ -6,14 +6,12 @@ const GRID_CLASSES = "grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5 xl:
 
 export function WallpaperGrid({
   items,
-  onFavorite,
   eager = 0,
   feature,
   features,
   mobileLimit,
 }: {
   items: Card[];
-  onFavorite?: (id: string, next: boolean) => void;
   eager?: number;
   feature?: { id: string; label: string };
   features?: Array<{ id: string; label: string }>;
@@ -28,7 +26,6 @@ export function WallpaperGrid({
         <WallpaperCard
           key={w.id}
           wallpaper={w}
-          onFavorite={onFavorite}
           priority={i < eager}
           featureLabel={featureLabels.get(w.id)}
           className={mobileLimit !== undefined && i >= mobileLimit ? "hidden lg:block" : undefined}
