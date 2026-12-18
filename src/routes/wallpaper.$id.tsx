@@ -40,6 +40,8 @@ import { getSeoRedirect, getWallpaper, submitReport } from "@/lib/server/api";
 import { formatBytes, formatCount, formatDate } from "@/lib/utils";
 import type { WallpaperCard, WallpaperDetail } from "@/lib/types";
 import { rememberRecentlyViewed } from "@/lib/recently-viewed";
+import { getExploreCategoryUrl } from "@/lib/explore-links";
+import { SoftLink } from "@/components/soft-link";
 
 export const Route = createFileRoute("/wallpaper/$id")({
   loader: async ({ params }) => {
@@ -382,6 +384,16 @@ function DetailsPage() {
   const makerMode = makerModeRaw === "verse" || makerModeRaw === "quote" ? makerModeRaw : null;
   const look = initial.look;
 
+  const exploreCategoryHref = getExploreCategoryUrl(wallpaper);
+  // The full-screen viewer and the sheets are local overlays with no history
+  // entry of their own; close them so nothing lingers (body scroll lock
+  // included) while the router moves to Explore.
+  const leaveForExplore = () => {
+    setViewerOpen(false);
+    setPickerOpen(false);
+    setDownloadOpen(false);
+  };
+
   const info: Array<{ label: string; value: ReactNode }> = [
     ...(hasDimensions
       ? [
@@ -397,9 +409,9 @@ function DetailsPage() {
     {
       label: "Category",
       value: (
-        <a href={categoryPath(wallpaper.categorySlug)} className="underline-offset-2 hover:text-fg hover:underline">
+        <SoftLink href={exploreCategoryHref} onClick={leaveForExplore} className="underline-offset-2 hover:text-fg hover:underline">
           {wallpaper.categoryName}
-        </a>
+        </SoftLink>
       ),
     },
     { label: "Downloads", value: formatCount(wallpaper.downloadCount) },
@@ -440,7 +452,7 @@ function DetailsPage() {
           <Breadcrumbs
             items={[
               { name: "Home", href: HOME_PATH },
-              { name: wallpaper.categoryName, href: categoryPath(wallpaper.categorySlug) },
+              { name: wallpaper.categoryName, href: exploreCategoryHref, onClick: leaveForExplore },
               { name: wallpaper.title },
             ]}
           />
@@ -550,12 +562,16 @@ function DetailsPage() {
         <div className="pt-6 lg:pt-4">
           <h1 className="font-display text-3xl text-fg lg:text-4xl">{wallpaper.title}</h1>
           <p className="mt-1 text-sm text-muted">
-            {/* The category landing page is server-rendered and indexable; the
-                in-app Explore filter is client-only and blocked in robots.txt,
-                so linking there passed nothing to the category. */}
-            <a href={categoryPath(wallpaper.categorySlug)} className="hover:text-fg">
+            {/* Opens Explore filtered to this category. The indexable
+                /wallpapers/<category> pages stay linked from the JSON-LD
+                breadcrumb and the related-collections list below. */}
+            <SoftLink
+              href={exploreCategoryHref}
+              onClick={leaveForExplore}
+              className="underline-offset-2 hover:text-fg hover:underline"
+            >
               {wallpaper.categoryName}
-            </a>
+            </SoftLink>
             <span className="text-subtle"> · {designedFor(wallpaper.deviceType)}</span>
           </p>
 
@@ -767,7 +783,7 @@ function DetailsPage() {
           title={`More ${wallpaper.categoryName} wallpapers`}
           subtitle="Trending in this category"
           items={sections.moreInCategory}
-          link={{ href: categoryPath(wallpaper.categorySlug), label: "See all" }}
+          link={{ href: exploreCategoryHref, label: "See all" }}
         />
       ) : null}
 
@@ -967,10 +983,10 @@ function BrowseSection({
           <p className="mt-0.5 truncate text-xs text-subtle">{subtitle}</p>
         </div>
         {link ? (
-          <a href={link.href} className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm text-muted hover:text-fg">
+          <SoftLink href={link.href} className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm text-muted hover:text-fg">
             {link.label}
             <ArrowRight className="size-3.5" aria-hidden="true" />
-          </a>
+          </SoftLink>
         ) : null}
       </div>
       {children}
