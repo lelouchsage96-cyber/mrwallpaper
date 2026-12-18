@@ -96,7 +96,7 @@ function toHex(rgb: [number, number, number]): string {
 export type MakerAlign = "center" | "left";
 
 /** How the text sits on the background: bare, or on a soft rounded card. */
-export type MakerTextStyle = "plain" | "card" | "outline";
+export type MakerTextStyle = "plain" | "card" | "outline" | "chrome" | "glow";
 
 export type MakerPosition = "upper" | "middle" | "lower";
 
@@ -129,7 +129,18 @@ export type MakerDesign = {
   size?: number;
   align?: MakerAlign;
   textStyle?: MakerTextStyle;
+  /** Where the visitor dragged the text: the centre of the text block, as a
+   * share of the width and height. Null keeps the Upper/Middle/Lower spot. */
+  place?: MakerPlace | null;
+  /** 0–1 softening of photo backgrounds, so text reads on a busy picture. */
+  blur?: number;
 };
+
+export type MakerPlace = { x: number; y: number };
+
+/** The text block's box on the wallpaper, each value a share of the width or
+ * height, so the page can put a drag handle over it. */
+export type MakerTextBox = { x: number; y: number; w: number; h: number };
 
 /**
  * Break text into lines no wider than maxWidth. Line breaks the visitor typed
@@ -194,6 +205,43 @@ function drawCover(ctx: Ctx, image: HTMLImageElement, w: number, h: number) {
   ctx.drawImage(image, (w - dw) / 2, (h - dh) / 2, dw, dh);
 }
 
+const canvasFilter = typeof CanvasRenderingContext2D !== "undefined" && "filter" in CanvasRenderingContext2D.prototype;
+
+/**
+ * The photo, softened. Browsers with canvas filters get a true blur; the rest
+ * get the same look by drawing the photo small and stretching it back up.
+ * The photo is drawn a little larger than the canvas so the edges don't fade.
+ */
+function drawBlurredCover(ctx: Ctx, image: HTMLImageElement, w: number, h: number, amount: number) {
+  const radius = amount * w * 0.03;
+  if (canvasFilter) {
+    ctx.save();
+    ctx.filter = `blur(${radius.toFixed(1)}px)`;
+    const pad = radius * 2;
+    ctx.translate(-pad, -pad);
+    drawCover(ctx, image, w + pad * 2, h + pad * 2);
+    ctx.restore();
+    return;
+  }
+  const shrink = 1 / (1 + amount * 14);
+  const small = document.createElement("canvas");
+  small.width = Math.max(4, Math.round(w * shrink));
+  small.height = Math.max(4, Math.round(h * shrink));
+  const sctx = small.getContext("2d");
+  if (!sctx) {
+    drawCover(ctx, image, w, h);
+    return;
+  }
+  sctx.imageSmoothingEnabled = true;
+  sctx.imageSmoothingQuality = "high";
+  drawCover(sctx as Ctx, image, small.width, small.height);
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(small, 0, 0, w, h);
+  ctx.restore();
+}
+
 /** Text size per mode, as a share of the canvas width. */
 const BASE_SIZE: Record<MakerMode, number> = { verse: 0.075, quote: 0.08, name: 0.17 };
 
@@ -201,9 +249,13 @@ const BASE_SIZE: Record<MakerMode, number> = { verse: 0.075, quote: 0.08, name: 
  * Paint the design at the canvas's own size. `photo` must already be loaded
  * when the background is a photo; without it the photo slot paints black.
  */
-export function drawWallpaper(canvas: HTMLCanvasElement, design: MakerDesign, photo?: HTMLImageElement | null) {
+export function drawWallpaper(
+  canvas: HTMLCanvasElement,
+  design: MakerDesign,
+  photo?: HTMLImageElement | null,
+): MakerTextBox | null {
   const ctx = canvas.getContext("2d") as Ctx | null;
-  if (!ctx) return;
+  if (!ctx) return null;
   const w = canvas.width;
   const h = canvas.height;
 
@@ -218,7 +270,11 @@ export function drawWallpaper(canvas: HTMLCanvasElement, design: MakerDesign, ph
   } else {
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, w, h);
-    if (photo && photo.complete && photo.naturalWidth > 0) drawCover(ctx, photo, w, h);
+    if (photo && photo.complete && photo.naturalWidth > 0) {
+      const blur = Math.min(1, Math.max(0, design.blur ?? 0));
+      if (blur > 0) drawBlurredCover(ctx, photo, w, h, blur);
+      else drawCover(ctx, photo, w, h);
+    }
     if (design.dim > 0) {
       ctx.fillStyle = `rgba(0,0,0,${Math.min(0.7, design.dim)})`;
       ctx.fillRect(0, 0, w, h);
@@ -253,18 +309,33 @@ export function drawWallpaper(canvas: HTMLCanvasElement, design: MakerDesign, ph
   const refSize = Math.max(w * 0.026, Math.min(w * 0.034, size * 0.45));
   const refGap = reference ? size * 0.9 : 0;
   const blockHeight = lines.length * size * lineHeight + (reference ? refGap + refSize : 0);
-  let y = h * POSITION_Y[design.position] - blockHeight / 2 + size * lineHeight * 0.5;
+  const widest = Math.max(...lines.map((line) => measureAt(line, size)), reference ? w * 0.3 : 0);
+  const padX = w * 0.07;
+  const padY = size * 0.9;
+  const isCard = textStyle === "card";
+
+  // Centre of the text block. A dragged spot is kept fully on the wallpaper.
+  let centerX = w / 2;
+  let centerY = h * POSITION_Y[design.position];
+  const place = design.place;
+  if (place && Number.isFinite(place.x) && Number.isFinite(place.y)) {
+    const boxW = Math.min(w, widest + (isCard ? padX * 2 : 0));
+    const boxH = blockHeight + (isCard ? padY * 2 : 0);
+    const mx = w * 0.04;
+    const my = h * 0.04;
+    centerX = boxW + mx * 2 >= w ? w / 2 : clampRange(place.x * w, boxW / 2 + mx, w - boxW / 2 - mx);
+    centerY = boxH + my * 2 >= h ? h / 2 : clampRange(place.y * h, boxH / 2 + my, h - boxH / 2 - my);
+  }
+  let y = centerY - blockHeight / 2 + size * lineHeight * 0.5;
 
   const lightInk = isLight(design.ink);
-  const x = align === "left" ? (w - maxWidth) / 2 : w / 2;
+  const x = place ? (align === "left" ? centerX - widest / 2 : centerX) : align === "left" ? (w - maxWidth) / 2 : w / 2;
+  const textLeft = align === "left" ? x : x - widest / 2;
 
-  if (textStyle === "card") {
-    const widest = Math.max(...lines.map((line) => measureAt(line, size)), reference ? w * 0.3 : 0);
-    const padX = w * 0.07;
-    const padY = size * 0.9;
-    const cardW = Math.min(w * 0.9, (align === "left" ? maxWidth : widest) + padX * 2);
-    const cardX = align === "left" ? x - padX : (w - cardW) / 2;
-    const top = h * POSITION_Y[design.position] - blockHeight / 2 - padY;
+  if (isCard) {
+    const cardW = Math.min(w * 0.9, (align === "left" && !place ? maxWidth : widest) + padX * 2);
+    const cardX = align === "left" ? x - padX : centerX - cardW / 2;
+    const top = centerY - blockHeight / 2 - padY;
     ctx.fillStyle = lightInk ? "rgba(10,10,16,0.42)" : "rgba(255,255,255,0.62)";
     roundRect(ctx, cardX, top, cardW, blockHeight + padY * 2, w * 0.05);
     ctx.fill();
@@ -286,9 +357,22 @@ export function drawWallpaper(canvas: HTMLCanvasElement, design: MakerDesign, ph
   ctx.font = fontString(font, size);
   setTracking(ctx, (font.tracking ?? 0) * size);
   for (const line of lines) {
-    if (textStyle === "outline") ctx.strokeText(line, x, y);
-    ctx.fillText(line, x, y);
+    if (textStyle === "chrome") drawChromeLine(ctx, line, x, y, size);
+    else if (textStyle === "glow") drawGlowLine(ctx, line, x, y, size, design.ink);
+    else {
+      if (textStyle === "outline") ctx.strokeText(line, x, y);
+      ctx.fillText(line, x, y);
+    }
     y += size * lineHeight;
+  }
+  if (textStyle === "chrome") {
+    ctx.shadowColor = "rgba(0,0,0,0.35)";
+    ctx.shadowBlur = w * 0.01;
+    ctx.shadowOffsetY = 0;
+    ctx.fillStyle = "#e4e0f0";
+  } else if (textStyle === "glow") {
+    ctx.shadowColor = "rgba(168,85,247,0.9)";
+    ctx.shadowBlur = size * 0.3;
   }
 
   if (reference) {
@@ -310,6 +394,54 @@ export function drawWallpaper(canvas: HTMLCanvasElement, design: MakerDesign, ph
     ctx.globalAlpha = 1;
   }
   ctx.restore();
+  return {
+    x: textLeft / w,
+    y: (centerY - blockHeight / 2) / h,
+    w: widest / w,
+    h: blockHeight / h,
+  };
+}
+
+/** Polished silver letters with a faint violet tint, like the site's logo. */
+function drawChromeLine(ctx: Ctx, line: string, x: number, y: number, size: number) {
+  const top = y - size * 0.46;
+  const bottom = y + size * 0.4;
+  const gradient = ctx.createLinearGradient(0, top, 0, bottom);
+  gradient.addColorStop(0, "#ffffff");
+  gradient.addColorStop(0.32, "#ece8f8");
+  gradient.addColorStop(0.5, "#8e86a8");
+  gradient.addColorStop(0.56, "#b7b0cc");
+  gradient.addColorStop(0.78, "#f4f1fc");
+  gradient.addColorStop(1, "#cfc8e2");
+  ctx.save();
+  ctx.lineJoin = "round";
+  ctx.shadowColor = "rgba(8,4,20,0.45)";
+  ctx.shadowBlur = size * 0.12;
+  ctx.shadowOffsetY = size * 0.03;
+  ctx.strokeStyle = "rgba(24,16,48,0.55)";
+  ctx.lineWidth = Math.max(1.5, size * 0.05);
+  ctx.strokeText(line, x, y);
+  ctx.shadowColor = "transparent";
+  ctx.fillStyle = gradient;
+  ctx.fillText(line, x, y);
+  ctx.restore();
+}
+
+/** Text with a soft purple halo, in the colour picked for the text. */
+function drawGlowLine(ctx: Ctx, line: string, x: number, y: number, size: number, ink: string) {
+  ctx.save();
+  ctx.fillStyle = ink;
+  ctx.shadowColor = "rgba(168,85,247,0.95)";
+  ctx.shadowBlur = size * 0.55;
+  ctx.fillText(line, x, y);
+  ctx.shadowColor = "rgba(196,140,255,0.9)";
+  ctx.shadowBlur = size * 0.18;
+  ctx.fillText(line, x, y);
+  ctx.restore();
+}
+
+function clampRange(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -407,11 +539,15 @@ export type MakerShareState = {
   align: MakerAlign;
   textStyle: MakerTextStyle;
   credit: boolean;
+  /** Dragged text spot; null for the Upper/Middle/Lower spot. */
+  place?: MakerPlace | null;
+  /** Photo softening, 0–1. */
+  blur?: number;
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const POSITIONS: MakerPosition[] = ["upper", "middle", "lower"];
-const TEXT_STYLES: MakerTextStyle[] = ["plain", "card", "outline"];
+const TEXT_STYLES: MakerTextStyle[] = ["plain", "card", "outline", "chrome", "glow"];
 const TEXT_LIMIT: Record<MakerMode, number> = { verse: 240, quote: 200, name: 24 };
 
 function toBase64Url(text: string): string {
@@ -445,6 +581,8 @@ export function encodeDesign(state: MakerShareState): string {
   if (state.align !== "center") compact.a = state.align;
   if (state.textStyle !== "plain") compact.y = state.textStyle;
   if (!state.credit) compact.k = 0;
+  if (state.place) compact.x = [Math.round(state.place.x * 1000) / 1000, Math.round(state.place.y * 1000) / 1000];
+  if (state.blur && state.backgroundId !== "upload") compact.u = Math.round(state.blur * 100) / 100;
   return toBase64Url(JSON.stringify(compact));
 }
 
@@ -491,6 +629,11 @@ export function decodeDesign(code: string): MakerShareState | null {
     align: raw.a === "left" ? "left" : "center",
     textStyle: TEXT_STYLES.includes(raw.y as MakerTextStyle) ? (raw.y as MakerTextStyle) : "plain",
     credit: raw.k !== 0,
+    // Only links made after these two settings existed carry them.
+    ...(Array.isArray(raw.x) && raw.x.length === 2 && raw.x.every((v) => typeof v === "number" && Number.isFinite(v))
+      ? { place: { x: Math.min(1, Math.max(0, raw.x[0] as number)), y: Math.min(1, Math.max(0, raw.x[1] as number)) } }
+      : {}),
+    ...(raw.u !== undefined ? { blur: num(raw.u, 0, 0, 1) } : {}),
   };
 }
 

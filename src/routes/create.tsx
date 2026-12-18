@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Check, Download, ImagePlus, Link2, Palette, Shuffle, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Check, ChevronDown, Download, ImagePlus, Link2, Palette, Shuffle, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
 import { DevicePreview, type PreviewMode } from "@/components/device-preview";
 import { SiteFooter } from "@/components/site-footer";
@@ -29,7 +29,9 @@ import {
   type MakerDesign,
   type MakerMode,
   type MakerPosition,
+  type MakerPlace,
   type MakerShareState,
+  type MakerTextBox,
   type MakerTextStyle,
 } from "@/lib/wallpaper-maker";
 
@@ -71,6 +73,8 @@ const TEXT_STYLES: Array<{ id: MakerTextStyle; label: string }> = [
   { id: "plain", label: "Plain" },
   { id: "card", label: "Card" },
   { id: "outline", label: "Outline" },
+  { id: "chrome", label: "Chrome" },
+  { id: "glow", label: "Glow" },
 ];
 
 const POSITIONS: Array<{ id: MakerPosition; label: string }> = [
@@ -113,6 +117,11 @@ function CreatePage() {
   const [size, setSize] = useState(shared?.size ?? 1);
   const [align, setAlign] = useState<MakerAlign>(shared?.align ?? "center");
   const [textStyle, setTextStyle] = useState<MakerTextStyle>(shared?.textStyle ?? "plain");
+  // Where the text was dragged to (fractions of the wallpaper); null follows Position.
+  const [place, setPlace] = useState<MakerPlace | null>(shared?.place ?? null);
+  const [blur, setBlur] = useState(shared?.blur ?? 0);
+  const [textBox, setTextBox] = useState<MakerTextBox | null>(null);
+  const [showHow, setShowHow] = useState(false);
   const [shareNote, setShareNote] = useState("");
   const [screenId, setScreenId] = useState("iphone");
   const [previewMode, setPreviewMode] = useState<PreviewMode>("lock");
@@ -202,8 +211,10 @@ function CreatePage() {
       size,
       align,
       textStyle,
+      place,
+      blur: background.kind === "photo" ? blur : 0,
     }),
-    [mode, verse, quote, name, font, background, ink, position, dim, credit, size, align, textStyle],
+    [mode, verse, quote, name, font, background, ink, position, dim, credit, size, align, textStyle, place, blur],
   );
 
   // Canvas text only uses a web font once it has loaded; redraw when it has.
@@ -249,6 +260,8 @@ function CreatePage() {
       align,
       textStyle,
       credit,
+      place,
+      blur,
     };
   }
 
@@ -279,6 +292,7 @@ function CreatePage() {
     setBackgroundId(look.backgroundId);
     setTextStyle(look.textStyle);
     setPosition(look.position);
+    setPlace(null);
     setInk(null);
   }
 
@@ -334,7 +348,8 @@ function CreatePage() {
     img.src = background.src;
   }, [background]);
 
-  // Redraw the preview shortly after the last change.
+  // Redraw the preview shortly after the last change, or at once while the text is being dragged.
+  const draggingRef = useRef(false);
   useEffect(() => {
     let url = "";
     let cancelled = false;
@@ -343,7 +358,8 @@ function CreatePage() {
       canvas.width = Math.round(screen.width * PREVIEW_SCALE);
       canvas.height = Math.round(screen.height * PREVIEW_SCALE);
       const photo = background.kind === "photo" && photoRef.current?.src.endsWith(background.src) ? photoRef.current : null;
-      drawWallpaper(canvas, design, photo);
+      const box = drawWallpaper(canvas, design, photo);
+      setTextBox(box);
       canvas.toBlob(
         (blob) => {
           if (!blob || cancelled) return;
@@ -356,7 +372,7 @@ function CreatePage() {
         "image/jpeg",
         0.9,
       );
-    }, 90);
+    }, draggingRef.current ? 0 : 90);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
@@ -409,10 +425,24 @@ function CreatePage() {
         <div className="max-w-2xl lg:mt-6">
           <p className="hidden text-xs font-medium tracking-[0.18em] text-subtle uppercase lg:block">Wallpaper maker</p>
           <h1 className="font-display text-3xl text-fg lg:mt-2 lg:text-5xl">Make your own wallpaper</h1>
-          <p className="mt-2 text-sm leading-relaxed text-muted sm:text-base">
-            Put a Bible verse, a quote or a name on a background you like, your own colours or your own photo, then download it sized for your phone. Made on
-            your device, free, no sign-up.
-          </p>
+          <p className="mt-2 text-sm text-muted sm:text-base">Free, private and made right on your device.</p>
+          <button
+            type="button"
+            onClick={() => setShowHow((v) => !v)}
+            aria-expanded={showHow}
+            className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-subtle transition-colors hover:text-fg sm:text-sm"
+          >
+            How it works
+            <ChevronDown className={cn("size-3.5 transition-transform", showHow && "rotate-180")} aria-hidden="true" />
+          </button>
+          {showHow ? (
+            <ol className="mt-2 grid gap-1 text-sm text-muted">
+              <li>1. Pick a verse, a quote or a name.</li>
+              <li>2. Choose a background, your own colours or a photo.</li>
+              <li>3. Drag the text on the phone to move it, pinch to resize.</li>
+              <li>4. Download it sized for your phone. No sign-up needed.</li>
+            </ol>
+          ) : null}
         </div>
 
         <div className="mt-6 grid gap-8 lg:mt-10 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:gap-12">
@@ -427,10 +457,23 @@ function CreatePage() {
             >
               <div
                 ref={phoneRef}
-                className="w-full max-lg:w-[260px] lg:w-[320px] lg:origin-top-left lg:[transform:scale(var(--desk-zoom))] max-lg:origin-top-left max-lg:[transform:scale(var(--preview-zoom))] max-lg:transition-transform max-lg:duration-200 max-lg:ease-out max-lg:[will-change:transform]"
+                className="relative w-full max-lg:w-[260px] lg:w-[320px] lg:origin-top-left lg:[transform:scale(var(--desk-zoom))] max-lg:origin-top-left max-lg:[transform:scale(var(--preview-zoom))] max-lg:transition-transform max-lg:duration-200 max-lg:ease-out max-lg:[will-change:transform]"
               >
                 {previewUrl ? (
-                  <DevicePreview src={previewUrl} alt="Your wallpaper on a phone" mode={previewMode} hideToggle />
+                  <>
+                    <DevicePreview src={previewUrl} alt="Your wallpaper on a phone" mode={previewMode} hideToggle />
+                    <TextHandle
+                      phoneRef={phoneRef}
+                      box={textBox}
+                      aspect={screen.width / screen.height}
+                      watch={`${previewUrl}|${previewMode}|${previewZoom}|${deskZoom}`}
+                      place={place}
+                      size={size}
+                      draggingRef={draggingRef}
+                      onPlace={setPlace}
+                      onSize={setSize}
+                    />
+                  </>
                 ) : (
                   <div className="aspect-[9/19.5] w-full animate-pulse rounded-[2.5rem] bg-elevated" />
                 )}
@@ -656,6 +699,21 @@ function CreatePage() {
                   />
                 </label>
               ) : null}
+              {background.kind === "photo" ? (
+                <label className="mt-3 flex items-center gap-3 text-sm text-muted">
+                  <span className="w-20 shrink-0">Soften</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={blur}
+                    onChange={(event) => setBlur(Number(event.target.value))}
+                    className="w-full accent-[var(--color-fg)]"
+                    aria-label="Soften photo"
+                  />
+                </label>
+              ) : null}
             </Field>
 
             <Field label="Font">
@@ -693,14 +751,12 @@ function CreatePage() {
               </label>
             </Field>
 
-            <div className="grid gap-6 sm:grid-cols-2">
-              <Field label="Text style">
-                <Segmented items={TEXT_STYLES} value={textStyle} onChange={setTextStyle} />
-              </Field>
-              <Field label="Alignment">
-                <Segmented items={ALIGNS} value={align} onChange={setAlign} />
-              </Field>
-            </div>
+            <Field label="Text style">
+              <Segmented items={TEXT_STYLES} value={textStyle} onChange={setTextStyle} wrap />
+            </Field>
+            <Field label="Alignment">
+              <Segmented items={ALIGNS} value={align} onChange={setAlign} />
+            </Field>
 
             <div className="grid gap-6 sm:grid-cols-2">
               <Field label="Text colour">
@@ -741,7 +797,15 @@ function CreatePage() {
                 </ul>
               </Field>
               <Field label="Position">
-                <Segmented items={POSITIONS} value={position} onChange={setPosition} />
+                <p className="-mt-1 mb-2.5 text-xs text-subtle">Or drag the text on the phone. Pinch it to resize.</p>
+                <Segmented
+                  items={POSITIONS}
+                  value={place ? ("" as MakerPosition) : position}
+                  onChange={(value) => {
+                    setPlace(null);
+                    setPosition(value);
+                  }}
+                />
               </Field>
             </div>
 
@@ -805,6 +869,149 @@ function SecondaryButton({ onClick, icon, children }: { onClick: () => void; ico
   );
 }
 
+type ScreenRect = { left: number; top: number; width: number; height: number };
+
+/**
+ * An invisible grip laid over the text on the phone preview. One finger (or the
+ * mouse) drags the text anywhere on the wallpaper; two fingers pinch its size.
+ * Sizes are worked out in the phone's own, unscaled pixels, because the phone
+ * mockup is scaled down with a CSS transform on small screens.
+ */
+function TextHandle({
+  phoneRef,
+  box,
+  aspect,
+  watch,
+  place,
+  size,
+  draggingRef,
+  onPlace,
+  onSize,
+}: {
+  phoneRef: RefObject<HTMLDivElement | null>;
+  box: MakerTextBox | null;
+  aspect: number;
+  watch: string;
+  place: MakerPlace | null;
+  size: number;
+  draggingRef: RefObject<boolean>;
+  onPlace: (place: MakerPlace) => void;
+  onSize: (size: number) => void;
+}) {
+  const [rect, setRect] = useState<ScreenRect | null>(null);
+  const [active, setActive] = useState(false);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const gesture = useRef<{ x: number; y: number; place: MakerPlace; dist: number; size: number } | null>(null);
+  const latest = useRef({ place, size, box, rect });
+  latest.current = { place, size, box, rect };
+
+  // Where the wallpaper itself sits inside the phone mockup, in unscaled pixels.
+  useEffect(() => {
+    const phone = phoneRef.current;
+    if (!phone) return;
+    let frame = 0;
+    const measure = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const img = phone.querySelector<HTMLImageElement>(".mw-phone-screen img") ?? phone.querySelector<HTMLImageElement>("img");
+        if (!img) return setRect(null);
+        const outer = phone.getBoundingClientRect();
+        const inner = img.getBoundingClientRect();
+        if (!outer.width || !inner.width) return setRect(null);
+        const ratio = phone.offsetWidth / outer.width;
+        const left = (inner.left - outer.left) * ratio;
+        const top = (inner.top - outer.top) * ratio;
+        const w = inner.width * ratio;
+        const h = inner.height * ratio;
+        // The plate uses object-cover, so the wallpaper can spill past its box.
+        const width = w / h > aspect ? w : h * aspect;
+        const height = w / h > aspect ? w / aspect : h;
+        setRect({ left: left + (w - width) / 2, top: top + (h - height) / 2, width, height });
+      });
+    };
+    measure();
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    observer?.observe(phone);
+    window.addEventListener("resize", measure);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [phoneRef, aspect, watch]);
+
+  if (!box || !rect) return null;
+
+  const pad = 14;
+  const style: CSSProperties = {
+    left: rect.left + box.x * rect.width - pad,
+    top: rect.top + box.y * rect.height - pad,
+    width: box.w * rect.width + pad * 2,
+    height: box.h * rect.height + pad * 2,
+  };
+
+  function begin() {
+    const list = [...pointers.current.values()];
+    const { place: p, size: s, box: b } = latest.current;
+    const start = p ?? (b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : { x: 0.5, y: 0.5 });
+    const dist = list.length > 1 ? Math.hypot(list[0]!.x - list[1]!.x, list[0]!.y - list[1]!.y) : 0;
+    gesture.current = { x: list[0]?.x ?? 0, y: list[0]?.y ?? 0, place: start, dist, size: s };
+  }
+
+  function end(event: ReactPointerEvent<HTMLDivElement>) {
+    pointers.current.delete(event.pointerId);
+    if (pointers.current.size === 0) {
+      gesture.current = null;
+      draggingRef.current = false;
+      setActive(false);
+    } else begin();
+  }
+
+  return (
+    <div
+      role="presentation"
+      className={cn(
+        "absolute z-20 cursor-grab touch-none rounded-xl border border-dashed border-transparent transition-colors select-none",
+        active ? "cursor-grabbing border-white/60 bg-white/5" : "hover:border-white/40",
+      )}
+      style={style}
+      onPointerDown={(event) => {
+        if (event.button !== 0 && event.pointerType === "mouse") return;
+        event.preventDefault();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        draggingRef.current = true;
+        setActive(true);
+        begin();
+      }}
+      onPointerMove={(event) => {
+        if (!pointers.current.has(event.pointerId)) return;
+        pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        const g = gesture.current;
+        const phone = phoneRef.current;
+        const r = latest.current.rect;
+        if (!g || !phone || !r) return;
+        const list = [...pointers.current.values()];
+        if (list.length > 1 && g.dist > 0) {
+          const dist = Math.hypot(list[0]!.x - list[1]!.x, list[0]!.y - list[1]!.y);
+          const next = Math.min(1.4, Math.max(0.7, Math.round(((g.size * dist) / g.dist) * 20) / 20));
+          if (next !== latest.current.size) onSize(next);
+          return;
+        }
+        const ratio = phone.offsetWidth / (phone.getBoundingClientRect().width || 1);
+        const dx = ((list[0]!.x - g.x) * ratio) / r.width;
+        const dy = ((list[0]!.y - g.y) * ratio) / r.height;
+        onPlace({
+          x: Math.min(1, Math.max(0, Math.round((g.place.x + dx) * 1000) / 1000)),
+          y: Math.min(1, Math.max(0, Math.round((g.place.y + dy) * 1000) / 1000)),
+        });
+      }}
+      onPointerUp={end}
+      onPointerCancel={end}
+    />
+  );
+}
+
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section>
@@ -818,13 +1025,15 @@ function Segmented<T extends string>({
   items,
   value,
   onChange,
+  wrap = false,
 }: {
   items: Array<{ id: T; label: string }>;
   value: T;
   onChange: (value: T) => void;
+  wrap?: boolean;
 }) {
   return (
-    <div className="inline-flex rounded-full bg-elevated p-1" role="group">
+    <div className={cn("bg-elevated p-1", wrap ? "inline-flex max-w-full flex-wrap gap-y-1 rounded-3xl" : "inline-flex rounded-full")} role="group">
       {items.map((item) => (
         <button
           key={item.id}

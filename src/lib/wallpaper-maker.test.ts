@@ -7,6 +7,7 @@ import {
   fitText,
   isLight,
   MAKER_BACKGROUNDS,
+  MAKER_FONTS,
   MAKER_SCREENS,
   makerModeFor,
   randomLook,
@@ -113,4 +114,28 @@ test("randomLook only picks gradients", () => {
     const look = randomLook(() => r);
     assert.ok(MAKER_BACKGROUNDS.find((bg) => bg.id === look.backgroundId)?.kind === "gradient");
   }
+});
+
+test("a share code keeps a dragged spot, the photo softening and the new text styles", () => {
+  const state = {
+    mode: "quote" as const,
+    text: "Shine",
+    reference: "",
+    fontId: MAKER_FONTS[0]!.id,
+    backgroundId: MAKER_BACKGROUNDS[0]!.id,
+    ink: null,
+    position: "middle" as const,
+    dim: 0.3,
+    size: 1,
+    align: "center" as const,
+    textStyle: "chrome" as const,
+    credit: true,
+    place: { x: 0.25, y: 0.8 },
+    blur: 0.4,
+  };
+  const back = decodeDesign(encodeDesign(state));
+  assert.deepEqual(back?.place, { x: 0.25, y: 0.8 });
+  assert.equal(back?.blur, 0.4);
+  assert.equal(back?.textStyle, "chrome");
+  assert.equal(decodeDesign(encodeDesign({ ...state, textStyle: "glow" }))?.textStyle, "glow");
 });
