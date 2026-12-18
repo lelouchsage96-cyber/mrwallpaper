@@ -1,6 +1,6 @@
-# Trend notes (updated 2026-12-17 18:50 NPT)
+# Trend notes (updated 2026-12-18 06:50 NPT)
 
-## Our own account (36 sent posts, Buffer metrics; top 5 unchanged on 17 Dec evening)
+## Our own account (39 sent posts, 549 views, 9 likes; top 5 unchanged on 18 Dec morning)
 Top by likes, then views:
 1. blue-hour-snow (minimal night landscape, navy + pale snow, one star): 3 likes, 191 views
 2. eclipse (AMOLED, black + blue rim light): 2 likes, 125 views
@@ -16,6 +16,7 @@ faith text gets the likes among library posts. Bright/light designs and Y2K chro
 - r/Amoledbackgrounds hot: moonlit house on a hill, lone figure in fog, city at night - lone subject, moon, deep black.
 - Y2K holographic chrome still listed, AI-surreal floating landscapes, biophilic macro nature.
 
+- 18 Dec morning searches: nothing new; same calm/minimal, winter and AMOLED lone-subject picture.
 - 17 Dec evening searches: no new themes; minimal snowy winter packs, cosy/Christmas palettes and
   AMOLED moon/lone-subject still lead.
 - 17 Dec searches: same picture - minimal/calm screens, cosy winter and Christmas-season palettes
@@ -24,7 +25,8 @@ faith text gets the likes among library posts. Bright/light designs and Y2K chro
 ## How we use it
 - Keep leaning on night landscapes with a single warm or moon light, deep navy, empty top third.
 - AMOLED: single glowing object on true black (eclipse, comet, candle).
-- Gradients: winterberry, glacier (icy silver-blue) and sapphire/teal/gold used 18 Dec; try sage, champagne or rose-gold next.
+- Gradients: winterberry, glacier, sapphire used 18 Dec; champagne-sage-rose queued 19 Dec 07:00. Next: rose-gold, dusk violet, AMOLED emerald.
 - Faith: own KJV verse design under a single star (Luke 2:14) on 18 Dec; watch whether it matches library faith likes.
-- Newest posts (16-17 Dec) still show 0 views: Buffer metrics lag about a day, judge them next run.
+- 17 Dec posts still show 0-4 views (metrics lag ~1 day). Gradients (lavender, mint, coral) at 0-3 so far.
+- 18 Dec 21:00 ringed planet on black, 23:00 lighthouse at night: new lone-subject night ideas to test.
 - Quotes: own short lines in cream serif on deep seasonal colour, lots of empty space.
