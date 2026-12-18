@@ -38,7 +38,7 @@ export function MakerPromoCard({ mode }: { mode: "verse" | "quote" }) {
 
 /** Sample designs shown on the home tile, using the maker's own backgrounds. */
 const SAMPLES: Array<{ bg: string; ink: string; text: string; sub?: string; font: string; tilt: string }> = [
-  { bg: "linear-gradient(165deg,#2d1b4e 0%,#c0477a 62%,#f7a64a 100%)", ink: "#fff", text: "Stay golden", font: "font-display italic", tilt: "-rotate-[9deg] translate-y-3" },
+  { bg: "linear-gradient(165deg,#2d1b4e 0%,#c0477a 62%,#f7a64a 100%)", ink: "#fff", text: "Shine", font: "font-display italic", tilt: "-rotate-[9deg] translate-y-3" },
   { bg: "linear-gradient(165deg,#0b0b14 0%,#262a52 100%)", ink: "#fff", text: "Be still", sub: "PSALM 46:10", font: "font-display", tilt: "z-10 -translate-y-1" },
   { bg: "linear-gradient(165deg,#ffe3c7 0%,#f59aa8 100%)", ink: "#3a2224", text: "Maya", font: "font-display italic", tilt: "rotate-[9deg] translate-y-3" },
 ];
@@ -96,7 +96,7 @@ export function MakerPromoTile() {
                 <span className="mt-2 text-[7px] font-medium opacity-80 lg:text-[8px]">Friday 18</span>
                 <span className="text-[19px] font-semibold leading-none tracking-tight sm:text-[22px] lg:text-[26px]">9:41</span>
                 <span className="my-auto flex flex-col items-center gap-1">
-                  <span className={cn("text-[15px] leading-tight sm:text-[17px] lg:text-[20px]", sample.font)}>{sample.text}</span>
+                  <span className={cn("max-w-full break-words text-[15px] leading-tight sm:text-[17px] lg:text-[20px]", sample.font)}>{sample.text}</span>
                   {sample.sub ? <span className="text-[5px] tracking-[0.18em] opacity-75 sm:text-[6px]">{sample.sub}</span> : null}
                 </span>
                 <span className="mb-1.5 h-[3px] w-8 rounded-full bg-current opacity-60" />
