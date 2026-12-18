@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Check, Download, ImagePlus, Link2, Palette, Shuffle, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
 import { DevicePreview, type PreviewMode } from "@/components/device-preview";
 import { SiteFooter } from "@/components/site-footer";
@@ -120,6 +120,18 @@ function CreatePage() {
   // While someone types on a phone the keyboard takes half the screen, so the
   // pinned preview shrinks to keep the text box they are typing in visible.
   const [typing, setTyping] = useState(false);
+  const [previewZoom, setPreviewZoom] = useState(0.55);
+  useEffect(() => {
+    // The 260px phone mockup is about 560px tall. Below lg it is zoomed to take
+    // roughly 44% of the screen height, or 22% while the keyboard is up.
+    const fit = () => {
+      const share = typing ? 0.22 : 0.44;
+      setPreviewZoom(Math.min(1, Math.max(0.25, (window.innerHeight * share) / 560)));
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [typing]);
   const [fontsReady, setFontsReady] = useState(0);
   const [photoReady, setPhotoReady] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -368,27 +380,39 @@ function CreatePage() {
         </div>
 
         <div className="mt-6 grid gap-8 lg:mt-10 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:gap-12">
-          {/* Below lg the preview pins to the top of the screen and shrinks to fit about
+          {/* Below lg the preview pins to the top of the screen, zoomed down to fit about
               half of it, so the wallpaper stays in view while the controls scroll under it. */}
           <div className="sticky top-0 z-30 -mx-4 border-b border-border bg-bg/90 px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-3 backdrop-blur-xl lg:top-24 lg:mx-0 lg:self-start lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
             <div
-              className={cn(
-                "mx-auto transition-[width] duration-200 lg:w-full lg:max-w-[320px]",
-                typing ? "w-[min(120px,calc(22svh*9/19.5))]" : "w-[min(260px,calc((46svh_-_3rem)*9/19.5))]",
-              )}
+              className="mx-auto w-[260px] max-lg:[zoom:var(--preview-zoom,0.55)] lg:w-full lg:max-w-[320px]"
+              style={{ "--preview-zoom": previewZoom } as CSSProperties}
             >
               {previewUrl ? (
-                <DevicePreview
-                  src={previewUrl}
-                  alt="Your wallpaper on a phone"
-                  mode={previewMode}
-                  onModeChange={setPreviewMode}
-                  hideToggle={typing}
-                  compactToggle
-                />
+                <DevicePreview src={previewUrl} alt="Your wallpaper on a phone" mode={previewMode} hideToggle />
               ) : (
                 <div className="aspect-[9/19.5] w-full animate-pulse rounded-[2.5rem] bg-elevated" />
               )}
+            </div>
+            <div
+              className={cn(
+                "mx-auto mt-2 grid max-w-[200px] grid-cols-2 gap-1.5 lg:mt-5 lg:max-w-xs lg:gap-2",
+                typing && "max-lg:hidden",
+              )}
+            >
+              {(["lock", "home"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setPreviewMode(m)}
+                  aria-pressed={previewMode === m}
+                  className={cn(
+                    "h-8 rounded-full text-xs lg:h-11 lg:text-sm",
+                    previewMode === m ? "bg-fg text-bg" : "bg-elevated text-muted",
+                  )}
+                >
+                  {m === "lock" ? "Lock" : "Home"}
+                </button>
+              ))}
             </div>
             <Button className="mt-5 hidden h-12 w-full lg:flex" onClick={download} disabled={saving}>
               <Download className="size-4" />

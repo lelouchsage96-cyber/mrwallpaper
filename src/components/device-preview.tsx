@@ -144,7 +144,6 @@ export function DevicePreview({
   variant = "phone",
   landscape = false,
   onPreviewClick,
-  compactToggle = false,
 }: {
   src: string;
   videoSrc?: string | null;
@@ -156,8 +155,6 @@ export function DevicePreview({
   variant?: "phone" | "tablet" | "laptop";
   landscape?: boolean;
   onPreviewClick?: () => void;
-  /** Smaller Lock/Home buttons below lg, for a preview pinned to the top of the screen. */
-  compactToggle?: boolean;
 }) {
   const [now, setNow] = useState<Date | null>(null);
   const [plateSrc, setPlateSrc] = useState(src);
@@ -222,17 +219,13 @@ export function DevicePreview({
             );
 
   const toggle = hideToggle ? null : (
-    <div className={cn("mx-auto mt-5 grid max-w-xs grid-cols-2 gap-2", compactToggle && "max-lg:mt-2 max-lg:gap-1.5")}>
+    <div className="mx-auto mt-5 grid max-w-xs grid-cols-2 gap-2">
       {(["lock", "home"] as const).map((m) => (
         <button
           key={m}
           type="button"
           onClick={() => onModeChange?.(m)}
-          className={cn(
-            "h-11 rounded-full text-sm",
-            compactToggle && "max-lg:h-8 max-lg:text-xs",
-            mode === m ? "bg-fg text-bg" : "bg-elevated text-muted",
-          )}
+          className={cn("h-11 rounded-full text-sm", mode === m ? "bg-fg text-bg" : "bg-elevated text-muted")}
         >
           {m === "lock" ? t.preview.lock : t.preview.home}
         </button>
