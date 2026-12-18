@@ -121,17 +121,40 @@ function CreatePage() {
   // pinned preview shrinks to keep the text box they are typing in visible.
   const [typing, setTyping] = useState(false);
   const [previewZoom, setPreviewZoom] = useState(0.55);
+  const [phoneHeight, setPhoneHeight] = useState(563);
+  const phoneRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    // The 260px phone mockup is about 560px tall. Below lg it is zoomed to take
-    // roughly 44% of the screen height, or 22% while the keyboard is up.
+    // Below lg the 260px phone mockup is scaled to take about 44% of the screen
+    // height, or 22% while the keyboard is up. The height comes from the page's
+    // layout viewport, which stays put on iPhone while the address bar slides in
+    // and out during a scroll, so the preview never resizes mid-scroll. Only a
+    // change of width (turning the phone) measures again.
+    let width = window.innerWidth;
     const fit = () => {
       const share = typing ? 0.22 : 0.44;
-      setPreviewZoom(Math.min(1, Math.max(0.25, (window.innerHeight * share) / 560)));
+      const height = document.documentElement.clientHeight || window.innerHeight;
+      setPreviewZoom(Math.min(1, Math.max(0.25, (height * share) / 563)));
+    };
+    const onResize = () => {
+      if (window.innerWidth === width) return;
+      width = window.innerWidth;
+      fit();
     };
     fit();
-    window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
   }, [typing]);
+  useEffect(() => {
+    // The scaled phone keeps its natural height, so the box around it is sized
+    // from that height times the scale.
+    const el = phoneRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (el.offsetHeight > 0) setPhoneHeight(el.offsetHeight);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const [fontsReady, setFontsReady] = useState(0);
   const [photoReady, setPhotoReady] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -382,16 +405,21 @@ function CreatePage() {
         <div className="mt-6 grid gap-8 lg:mt-10 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:gap-12">
           {/* Below lg the preview pins to the top of the screen, zoomed down to fit about
               half of it, so the wallpaper stays in view while the controls scroll under it. */}
-          <div className="sticky top-0 z-30 -mx-4 border-b border-border bg-bg/90 px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-3 backdrop-blur-xl lg:top-24 lg:mx-0 lg:self-start lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+          <div className="sticky top-0 z-30 -mx-4 border-b border-border bg-bg px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-3 [transform:translateZ(0)] lg:top-24 lg:mx-0 lg:self-start lg:border-0 lg:bg-transparent lg:p-0 lg:[transform:none]">
             <div
-              className="mx-auto w-[260px] max-lg:[zoom:var(--preview-zoom,0.55)] lg:w-full lg:max-w-[320px]"
-              style={{ "--preview-zoom": previewZoom } as CSSProperties}
+              className="mx-auto max-lg:h-[calc(var(--preview-zoom)*var(--phone-height))] max-lg:w-[calc(var(--preview-zoom)*260px)] max-lg:transition-[width,height] max-lg:duration-200 max-lg:ease-out lg:w-full lg:max-w-[320px]"
+              style={{ "--preview-zoom": previewZoom, "--phone-height": `${phoneHeight}px` } as CSSProperties}
             >
-              {previewUrl ? (
-                <DevicePreview src={previewUrl} alt="Your wallpaper on a phone" mode={previewMode} hideToggle />
-              ) : (
-                <div className="aspect-[9/19.5] w-full animate-pulse rounded-[2.5rem] bg-elevated" />
-              )}
+              <div
+                ref={phoneRef}
+                className="w-full max-lg:w-[260px] max-lg:origin-top-left max-lg:[transform:scale(var(--preview-zoom))] max-lg:transition-transform max-lg:duration-200 max-lg:ease-out max-lg:[will-change:transform]"
+              >
+                {previewUrl ? (
+                  <DevicePreview src={previewUrl} alt="Your wallpaper on a phone" mode={previewMode} hideToggle />
+                ) : (
+                  <div className="aspect-[9/19.5] w-full animate-pulse rounded-[2.5rem] bg-elevated" />
+                )}
+              </div>
             </div>
             <div
               className={cn(
