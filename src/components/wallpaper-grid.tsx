@@ -62,11 +62,13 @@ export function TabletShapeGrid({ items, shape, eager = 0 }: { items: Card[]; sh
   }
   const squares = items.filter(isSquarish);
   const portraits = items.filter((w) => !isSquarish(w));
+  // Headings only matter when both blocks are on the page.
+  const labelled = squares.length > 0 && portraits.length > 0;
   return (
     <div className="space-y-6">
       {squares.length > 0 ? (
         <section aria-label="Square wallpapers">
-          <p className="mb-2.5 text-xs font-medium uppercase tracking-[0.14em] text-subtle">Square · fits either way up</p>
+          {labelled ? <p className="mb-2.5 text-xs font-medium uppercase tracking-[0.14em] text-subtle">Square · fits either way up</p> : null}
           <div className={SQUARE_GRID}>
             {squares.map((w, i) => (
               <WallpaperCard key={w.id} wallpaper={w} priority={i < eager} aspectClass="aspect-square" />
@@ -76,7 +78,7 @@ export function TabletShapeGrid({ items, shape, eager = 0 }: { items: Card[]; sh
       ) : null}
       {portraits.length > 0 ? (
         <section aria-label="Portrait wallpapers">
-          <p className="mb-2.5 text-xs font-medium uppercase tracking-[0.14em] text-subtle">Portrait</p>
+          {labelled ? <p className="mb-2.5 text-xs font-medium uppercase tracking-[0.14em] text-subtle">Portrait</p> : null}
           <div className={SQUARE_GRID}>
             {portraits.map((w) => (
               <WallpaperCard key={w.id} wallpaper={w} aspectClass="aspect-[3/4]" />

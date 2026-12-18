@@ -29,7 +29,7 @@ const deviceChips: { id: Device; label: string }[] = [
 ];
 const shapeChips: { id: TabletShape; label: string }[] = [
   { id: "landscape", label: "Landscape" },
-  { id: "portrait", label: "Square & portrait" },
+  { id: "portrait", label: "Portrait" },
 ];
 const sortChips: { id: Sort; label: string }[] = [
   { id: "trending", label: t.explore.sort.trending },
