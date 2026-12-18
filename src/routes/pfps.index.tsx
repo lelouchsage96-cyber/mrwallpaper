@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PRIVATE_DOCUMENT_CACHE, publicDocumentHeaders } from "@/lib/cache-headers";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
+import { HidingBar } from "@/components/hiding-bar";
 import { PfpDesktopFilters, PfpMobileFilters, PfpSearchForm } from "@/components/pfp-desktop-filters";
 import { PfpGrid, PagedResultsFooter } from "@/components/pfp-grid";
 import { SiteFooter } from "@/components/site-footer";
@@ -120,10 +121,10 @@ function PfpIndexPage() {
         <span className="shrink-0 font-medium">TikTok banners →</span>
       </SoftLink>
 
-      <div className="sticky top-[env(safe-area-inset-top)] z-30 -mx-4 mt-4 border-y border-border/60 bg-bg/94 px-4 py-3 backdrop-blur-xl lg:hidden">
+      <HidingBar>
         <PfpSearchForm sort={sort} q={q} />
         <PfpMobileFilters categories={categories} sort={sort} q={q} />
-      </div>
+      </HidingBar>
 
       <PfpDesktopFilters categories={categories} sort={sort} q={q} />
 

@@ -3,6 +3,7 @@ import { HOME_PATH } from "@/lib/brand";
 import { PRIVATE_DOCUMENT_CACHE, publicDocumentHeaders } from "@/lib/cache-headers";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
+import { HidingBar } from "@/components/hiding-bar";
 import { PfpDesktopFilters, PfpMobileFilters, PfpSearchForm } from "@/components/pfp-desktop-filters";
 import { PagedResultsFooter, PfpGrid } from "@/components/pfp-grid";
 import { SiteFooter } from "@/components/site-footer";
@@ -139,10 +140,10 @@ function PfpCategoryPage() {
         </p>
       </div>
 
-      <div className="sticky top-[env(safe-area-inset-top)] z-30 -mx-4 mt-4 border-y border-border/60 bg-bg/94 px-4 py-3 backdrop-blur-xl lg:hidden">
+      <HidingBar>
         <PfpSearchForm categorySlug={category.slug} categoryName={category.name} sort={sort} q={q} />
         <PfpMobileFilters categories={categories} categorySlug={category.slug} sort={sort} q={q} />
-      </div>
+      </HidingBar>
 
       <PfpDesktopFilters categories={categories} categorySlug={category.slug} sort={sort} q={q} />
 
