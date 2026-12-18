@@ -1,4 +1,5 @@
 import type { WallpaperCard as Card } from "@/lib/types";
+import { resizedImageUrl } from "@/lib/image-resize";
 
 function isLegacyOriginal(url: string): boolean {
   try {
@@ -9,7 +10,7 @@ function isLegacyOriginal(url: string): boolean {
 }
 
 function optimizedImage(url: string, width: number, quality: 75 | 85): string {
-  return `/_vercel/image?url=${encodeURIComponent(url)}&w=${width}&q=${quality}`;
+  return resizedImageUrl(url, width, quality);
 }
 
 export function cardSource(wallpaper: Card): string {

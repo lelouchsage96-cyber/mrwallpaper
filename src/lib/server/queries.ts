@@ -998,7 +998,27 @@ export async function uniqueWallpaperSlug(base: string, excludeId?: string): Pro
         : `select id from wallpapers where slug = $1 limit 1`,
       excludeId ? [candidate, excludeId] : [candidate],
     );
-    if (!rows[0]) return candidate;
+    if (rows[0]) continue;
+    // A slug that an old page still redirects from would make the new page
+    // redirect away (aliases are checked before the live lookup), so Google
+    // would see "Page with redirect" for a URL listed in the sitemap.
+    // The item's own previous slug is fine: recordSeoRedirect clears it.
+    const aliases = await tryRows<{ to_path: string }>("slug.alias", () =>
+      sql.query<{ to_path: string }>(
+        `select to_path from seo_redirects
+          where from_path in ($1, $2, $3) limit 1`,
+        [`/wallpaper/${candidate}`, `/pfp/${candidate}`, `/banner/${candidate}`],
+      ),
+    );
+    if (!aliases[0]) return candidate;
+    if (excludeId) {
+      const own = await sql.query<{ id: string }>(
+        `select id from wallpapers where id = $1 and (
+           $2 like '%/' || slug or $2 like '%/' || id) limit 1`,
+        [excludeId, aliases[0].to_path],
+      );
+      if (own[0]) return candidate;
+    }
   }
   return `${slug}-${crypto.randomUUID().slice(0, 6)}`;
 }
@@ -1006,6 +1026,11 @@ export async function uniqueWallpaperSlug(base: string, excludeId?: string): Pro
 export async function recordSeoRedirect(fromPath: string, toPath: string) {
   if (!fromPath || !toPath || fromPath === toPath) return;
   const sql = await getSql();
+  // The new path is live now, so it must not redirect anywhere (renaming
+  // A -> B -> A would otherwise loop), and older aliases should point
+  // straight at it instead of chaining through fromPath.
+  await sql.query(`delete from seo_redirects where from_path = $1`, [toPath]);
+  await sql.query(`update seo_redirects set to_path = $2 where to_path = $1`, [fromPath, toPath]);
   await sql.query(
     `insert into seo_redirects (from_path, to_path, status) values ($1, $2, 301)
      on conflict (from_path) do update set to_path = excluded.to_path, status = 301`,
@@ -1072,12 +1097,9 @@ export async function fetchSitemapEntries(): Promise<{
       image: resolvePreview(w.id, w.preview_url, w.slug),
       title: w.title,
     })),
-    categories:
-      categories.length > 0
-        ? categories
-        : await tryRows<{ slug: string }>("sitemap.categories.basic", () =>
-            sql.query<{ slug: string }>(`select slug from categories where is_visible = true`),
-          ),
+    // No fallback to every visible category: thin ones are noindex, and a
+    // failed query should leave them out rather than list them.
+    categories,
   };
 }
 

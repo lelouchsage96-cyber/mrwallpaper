@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
+import { resizedImageUrl } from "@/lib/image-resize";
 import { publicDocumentHeaders } from "@/lib/cache-headers";
 import { useEffect, useState } from "react";
 import { readRecentlyViewed } from "@/lib/recently-viewed";
@@ -59,7 +60,7 @@ function isLegacyOriginal(url: string): boolean {
 function displayImage(url: string | null | undefined, width = 480, quality = 75): string {
   if (!url) return "";
   if (isLegacyOriginal(url)) {
-    return `/_vercel/image?url=${encodeURIComponent(url)}&w=${width}&q=${quality}`;
+    return resizedImageUrl(url, width, quality);
   }
   return url;
 }

@@ -60,7 +60,8 @@ const snapshotDisabled = /^(off|0|false)$/i.test(
  * the app has a working database even with nothing configured — the live preview
  * included. Swap in Neon later by just setting `DATABASE_URL`; no code changes.
  */
-export const dbSource: DbSource = databaseUrl ? "neon" : "pglite";
+export const dbSource: DbSource =
+  databaseUrl || (typeof __DEPLOY_TARGET__ !== "undefined" && __DEPLOY_TARGET__ === "cloudflare") ? "neon" : "pglite";
 
 /**
  * Minimal shared SQL surface, satisfied by both Neon and PGLite. Both the
@@ -158,7 +159,48 @@ function noteQueryForWakeLog(): void {
     .catch(() => console.info(`[db-wake] (no request context) idle=${idle}`));
 }
 
+/**
+ * Cloudflare Workers: a socket opened in one request can't be used by another,
+ * so a process-wide pool breaks. Each query opens a client through the
+ * HYPERDRIVE binding (pooled next to Neon, so connecting is cheap) and closes it.
+ * Without the binding it falls back to DATABASE_URL directly.
+ */
+function createWorkersSql(): Promise<Sql> {
+  globalRef.__pgSqlPromise__ ??= (async () => {
+    const { Client, types } = await import("pg");
+    types.setTypeParser(OID_INT8, Number);
+    types.setTypeParser(OID_DATE, identity);
+    types.setTypeParser(OID_INTERVAL, identity);
+    let connectionString = databaseUrl;
+    try {
+      const { env } = (await import(/* @vite-ignore */ "cloudflare:workers")) as {
+        env: { HYPERDRIVE?: { connectionString: string } };
+      };
+      if (env.HYPERDRIVE?.connectionString) connectionString = env.HYPERDRIVE.connectionString;
+    } catch {
+      // Not on Workers: keep DATABASE_URL.
+    }
+    if (!connectionString) throw new Error("No HYPERDRIVE binding or DATABASE_URL on this Worker");
+    return toSql(async <T>(text: string, params: unknown[]) => {
+      noteQueryForWakeLog();
+      const client = new Client({ connectionString, connectionTimeoutMillis: 10_000 });
+      await client.connect();
+      try {
+        const res = await client.query(text, params);
+        return res.rows as T[];
+      } finally {
+        client.end().catch(() => {});
+      }
+    });
+  })().catch((err) => {
+    globalRef.__pgSqlPromise__ = undefined;
+    throw err;
+  });
+  return globalRef.__pgSqlPromise__;
+}
+
 function createNeonSql(): Promise<Sql> {
+  if (__DEPLOY_TARGET__ === "cloudflare") return createWorkersSql();
   globalRef.__pgSqlPromise__ ??= (async () => {
     // Regular Postgres driver: node-postgres (`pg`) — works directly with Neon's
     // pooled endpoint. One pool per process; warm serverless instances reuse it.

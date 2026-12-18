@@ -120,7 +120,19 @@ export default defineConfig(({ command, isPreview }) => ({
   // open (or installed) app can tell when a newer deploy is live. See /version.json.
   define: {
     __APP_BUILD__: JSON.stringify(
-      process.env.VERCEL_GIT_COMMIT_SHA || process.env.VERCEL_DEPLOYMENT_ID || "dev",
+      process.env.VERCEL_GIT_COMMIT_SHA ||
+        process.env.VERCEL_DEPLOYMENT_ID ||
+        process.env.WORKERS_CI_COMMIT_SHA ||
+        process.env.APP_BUILD_ID ||
+        "dev",
+    ),
+    // Which host serves the site: picks its image resizer and analytics.
+    __DEPLOY_TARGET__: JSON.stringify(
+      process.env.NITRO_PRESET === "cloudflare_module"
+        ? "cloudflare"
+        : process.env.NITRO_PRESET === "node_server"
+          ? "node"
+          : "vercel",
     ),
   },
   plugins: [
@@ -130,12 +142,32 @@ export default defineConfig(({ command, isPreview }) => ({
     tanstackStart(),
     ...(command === "build" || isPreview
       ? [
-          nitro({
-            preset: "vercel",
-            // PGLite loads its .wasm and .data files at runtime; tracing the
-            // package ships them with the function (the catalog snapshot).
-            traceDeps: ["@electric-sql/pglite"],
-          }),
+          process.env.NITRO_PRESET === "node_server"
+            ? nitro({ preset: "node_server" })
+            : process.env.NITRO_PRESET === "cloudflare_module"
+            ? nitro({
+                preset: "cloudflare_module",
+                compatibilityDate: "2026-12-01",
+                cloudflare: {
+                  deployConfig: true,
+                  nodeCompat: true,
+                  wrangler: {
+              name: "mrwallpaper",
+              observability: { enabled: true },
+              // Variables and secrets are set on the Worker in Cloudflare, not here.
+              keep_vars: true,
+              ...(process.env.HYPERDRIVE_ID
+                ? { hyperdrive: [{ binding: "HYPERDRIVE", id: process.env.HYPERDRIVE_ID }] }
+                : {}),
+            },
+                },
+              })
+            : nitro({
+                preset: "vercel",
+                // PGLite loads its .wasm and .data files at runtime; tracing the
+                // package ships them with the function (the catalog snapshot).
+                traceDeps: ["@electric-sql/pglite"],
+              }),
         ]
       : []),
     viteReact(),
