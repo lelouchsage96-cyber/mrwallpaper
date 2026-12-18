@@ -1,5 +1,6 @@
 import { ArrowRight, PenLine } from "lucide-react";
 import type { MakerMode } from "@/lib/wallpaper-maker";
+import { cn } from "@/lib/utils";
 
 /**
  * Links to the "Make your own wallpaper" page. Each placement passes its own
@@ -35,25 +36,73 @@ export function MakerPromoCard({ mode }: { mode: "verse" | "quote" }) {
   );
 }
 
+/** Sample designs shown on the home tile, using the maker's own backgrounds. */
+const SAMPLES: Array<{ bg: string; ink: string; text: string; sub?: string; font: string; tilt: string }> = [
+  { bg: "linear-gradient(165deg,#2d1b4e 0%,#c0477a 62%,#f7a64a 100%)", ink: "#fff", text: "Stay golden", font: "font-display italic", tilt: "-rotate-[9deg] translate-y-3" },
+  { bg: "linear-gradient(165deg,#0b0b14 0%,#262a52 100%)", ink: "#fff", text: "Be still", sub: "PSALM 46:10", font: "font-display", tilt: "z-10 -translate-y-1" },
+  { bg: "linear-gradient(165deg,#ffe3c7 0%,#f59aa8 100%)", ink: "#3a2224", text: "Maya", font: "font-display italic", tilt: "rotate-[9deg] translate-y-3" },
+];
+
 /** A wide tile for the home page. */
 export function MakerPromoTile() {
   return (
     <a
       href={makerHref("home")}
-      className="group relative flex items-center gap-4 overflow-hidden rounded-[20px] p-4 text-white shadow-[var(--shadow-border)] sm:p-5 lg:gap-6 lg:p-6"
-      style={{ backgroundImage: "linear-gradient(120deg, #2b1b4e 0%, #6b3a7a 55%, #e0708c 100%)" }}
+      className="group relative isolate block overflow-hidden rounded-[24px] bg-elevated ring-1 ring-border/70 transition-shadow duration-300 hover:shadow-[0_24px_60px_-20px_rgb(139_92_246_/_0.55)]"
     >
-      <MiniPhone text="Your name" large />
-      <span className="min-w-0 flex-1">
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium tracking-[0.18em] text-white/70 uppercase">
-          <PenLine className="size-3.5" aria-hidden="true" />
-          New
+      {/* Soft colour glow behind the phones, pure CSS so it costs nothing to load. */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 opacity-90"
+        style={{
+          backgroundImage:
+            "radial-gradient(60% 80% at 85% 30%, rgb(192 71 122 / 0.35), transparent 70%), radial-gradient(55% 70% at 60% 100%, rgb(139 92 246 / 0.35), transparent 70%), radial-gradient(40% 50% at 100% 100%, rgb(247 166 74 / 0.22), transparent 70%)",
+        }}
+      />
+      <span className="grid items-center gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-10 lg:p-8">
+        <span className="order-2 min-w-0 lg:order-1">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium tracking-[0.16em] text-muted uppercase ring-1 ring-white/10">
+            <PenLine className="size-3.5" aria-hidden="true" />
+            Wallpaper maker
+          </span>
+          <span className="mt-3 block font-display text-[2rem] leading-[1.05] text-fg sm:text-4xl lg:text-[2.75rem]">
+            Make it <em className="bg-gradient-to-r from-[#f59aa8] via-[#e0708c] to-[#f7a64a] bg-clip-text text-transparent">yours</em>.
+          </span>
+          <span className="mt-2 block max-w-md text-sm leading-relaxed text-muted lg:text-[15px]">
+            Put a Bible verse, a quote or a name on a background you love, sized for your phone. Free, no sign-up.
+          </span>
+          <span className="mt-4 flex flex-wrap gap-1.5" aria-hidden="true">
+            {["Bible verse", "Quote", "Name"].map((label) => (
+              <span key={label} className="rounded-full bg-surface/80 px-3 py-1.5 text-xs text-fg/85 ring-1 ring-border/70">{label}</span>
+            ))}
+          </span>
+          <span className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-full bg-fg px-5 text-sm font-semibold text-bg transition-transform duration-200 group-hover:-translate-y-0.5">
+            Start creating
+            <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
+          </span>
         </span>
-        <span className="mt-1 block font-display text-2xl leading-tight lg:text-3xl">Make your own wallpaper</span>
-        <span className="mt-1 block text-sm text-white/80">Put a Bible verse, a quote or your name on it. Free, in seconds.</span>
-        <span className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-[#2b1b4e] transition-transform group-hover:-translate-y-0.5">
-          Try it
-          <ArrowRight className="size-4" aria-hidden="true" />
+        <span aria-hidden="true" className="order-1 flex justify-center -space-x-5 pt-2 sm:-space-x-4 lg:order-2 lg:pr-2">
+          {SAMPLES.map((sample) => (
+            <span
+              key={sample.text}
+              className={cn(
+                "relative flex h-[150px] w-[74px] shrink-0 flex-col items-center rounded-[18px] p-[3px] shadow-[0_18px_40px_-14px_rgb(0_0_0_/_0.8)] ring-1 ring-white/15 transition-transform duration-500 ease-out sm:h-[176px] sm:w-[86px] lg:h-[204px] lg:w-[100px]",
+                "bg-[#111]",
+                sample.tilt,
+              )}
+            >
+              <span className="relative flex size-full flex-col items-center overflow-hidden rounded-[15px] px-1.5 text-center" style={{ backgroundImage: sample.bg, color: sample.ink }}>
+                <span className="mt-1.5 h-[7px] w-6 rounded-full bg-black/80" />
+                <span className="mt-2 text-[7px] font-medium opacity-80 lg:text-[8px]">Friday 18</span>
+                <span className="text-[19px] font-semibold leading-none tracking-tight sm:text-[22px] lg:text-[26px]">9:41</span>
+                <span className="my-auto flex flex-col items-center gap-1">
+                  <span className={cn("text-[15px] leading-tight sm:text-[17px] lg:text-[20px]", sample.font)}>{sample.text}</span>
+                  {sample.sub ? <span className="text-[5px] tracking-[0.18em] opacity-75 sm:text-[6px]">{sample.sub}</span> : null}
+                </span>
+                <span className="mb-1.5 h-[3px] w-8 rounded-full bg-current opacity-60" />
+              </span>
+            </span>
+          ))}
         </span>
       </span>
     </a>

@@ -8,16 +8,18 @@ import { wallpaperAlt } from "@/lib/seo";
 import type { WallpaperCard as Card } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-export function WallpaperCard({ wallpaper, priority, featureLabel, className }: {
+export function WallpaperCard({ wallpaper, priority, featureLabel, className, aspectClass }: {
   wallpaper: Card;
   priority?: boolean;
   featureLabel?: string;
   className?: string;
+  /** Fixed tile shape for grids that hold one shape only (tablet browsing). */
+  aspectClass?: string;
 }) {
   const landscape = isLandscape(wallpaper.width, wallpaper.height);
   const badge = deviceBadge(wallpaper.deviceType);
   const alt = wallpaperAlt({ title: wallpaper.title, categoryName: wallpaper.categoryName, deviceType: wallpaper.deviceType, altText: wallpaper.altText });
-  const previewRatio = landscape ? "aspect-[16/10]" : wallpaper.deviceType === "tablet" ? "aspect-[3/4]" : "aspect-[9/16]";
+  const previewRatio = aspectClass ?? (landscape ? "aspect-[16/10]" : wallpaper.deviceType === "tablet" ? "aspect-[3/4]" : "aspect-[9/16]");
   const source = cardSource(wallpaper);
   const sharpWidth = landscape ? 1440 : 1080;
   const sharpPreview = highQualityPreview(wallpaper, source, sharpWidth);
@@ -28,7 +30,7 @@ export function WallpaperCard({ wallpaper, priority, featureLabel, className }: 
       className={cn(
         "group relative self-start overflow-hidden rounded-[16px] bg-elevated ring-1 ring-border/70",
         "transition-[transform,box-shadow] duration-200 ease-out lg:hover:-translate-y-0.5 lg:hover:shadow-[0_16px_40px_-12px_rgb(139_92_246_/_0.45)] lg:hover:ring-brand/50",
-        landscape && "col-span-2",
+        landscape && !aspectClass && "col-span-2",
         className,
       )}
     >

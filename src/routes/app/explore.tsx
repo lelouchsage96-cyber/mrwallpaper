@@ -3,7 +3,7 @@ import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState, ErrorState } from "@/components/empty-state";
 import { Input } from "@/components/ui/input";
-import { WallpaperGrid, WallpaperGridSkeleton } from "@/components/wallpaper-grid";
+import { TabletShapeGrid, WallpaperGrid, WallpaperGridSkeleton, type TabletShape } from "@/components/wallpaper-grid";
 import { InfiniteSentinel } from "@/components/lazy";
 import { trackEvent } from "@/lib/analytics";
 import { noindexHead } from "@/lib/seo";
@@ -19,13 +19,17 @@ import { COLOURS, colourForQuery } from "@/lib/colours";
 type Sort = "latest" | "trending" | "downloads" | "favorites";
 type Access = "free" | "premium";
 type Device = "all" | "phone" | "tablet";
-type ExploreSearch = { q?: string; category?: string; access?: Access; sort?: Sort; device?: Device };
+type ExploreSearch = { q?: string; category?: string; access?: Access; sort?: Sort; device?: Device; shape?: TabletShape };
 
 const SEARCH_FILLER = new Set(["wallpaper", "wallpapers", "background", "backgrounds", "download", "free", "4k", "hd"]);
 const deviceChips: { id: Device; label: string }[] = [
   { id: "phone", label: t.explore.device.phone },
   { id: "tablet", label: t.explore.device.tablet },
   { id: "all", label: t.explore.device.all },
+];
+const shapeChips: { id: TabletShape; label: string }[] = [
+  { id: "landscape", label: "Landscape" },
+  { id: "portrait", label: "Square & portrait" },
 ];
 const sortChips: { id: Sort; label: string }[] = [
   { id: "trending", label: t.explore.sort.trending },
@@ -57,6 +61,7 @@ export const Route = createFileRoute("/app/explore")({
     access: s.access === "free" || s.access === "premium" ? s.access : undefined,
     device: s.device === "tablet" || s.device === "all" || s.device === "phone" ? s.device : undefined,
     sort: s.sort === "latest" || s.sort === "trending" || s.sort === "downloads" || s.sort === "favorites" ? s.sort : undefined,
+    shape: s.shape === "portrait" || s.shape === "landscape" ? s.shape : undefined,
   }),
   head: () => noindexHead("Explore", "/app/explore"),
   component: ExplorePage,
@@ -133,6 +138,8 @@ function ExplorePage() {
   // wallpapers. Only a device the visitor picked is kept in the URL.
   const defaultDevice: Device = debounced ? "all" : "phone";
   const device: Device = search.device ?? defaultDevice;
+  // Tablet browsing shows one shape at a time; landscape first.
+  const shape: TabletShape | undefined = device === "tablet" ? search.shape ?? "landscape" : undefined;
   const selectedCategory = useMemo(() => categories.find((category) => category.slug === categorySlug), [categories, categorySlug]);
   const activeSummary = [deviceChips.find((item) => item.id === device)?.label, selectedCategory?.name, sortChips.find((item) => item.id === sort)?.label].filter(Boolean).join(" · ");
   const hasCustomFilters = Boolean(debounced || categorySlug || device !== defaultDevice || sort !== "trending" || access);
@@ -199,6 +206,7 @@ function ExplorePage() {
         access: next.access,
         device: next.device && next.device !== (next.q ? "all" : "phone") ? next.device : undefined,
         sort: next.sort && next.sort !== "trending" ? next.sort : undefined,
+        shape: next.device === "tablet" && next.shape === "portrait" ? "portrait" : undefined,
       },
       replace: true,
     });
@@ -238,7 +246,7 @@ function ExplorePage() {
     const stale = () => id !== requestId.current;
     void (async () => {
       try {
-        const res = await searchWallpapersV2({ data: { q: debounced || undefined, access, sort, offset: nextOffset, categorySlug, device } });
+        const res = await searchWallpapersV2({ data: { q: debounced || undefined, access, sort, offset: nextOffset, categorySlug, device, shape } });
         if (stale()) return;
         if (reset) setShowingSuggestions(Boolean(res.relaxed));
         if (reset) setCorrectedQuery(res.correctedQuery ?? null);
@@ -266,7 +274,7 @@ function ExplorePage() {
   useEffect(() => {
     if (categoryPending) return;
     load(true);
-  }, [debounced, access, sort, categorySlug, device, categoryPending]);
+  }, [debounced, access, sort, categorySlug, device, shape, categoryPending]);
   useEffect(() => {
     if (debounced === (search.q ?? "")) return;
     setSearch({ q: debounced || undefined, category: categorySlug, access, sort, device: search.device });
@@ -431,6 +439,27 @@ function ExplorePage() {
         }}
       />
 
+      {shape ? (
+        <div className="mt-4 flex lg:mt-5" role="group" aria-label="Wallpaper shape">
+          <div className="flex gap-1 rounded-full bg-elevated/70 p-1 ring-1 ring-border/60">
+            {shapeChips.map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                aria-pressed={shape === chip.id}
+                onClick={() => setSearch({ q: debounced || undefined, category: categorySlug, access, sort, device, shape: chip.id })}
+                className={cn(
+                  "min-h-9 rounded-full px-4 text-sm font-medium transition-colors",
+                  shape === chip.id ? "bg-fg text-bg" : "text-muted hover:text-fg",
+                )}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       <div className="mt-4 lg:mt-5" aria-busy={loading || refreshing}>
         {error ? <ErrorState onRetry={() => load(true)} /> : loading && items.length === 0 ? <WallpaperGridSkeleton count={8} /> : items.length === 0 ? (
           <div>
@@ -485,7 +514,7 @@ function ExplorePage() {
                 <p className="mt-1 text-xs text-muted">We loosened one part of your search so you still get useful results.</p>
               </div>
             ) : null}
-            <WallpaperGrid items={items} eager={4} features={trendingFeatures} />
+            {shape ? <TabletShapeGrid items={items} shape={shape} eager={4} /> : <WallpaperGrid items={items} eager={4} features={trendingFeatures} />}
             <InfiniteSentinel disabled={!hasMore || loading || refreshing || showingSuggestions} onLoad={() => load(false)} />
             {hasMore && !showingSuggestions && (loading || refreshing) ? <div className="mt-4"><WallpaperGridSkeleton count={2} /></div> : null}
             {!hasMore || showingSuggestions ? (

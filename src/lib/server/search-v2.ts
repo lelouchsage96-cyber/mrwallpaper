@@ -165,6 +165,12 @@ export const searchWallpapersV2 = createServerFn({ method: "GET" })
       categorySlug: z.string().optional(),
       device: z.enum(["all", "phone", "tablet"]).optional(),
       /**
+       * Tablet browsing shows one shape at a time so the grid stays tidy:
+       * "landscape" is wider than tall; "portrait" is square or taller, with
+       * squares listed first so each shape forms its own block.
+       */
+      shape: z.enum(["landscape", "portrait"]).optional(),
+      /**
        * "relevance" (default): best matches first, `sort` breaks ties.
        * "sort": every match qualifies, then `sort` alone orders them, so
        * "Newest" with a search really is newest first.
@@ -204,6 +210,9 @@ export const searchWallpapersV2 = createServerFn({ method: "GET" })
       const device: SearchDevice = data.device ?? "phone";
       if (device === "phone") where.push("w.device_type in ('phone', 'both')");
       if (device === "tablet") where.push("w.device_type in ('tablet', 'both')");
+      if (data.shape === "landscape") where.push("w.width > w.height");
+      if (data.shape === "portrait") where.push("w.width <= w.height");
+      const shapeOrder = data.shape === "portrait" ? "(w.width < w.height) asc, " : "";
 
       const { phrase, groups } = searchGroups(q ?? "");
       let relevance = "0";
@@ -296,7 +305,7 @@ export const searchWallpapersV2 = createServerFn({ method: "GET" })
          ${tagJoinSql}
          ${momentumJoin(sort)}
          where ${where.join(" and ")}
-         order by ${phrase && data.order !== "sort" ? "relevance desc, " : ""}${baseOrder(sort)}
+         order by ${shapeOrder}${phrase && data.order !== "sort" ? "relevance desc, " : ""}${baseOrder(sort)}
          limit $${limitAt} offset $${offsetAt}`,
         params,
       );

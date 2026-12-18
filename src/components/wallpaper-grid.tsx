@@ -35,6 +35,59 @@ export function WallpaperGrid({
   );
 }
 
+export type TabletShape = "landscape" | "portrait";
+
+const LANDSCAPE_GRID = "grid grid-cols-1 gap-2.5 min-[440px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
+const SQUARE_GRID = "grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5";
+
+/** Square enough to sit in the square grid (iPad wallpapers are 1:1). */
+function isSquarish(w: Card): boolean {
+  return w.height > 0 && w.width / w.height >= 0.9;
+}
+
+/**
+ * Tablet wallpapers come in three shapes. Mixing them in one grid leaves
+ * ragged rows, so each shape gets its own block of same-size tiles:
+ * landscape on its own tab, and squares then portraits on the other.
+ */
+export function TabletShapeGrid({ items, shape, eager = 0 }: { items: Card[]; shape: TabletShape; eager?: number }) {
+  if (shape === "landscape") {
+    return (
+      <div className={LANDSCAPE_GRID}>
+        {items.map((w, i) => (
+          <WallpaperCard key={w.id} wallpaper={w} priority={i < eager} aspectClass="aspect-video" />
+        ))}
+      </div>
+    );
+  }
+  const squares = items.filter(isSquarish);
+  const portraits = items.filter((w) => !isSquarish(w));
+  return (
+    <div className="space-y-6">
+      {squares.length > 0 ? (
+        <section aria-label="Square wallpapers">
+          <p className="mb-2.5 text-xs font-medium uppercase tracking-[0.14em] text-subtle">Square · fits either way up</p>
+          <div className={SQUARE_GRID}>
+            {squares.map((w, i) => (
+              <WallpaperCard key={w.id} wallpaper={w} priority={i < eager} aspectClass="aspect-square" />
+            ))}
+          </div>
+        </section>
+      ) : null}
+      {portraits.length > 0 ? (
+        <section aria-label="Portrait wallpapers">
+          <p className="mb-2.5 text-xs font-medium uppercase tracking-[0.14em] text-subtle">Portrait</p>
+          <div className={SQUARE_GRID}>
+            {portraits.map((w) => (
+              <WallpaperCard key={w.id} wallpaper={w} aspectClass="aspect-[3/4]" />
+            ))}
+          </div>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
 export function WallpaperGridSkeleton({ count = 6 }: { count?: number }) {
   return (
     <div className={cn(GRID_CLASSES)}>
