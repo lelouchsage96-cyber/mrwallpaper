@@ -166,7 +166,10 @@ function noteQueryForWakeLog(): void {
  * Without the binding it falls back to DATABASE_URL directly.
  */
 function createWorkersSql(): Promise<Sql> {
-  globalRef.__pgSqlPromise__ ??= (async () => {
+  // Keep only the finished client: a promise still pending from another request
+  // can't be awaited here once that request has ended.
+  if (workersSqlReady) return Promise.resolve(workersSqlReady);
+  return (async () => {
     const { Client, types } = await import("pg");
     types.setTypeParser(OID_INT8, Number);
     types.setTypeParser(OID_DATE, identity);
@@ -192,12 +195,9 @@ function createWorkersSql(): Promise<Sql> {
         client.end().catch(() => {});
       }
     });
-  })().catch((err) => {
-    globalRef.__pgSqlPromise__ = undefined;
-    throw err;
-  });
-  return globalRef.__pgSqlPromise__;
+  })().then((sql) => (workersSqlReady = sql));
 }
+let workersSqlReady: Sql | null = null;
 
 function createNeonSql(): Promise<Sql> {
   if (__DEPLOY_TARGET__ === "cloudflare") return createWorkersSql();
@@ -309,15 +309,22 @@ async function createSql(): Promise<Sql> {
  * Use for anything that must see the latest data, such as building the snapshot.
  */
 export function getLiveSql(): Promise<Sql> {
-  sqlPromise ??= createSql().catch((err) => {
-    sqlPromise = null; // don't memoize failures — let the next call retry
-    throw err;
-  });
-  return sqlPromise;
+  if (dbSource !== "neon") {
+    sqlPromise ??= createSql().catch((err) => {
+      sqlPromise = null; // don't memoize failures — let the next call retry
+      throw err;
+    });
+    return sqlPromise;
+  }
+  // Workers: share only the finished client, never a promise still pending from
+  // another request (it can't be awaited here once that request has ended).
+  if (liveSqlReady) return Promise.resolve(liveSqlReady);
+  return createSql().then((sql) => (liveSqlReady = sql));
 }
+let liveSqlReady: Sql | null = null;
 
 type RequestModule = typeof import("@tanstack/react-start/server");
-let requestModule: Promise<RequestModule | null> | null = null;
+let requestModuleReady: RequestModule | null = null;
 
 /** Per request: the snapshot database to use, or null for Neon. */
 const snapshotForRequest = new WeakMap<Request, Promise<unknown>>();
@@ -329,8 +336,10 @@ const snapshotForRequest = new WeakMap<Request, Promise<unknown>>();
  */
 async function snapshotFor(text: string): Promise<import("@electric-sql/pglite").PGlite | null> {
   if (!isReadOnlyStatement(text)) return null;
-  requestModule ??= import("@tanstack/react-start/server").catch(() => null);
-  const mod = await requestModule;
+  const mod =
+    requestModuleReady ??
+    (await import("@tanstack/react-start/server").catch(() => null));
+  if (mod) requestModuleReady = mod;
   let request: Request | undefined;
   try {
     request = mod?.getRequest();
@@ -376,7 +385,7 @@ function withCatalogSnapshot(live: Sql): Sql {
   });
 }
 
-let routedPromise: Promise<Sql> | null = null;
+let routedReady: Sql | null = null;
 
 /**
  * Get the shared, **server-only** SQL client. Neon when `DATABASE_URL` is set,
@@ -391,13 +400,10 @@ let routedPromise: Promise<Sql> | null = null;
  */
 export function getSql(): Promise<Sql> {
   if (dbSource !== "neon" || snapshotDisabled) return getLiveSql();
-  routedPromise ??= getLiveSql()
+  if (routedReady) return Promise.resolve(routedReady);
+  return getLiveSql()
     .then(withCatalogSnapshot)
-    .catch((err) => {
-      routedPromise = null;
-      throw err;
-    });
-  return routedPromise;
+    .then((sql) => (routedReady = sql));
 }
 
 /**

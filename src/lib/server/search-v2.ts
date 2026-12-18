@@ -20,7 +20,9 @@ import { PUBLIC_EDGE_CACHE } from "@/lib/cache-headers";
 const PAGE_SIZE = 24;
 
 // Cache public Explore reads briefly; signed-in results must never be shared.
-type GuestCacheEntry = { expiresAt: number; value: Promise<unknown> };
+// Holds only finished results: on Workers a load still in flight belongs to the
+// request that started it and cannot be awaited by another request.
+type GuestCacheEntry = { expiresAt: number; data: unknown };
 const cacheGlobal = globalThis as typeof globalThis & {
   __mrwallpaperExploreCache__?: Map<string, GuestCacheEntry>;
 };
@@ -33,25 +35,22 @@ const SEARCH_CACHE_TTL_MS = 3_600_000;
 function cachedGuestRead<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<T> {
   const now = Date.now();
   const hit = guestCache.get(key);
-  if (hit && hit.expiresAt > now) return hit.value as Promise<T>;
-  if (hit) guestCache.delete(key);
-  let value: Promise<T>;
-  value = load().catch((err) => {
-    if (guestCache.get(key)?.value === value) guestCache.delete(key);
-    throw err;
+  if (hit && hit.expiresAt > now) return Promise.resolve(hit.data as T);
+  return load().then((data) => {
+    const at = Date.now();
+    guestCache.set(key, { expiresAt: at + ttlMs, data });
+    if (guestCache.size > 128) {
+      for (const [oldestKey, entry] of guestCache) {
+        if (entry.expiresAt <= at) guestCache.delete(oldestKey);
+      }
+      while (guestCache.size > 128) {
+        const oldestKey = guestCache.keys().next().value;
+        if (!oldestKey) break;
+        guestCache.delete(oldestKey);
+      }
+    }
+    return data;
   });
-  guestCache.set(key, { expiresAt: now + ttlMs, value });
-  if (guestCache.size > 128) {
-    for (const [oldestKey, entry] of guestCache) {
-      if (entry.expiresAt <= now) guestCache.delete(oldestKey);
-    }
-    while (guestCache.size > 128) {
-      const oldestKey = guestCache.keys().next().value;
-      if (!oldestKey) break;
-      guestCache.delete(oldestKey);
-    }
-  }
-  return value;
 }
 
 const POPULAR_SEARCHES = [

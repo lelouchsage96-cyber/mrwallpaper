@@ -99,7 +99,7 @@ type Live = { pg: PGlite; etag: string | null; builtAt: number; checkedAt: numbe
 
 const state = globalThis as typeof globalThis & {
   __mrwallpaperSnapshot__?: Live | null;
-  __mrwallpaperSnapshotRefresh__?: Promise<Live | null> | null;
+  __mrwallpaperSnapshotRefreshAt__?: number;
 };
 
 async function restore(bytes: Buffer, etag: string | null): Promise<Live> {
@@ -147,9 +147,17 @@ async function refresh(): Promise<Live | null> {
 export async function catalogSnapshotDb(revalidate: boolean): Promise<PGlite | null> {
   const live = state.__mrwallpaperSnapshot__;
   if (live && !revalidate && Date.now() - live.checkedAt < RECHECK_MS) return live.pg;
-  state.__mrwallpaperSnapshotRefresh__ ??= refresh().finally(() => {
-    state.__mrwallpaperSnapshotRefresh__ = null;
-  });
-  const next = await state.__mrwallpaperSnapshotRefresh__;
-  return next?.pg ?? null;
+  // Workers: a refresh started by another request can't be awaited here (that
+  // request may end first). While one runs, answer from the current copy, or
+  // from Neon when there is none yet; a refresh stuck longer than a minute is
+  // treated as gone.
+  const startedAt = state.__mrwallpaperSnapshotRefreshAt__ ?? 0;
+  if (startedAt && Date.now() - startedAt < 60_000) return live?.pg ?? null;
+  state.__mrwallpaperSnapshotRefreshAt__ = Date.now();
+  try {
+    const next = await refresh();
+    return next?.pg ?? null;
+  } finally {
+    state.__mrwallpaperSnapshotRefreshAt__ = 0;
+  }
 }

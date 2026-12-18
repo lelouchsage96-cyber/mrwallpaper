@@ -96,9 +96,13 @@ function dailyWallpaperOfDay(cards: WallpaperCard[]): WallpaperCard | null {
   return pool[dayNumber % pool.length] ?? null;
 }
 
+// Workers note: a promise made while serving one request cannot be awaited by
+// another request once the first has ended ("This promise was created by a
+// request that has since ended"). So this cache holds only finished values,
+// never a load still in flight; two cold requests may each load once.
 type PublicReadCacheEntry = {
   expiresAt: number;
-  value: Promise<unknown>;
+  data: unknown;
 };
 
 const cacheGlobal = globalThis as typeof globalThis & {
@@ -117,27 +121,23 @@ function cachedPublicRead<T>(key: string, ttlMs: number, load: () => Promise<T>)
   // refresh after publishing cannot pick up an hour-old copy and pin it at the
   // edge. The fresh result still refills the memory cache.
   const fresh = isPublicCatalogDocumentRequest();
-  if (!fresh && hit && hit.expiresAt > now) return hit.value as Promise<T>;
-  if (hit) publicReadCache.delete(key);
+  if (!fresh && hit && hit.expiresAt > now) return Promise.resolve(hit.data as T);
 
-  let value: Promise<T>;
-  value = load().catch((err) => {
-    if (publicReadCache.get(key)?.value === value) publicReadCache.delete(key);
-    throw err;
+  return load().then((data) => {
+    const at = Date.now();
+    publicReadCache.set(key, { expiresAt: at + ttlMs, data });
+    if (publicReadCache.size > 200) {
+      for (const [cacheKey, entry] of publicReadCache) {
+        if (entry.expiresAt <= at) publicReadCache.delete(cacheKey);
+      }
+      while (publicReadCache.size > 200) {
+        const oldest = publicReadCache.keys().next().value as string | undefined;
+        if (!oldest) break;
+        publicReadCache.delete(oldest);
+      }
+    }
+    return data;
   });
-  publicReadCache.set(key, { expiresAt: now + ttlMs, value });
-
-  if (publicReadCache.size > 200) {
-    for (const [cacheKey, entry] of publicReadCache) {
-      if (entry.expiresAt <= now) publicReadCache.delete(cacheKey);
-    }
-    while (publicReadCache.size > 200) {
-      const oldest = publicReadCache.keys().next().value as string | undefined;
-      if (!oldest) break;
-      publicReadCache.delete(oldest);
-    }
-  }
-  return value;
 }
 
 /**
