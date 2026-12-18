@@ -7,6 +7,7 @@ import {
   Images,
   Inbox,
   LayoutDashboard,
+  MessageSquarePlus,
   SlidersHorizontal,
   Upload,
   Users,
@@ -43,6 +44,7 @@ type NavItem = {
     | "/ops/import-r2"
     | "/ops/creators"
     | "/ops/reports"
+    | "/ops/requests"
     | "/ops/users"
     | "/ops/settings";
   label: string;
@@ -77,6 +79,7 @@ function OpsShell() {
     { group: "Content", to: "/ops/wallpapers", label: t.ops.wallpapers, icon: <Image className="size-4" /> },
     { group: "Content", to: "/ops/creators", label: "Submissions", icon: <Inbox className="size-4" /> },
     { group: "Content", to: "/ops/reports", label: t.ops.reports, icon: <Flag className="size-4" /> },
+    { group: "Content", to: "/ops/requests", label: "Requests", icon: <MessageSquarePlus className="size-4" /> },
     { group: "Add content", to: "/ops/upload", label: "Add wallpaper", adminOnly: true, icon: <Upload className="size-4" /> },
     { group: "Add content", to: "/ops/bulk-upload", label: "Bulk upload", adminOnly: true, icon: <Images className="size-4" /> },
     { group: "Add content", to: "/ops/import-r2", label: "Import from R2", adminOnly: true, icon: <CloudDownload className="size-4" /> },

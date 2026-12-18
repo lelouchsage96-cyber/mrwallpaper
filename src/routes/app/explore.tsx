@@ -453,6 +453,15 @@ function ExplorePage() {
                 ))}
               </div>
             ) : null}
+            <p className="mt-6 text-center text-sm text-muted">
+              Can’t find it?{" "}
+              <a
+                href={debounced ? `/request?topic=${encodeURIComponent(debounced.slice(0, 60))}` : "/request"}
+                className="font-medium text-fg underline underline-offset-4"
+              >
+                Request a wallpaper
+              </a>
+            </p>
           </div>
         ) : (
           <>
@@ -479,6 +488,18 @@ function ExplorePage() {
             <WallpaperGrid items={items} eager={4} features={trendingFeatures} />
             <InfiniteSentinel disabled={!hasMore || loading || refreshing || showingSuggestions} onLoad={() => load(false)} />
             {hasMore && !showingSuggestions && (loading || refreshing) ? <div className="mt-4"><WallpaperGridSkeleton count={2} /></div> : null}
+            {!hasMore || showingSuggestions ? (
+              <a
+                href={debounced ? `/request?topic=${encodeURIComponent(debounced.slice(0, 60))}` : "/request"}
+                className="mx-auto mt-8 flex max-w-md items-center justify-between gap-3 rounded-2xl border border-border/70 bg-elevated/45 px-4 py-3.5 transition-colors hover:bg-elevated"
+              >
+                <span>
+                  <span className="block text-sm font-medium text-fg">Didn’t find what you wanted?</span>
+                  <span className="block text-xs text-muted">Tell us and we’ll look at adding it.</span>
+                </span>
+                <span className="shrink-0 rounded-full bg-fg px-3.5 py-2 text-xs font-semibold text-bg">Request</span>
+              </a>
+            ) : null}
           </>
         )}
       </div>

@@ -250,6 +250,16 @@ export type OpsReportRow = {
   createdAt: string;
 };
 
+export type OpsRequestRow = {
+  id: string;
+  kind: "request" | "feedback";
+  topic: string;
+  message: string;
+  email: string;
+  status: string;
+  createdAt: string;
+};
+
 export type OpsUserRow = {
   userId: string;
   email: string | null;

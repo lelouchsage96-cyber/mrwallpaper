@@ -8,6 +8,7 @@ import type {
   OpsFeaturedRow,
   OpsOverview,
   OpsReportRow,
+  OpsRequestRow,
   OpsRole,
   OpsSession,
   OpsSettings,
@@ -621,6 +622,48 @@ export const updateReportOps = createServerFn({ method: "POST" })
     await requireOps(context.userId);
     const sql = await getSql();
     await sql.query(`update reports set status = $1 where id = $2`, [data.status, data.id]);
+    return { ok: true as const };
+  });
+
+export const listOpsRequests = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }): Promise<{ items: OpsRequestRow[] }> => {
+    await requireOps(context.userId);
+    const sql = await getSql();
+    const rows = await sql.query<{
+      id: string;
+      kind: string;
+      topic: string;
+      message: string;
+      email: string;
+      status: string;
+      created_at: string;
+    }>(
+      `select id, kind, topic, message, email, status, created_at
+       from wallpaper_requests
+       order by created_at desc
+       limit 200`,
+    );
+    return {
+      items: rows.map((r) => ({
+        id: r.id,
+        kind: r.kind === "feedback" ? "feedback" : "request",
+        topic: r.topic,
+        message: r.message,
+        email: r.email,
+        status: r.status,
+        createdAt: r.created_at,
+      })),
+    };
+  });
+
+export const updateRequestOps = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ id: z.string(), status: z.enum(["open", "done", "dismissed"]) }))
+  .handler(async ({ context, data }) => {
+    await requireOps(context.userId);
+    const sql = await getSql();
+    await sql.query(`update wallpaper_requests set status = $1 where id = $2`, [data.status, data.id]);
     return { ok: true as const };
   });
 
