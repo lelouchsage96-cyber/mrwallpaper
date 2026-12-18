@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Check, Download, ImagePlus, X } from "lucide-react";
+import { Check, Download, ImagePlus, Link2, Palette, Shuffle, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
 import { DevicePreview, type PreviewMode } from "@/components/device-preview";
@@ -10,37 +10,49 @@ import { publicDocumentHeaders } from "@/lib/cache-headers";
 import { pageHead } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 import {
+  CUSTOM_BACKGROUND_ID,
+  customBackground,
+  decodeDesign,
   drawWallpaper,
+  encodeDesign,
   isMakerMode,
+  MAKER_FONTS_HREF,
   MAKER_BACKGROUNDS,
   MAKER_FONTS,
   MAKER_INKS,
   MAKER_SCREENS,
   QUOTE_PRESETS,
+  randomLook,
   VERSE_PRESETS,
+  type MakerAlign,
   type MakerBackground,
   type MakerDesign,
   type MakerMode,
   type MakerPosition,
+  type MakerShareState,
+  type MakerTextStyle,
 } from "@/lib/wallpaper-maker";
 
 /** Promo links open the page on a mode and say where they were (`from`), so
  * the admin panel can show which link leads to wallpapers being made. */
-type CreateSearch = { mode?: MakerMode; from?: string };
+type CreateSearch = { mode?: MakerMode; from?: string; d?: string };
 
 export const Route = createFileRoute("/create")({
   validateSearch: (search: Record<string, unknown>): CreateSearch => ({
     mode: isMakerMode(search.mode) ? search.mode : undefined,
     from: typeof search.from === "string" && /^[a-z_]{1,24}$/.test(search.from) ? search.from : undefined,
+    d: typeof search.d === "string" && /^[A-Za-z0-9_-]{1,2000}$/.test(search.d) ? search.d : undefined,
   }),
   headers: () => publicDocumentHeaders(),
-  head: () =>
-    pageHead({
+  head: () => {
+    const head = pageHead({
       title: "Make Your Own Wallpaper – Bible Verse, Quote & Name Wallpaper Maker | MrWallpaper",
       description:
-        "Make a free phone wallpaper with your own Bible verse, quote or name. Pick a background or use your own photo, choose a font, preview it on a lock screen and download it sized for your iPhone or Android.",
+        "Make a free phone wallpaper with your own Bible verse, quote or name. Pick a background, your own colours or your own photo, choose from nine fonts, preview it on a lock screen and download it sized for your iPhone or Android.",
       path: "/create",
-    }),
+    });
+    return { ...head, links: [...(head.links ?? []), { rel: "stylesheet", href: MAKER_FONTS_HREF }] };
+  },
   component: CreatePage,
 });
 
@@ -48,6 +60,17 @@ const MODES: Array<{ id: MakerMode; label: string }> = [
   { id: "verse", label: "Bible verse" },
   { id: "quote", label: "Quote" },
   { id: "name", label: "Name" },
+];
+
+const ALIGNS: Array<{ id: MakerAlign; label: string }> = [
+  { id: "center", label: "Centre" },
+  { id: "left", label: "Left" },
+];
+
+const TEXT_STYLES: Array<{ id: MakerTextStyle; label: string }> = [
+  { id: "plain", label: "Plain" },
+  { id: "card", label: "Card" },
+  { id: "outline", label: "Outline" },
 ];
 
 const POSITIONS: Array<{ id: MakerPosition; label: string }> = [
@@ -72,16 +95,25 @@ function defaultScreenId(): string {
 
 function CreatePage() {
   const search = Route.useSearch();
-  const [mode, setMode] = useState<MakerMode>(search.mode ?? "verse");
-  const [verse, setVerse] = useState(VERSE_PRESETS[0]!);
-  const [quote, setQuote] = useState(QUOTE_PRESETS[0]!);
-  const [name, setName] = useState("");
-  const [fontId, setFontId] = useState("elegant");
-  const [backgroundId, setBackgroundId] = useState("midnight");
-  const [ink, setInk] = useState<string | null>(null);
-  const [position, setPosition] = useState<MakerPosition>("middle");
-  const [dim, setDim] = useState(0.3);
-  const [credit, setCredit] = useState(true);
+  // A share link (?d=) reopens someone's design; read it once, on first render.
+  const [shared] = useState(() => (search.d ? decodeDesign(search.d) : null));
+  const [mode, setMode] = useState<MakerMode>(shared?.mode ?? search.mode ?? "verse");
+  const [verse, setVerse] = useState(
+    shared?.mode === "verse" ? { text: shared.text, reference: shared.reference } : VERSE_PRESETS[0]!,
+  );
+  const [quote, setQuote] = useState(shared?.mode === "quote" ? shared.text : QUOTE_PRESETS[0]!);
+  const [name, setName] = useState(shared?.mode === "name" ? shared.text : "");
+  const [fontId, setFontId] = useState(shared?.fontId ?? "elegant");
+  const [backgroundId, setBackgroundId] = useState(shared?.backgroundId ?? "midnight");
+  const [customColors, setCustomColors] = useState<[string, string]>(shared?.colors ?? ["#1b2a4e", "#e08a9a"]);
+  const [ink, setInk] = useState<string | null>(shared?.ink ?? null);
+  const [position, setPosition] = useState<MakerPosition>(shared?.position ?? "middle");
+  const [dim, setDim] = useState(shared?.dim ?? 0.3);
+  const [credit, setCredit] = useState(shared?.credit ?? true);
+  const [size, setSize] = useState(shared?.size ?? 1);
+  const [align, setAlign] = useState<MakerAlign>(shared?.align ?? "center");
+  const [textStyle, setTextStyle] = useState<MakerTextStyle>(shared?.textStyle ?? "plain");
+  const [shareNote, setShareNote] = useState("");
   const [screenId, setScreenId] = useState("iphone");
   const [previewMode, setPreviewMode] = useState<PreviewMode>("lock");
   const [previewUrl, setPreviewUrl] = useState("");
@@ -95,8 +127,13 @@ function CreatePage() {
 
   useEffect(() => setScreenId(defaultScreenId()), []);
 
+  const custom = useMemo(() => customBackground(customColors[0], customColors[1]), [customColors]);
   const background =
-    (backgroundId === UPLOAD_ID ? upload : MAKER_BACKGROUNDS.find((bg) => bg.id === backgroundId)) ?? MAKER_BACKGROUNDS[0]!;
+    (backgroundId === UPLOAD_ID
+      ? upload
+      : backgroundId === CUSTOM_BACKGROUND_ID
+        ? custom
+        : MAKER_BACKGROUNDS.find((bg) => bg.id === backgroundId)) ?? MAKER_BACKGROUNDS[0]!;
   const font = MAKER_FONTS.find((f) => f.id === fontId) ?? MAKER_FONTS[0]!;
   const screen = MAKER_SCREENS.find((s) => s.id === screenId) ?? MAKER_SCREENS[0]!;
 
@@ -111,8 +148,11 @@ function CreatePage() {
       position,
       dim: background.kind === "photo" ? dim : 0,
       credit,
+      size,
+      align,
+      textStyle,
     }),
-    [mode, verse, quote, name, font, background, ink, position, dim, credit],
+    [mode, verse, quote, name, font, background, ink, position, dim, credit, size, align, textStyle],
   );
 
   // Canvas text only uses a web font once it has loaded; redraw when it has.
@@ -124,10 +164,72 @@ function CreatePage() {
     ).then(() => {
       if (!cancelled) setFontsReady((n) => n + 1);
     });
+    // The extra fonts' stylesheet can arrive after this runs; redraw whenever
+    // a font finishes loading so the preview never sticks on a fallback.
+    const onDone = () => setFontsReady((n) => n + 1);
+    document.fonts.addEventListener?.("loadingdone", onDone);
     return () => {
       cancelled = true;
+      document.fonts.removeEventListener?.("loadingdone", onDone);
     };
   }, []);
+
+  // Ask for the chosen font straight away, in case it hasn't loaded yet.
+  useEffect(() => {
+    if (typeof document === "undefined" || !document.fonts) return;
+    void document.fonts.load(`${font.style ?? "normal"} ${font.weight} 40px ${font.family}`).then(
+      () => setFontsReady((n) => n + 1),
+      () => undefined,
+    );
+  }, [font]);
+
+  function shareState(): MakerShareState {
+    return {
+      mode,
+      text: design.text,
+      reference: design.reference,
+      fontId,
+      backgroundId,
+      colors: backgroundId === CUSTOM_BACKGROUND_ID ? customColors : undefined,
+      ink,
+      position,
+      dim,
+      size,
+      align,
+      textStyle,
+      credit,
+    };
+  }
+
+  async function shareDesign() {
+    const url = `${window.location.origin}/create?d=${encodeDesign(shareState())}`;
+    trackEvent("share", { source: "maker", metadata: { mode, font: font.id, background: background.id } });
+    const touch = window.matchMedia("(pointer: coarse)").matches;
+    if (touch && navigator.share) {
+      try {
+        await navigator.share({ title: "My wallpaper design", url });
+        return;
+      } catch (err) {
+        if ((err as Error)?.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareNote(backgroundId === UPLOAD_ID ? "Link copied. Your photo stays private, so the link uses a plain background." : "Link copied. Anyone with it can open this design.");
+    } catch {
+      setShareNote(url);
+    }
+    window.setTimeout(() => setShareNote(""), 6000);
+  }
+
+  function surprise() {
+    const look = randomLook();
+    setFontId(look.fontId);
+    setBackgroundId(look.backgroundId);
+    setTextStyle(look.textStyle);
+    setPosition(look.position);
+    setInk(null);
+  }
 
   // Free the uploaded photo's object URL when it is replaced or the page closes.
   useEffect(() => {
@@ -257,7 +359,7 @@ function CreatePage() {
           <p className="hidden text-xs font-medium tracking-[0.18em] text-subtle uppercase lg:block">Wallpaper maker</p>
           <h1 className="font-display text-3xl text-fg lg:mt-2 lg:text-5xl">Make your own wallpaper</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted sm:text-base">
-            Put a Bible verse, a quote or a name on a background you like or your own photo, then download it sized for your phone. Made on
+            Put a Bible verse, a quote or a name on a background you like, your own colours or your own photo, then download it sized for your phone. Made on
             your device, free, no sign-up.
           </p>
         </div>
@@ -275,6 +377,19 @@ function CreatePage() {
               <Download className="size-4" />
               Download {screen.width} × {screen.height}
             </Button>
+            <div className="mt-3 hidden gap-2 lg:flex">
+              <SecondaryButton onClick={shareDesign} icon={<Link2 className="size-4" aria-hidden="true" />}>
+                Share design
+              </SecondaryButton>
+              <SecondaryButton onClick={surprise} icon={<Shuffle className="size-4" aria-hidden="true" />}>
+                Surprise me
+              </SecondaryButton>
+            </div>
+            {shareNote ? (
+              <p className="mt-3 hidden break-all text-center text-xs text-muted lg:block" role="status">
+                {shareNote}
+              </p>
+            ) : null}
           </div>
 
           <div className="space-y-6">
@@ -343,6 +458,25 @@ function CreatePage() {
                     <ImagePlus className="size-4" aria-hidden="true" />
                   </button>
                 </li>
+                <li>
+                  <button
+                    type="button"
+                    aria-label="Your own colours"
+                    aria-pressed={backgroundId === CUSTOM_BACKGROUND_ID}
+                    title="Your own colours"
+                    onClick={() => {
+                      setBackgroundId(CUSTOM_BACKGROUND_ID);
+                      setInk(null);
+                    }}
+                    className={cn(
+                      "grid size-11 place-items-center rounded-full ring-1 ring-border transition-transform hover:scale-105",
+                      backgroundId === CUSTOM_BACKGROUND_ID && "ring-2 ring-fg ring-offset-2 ring-offset-bg",
+                    )}
+                    style={{ backgroundImage: `linear-gradient(160deg, ${customColors[0]}, ${customColors[1]})` }}
+                  >
+                    <Palette className="size-4 drop-shadow" style={{ color: custom.ink }} aria-hidden="true" />
+                  </button>
+                </li>
                 {[...(upload ? [upload] : []), ...MAKER_BACKGROUNDS].map((bg) => (
                   <li key={bg.id}>
                     <button
@@ -360,7 +494,7 @@ function CreatePage() {
                       )}
                       style={
                         bg.kind === "gradient"
-                          ? { backgroundImage: `linear-gradient(160deg, ${bg.colors[0]}, ${bg.colors[1]})` }
+                          ? { backgroundImage: `linear-gradient(160deg, ${bg.colors.join(", ")})` }
                           : { backgroundImage: `url(${bg.src})`, backgroundSize: "cover", backgroundPosition: "center" }
                       }
                     >
@@ -397,6 +531,25 @@ function CreatePage() {
               ) : uploadError ? null : (
                 <p className="mt-2.5 text-xs text-muted">Tap the photo button to use your own picture. It stays on your device.</p>
               )}
+              {backgroundId === CUSTOM_BACKGROUND_ID ? (
+                <div className="mt-4 flex flex-wrap items-center gap-4 text-sm text-muted">
+                  {(["Top", "Bottom"] as const).map((label, index) => (
+                    <label key={label} className="flex min-h-11 items-center gap-2">
+                      <input
+                        type="color"
+                        value={customColors[index]}
+                        onChange={(event) => {
+                          const next = [...customColors] as [string, string];
+                          next[index] = event.target.value;
+                          setCustomColors(next);
+                        }}
+                        className="size-9 cursor-pointer rounded-full border border-border bg-transparent p-0.5"
+                      />
+                      {label} colour
+                    </label>
+                  ))}
+                </div>
+              ) : null}
               {background.kind === "photo" ? (
                 <label className="mt-4 flex items-center gap-3 text-sm text-muted">
                   <span className="w-20 shrink-0">Darken</span>
@@ -432,7 +585,30 @@ function CreatePage() {
                   </li>
                 ))}
               </ul>
+              <label className="mt-4 flex items-center gap-3 text-sm text-muted">
+                <span className="w-20 shrink-0">Size</span>
+                <input
+                  type="range"
+                  min={0.7}
+                  max={1.4}
+                  step={0.05}
+                  value={size}
+                  onChange={(event) => setSize(Number(event.target.value))}
+                  className="w-full accent-[var(--color-fg)]"
+                  aria-label="Text size"
+                />
+                <span className="w-12 shrink-0 text-right tabular-nums">{Math.round(size * 100)}%</span>
+              </label>
             </Field>
+
+            <div className="grid gap-6 sm:grid-cols-2">
+              <Field label="Text style">
+                <Segmented items={TEXT_STYLES} value={textStyle} onChange={setTextStyle} />
+              </Field>
+              <Field label="Alignment">
+                <Segmented items={ALIGNS} value={align} onChange={setAlign} />
+              </Field>
+            </div>
 
             <div className="grid gap-6 sm:grid-cols-2">
               <Field label="Text colour">
@@ -455,6 +631,21 @@ function CreatePage() {
                       </li>
                     );
                   })}
+                  <li>
+                    <label
+                      title="Any colour"
+                      className="relative grid size-11 cursor-pointer place-items-center overflow-hidden rounded-full ring-1 ring-border"
+                      style={{ backgroundImage: "conic-gradient(#f87171, #fbbf24, #34d399, #60a5fa, #a78bfa, #f472b6, #f87171)" }}
+                    >
+                      <span className="sr-only">Pick any text colour</span>
+                      <input
+                        type="color"
+                        value={ink ?? background.ink}
+                        onChange={(event) => setInk(event.target.value)}
+                        className="absolute inset-0 size-full cursor-pointer opacity-0"
+                      />
+                    </label>
+                  </li>
                 </ul>
               </Field>
               <Field label="Position">
@@ -481,16 +672,44 @@ function CreatePage() {
               </label>
             </Field>
 
-            <Button className="h-12 w-full lg:hidden" onClick={download} disabled={saving}>
-              <Download className="size-4" />
-              Download wallpaper
-            </Button>
+            <div className="space-y-2 lg:hidden">
+              <Button className="h-12 w-full" onClick={download} disabled={saving}>
+                <Download className="size-4" />
+                Download wallpaper
+              </Button>
+              <div className="flex gap-2">
+                <SecondaryButton onClick={shareDesign} icon={<Link2 className="size-4" aria-hidden="true" />}>
+                  Share design
+                </SecondaryButton>
+                <SecondaryButton onClick={surprise} icon={<Shuffle className="size-4" aria-hidden="true" />}>
+                  Surprise me
+                </SecondaryButton>
+              </div>
+              {shareNote ? (
+                <p className="break-all text-center text-xs text-muted" role="status">
+                  {shareNote}
+                </p>
+              ) : null}
+            </div>
           </div>
         </div>
         <SiteFooter />
       </main>
       <BottomNav />
     </>
+  );
+}
+
+function SecondaryButton({ onClick, icon, children }: { onClick: () => void; icon: ReactNode; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-elevated px-4 text-sm text-fg transition-colors hover:bg-surface"
+    >
+      {icon}
+      {children}
+    </button>
   );
 }
 

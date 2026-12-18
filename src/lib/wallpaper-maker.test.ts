@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fitText, isLight, MAKER_SCREENS, makerModeFor, wrapText } from "./wallpaper-maker.ts";
+import {
+  customBackground,
+  decodeDesign,
+  encodeDesign,
+  fitText,
+  isLight,
+  MAKER_BACKGROUNDS,
+  MAKER_SCREENS,
+  makerModeFor,
+  randomLook,
+  wrapText,
+} from "./wallpaper-maker.ts";
 
 // One unit per character, so widths are easy to reason about.
 const measure = (line: string) => line.length;
@@ -50,4 +61,56 @@ test("makerModeFor suggests a verse for faith wallpapers and a quote for motivat
   assert.equal(makerModeFor({ categorySlug: "aesthetic", tags: ["Jesus", "pink"] }), "verse");
   assert.equal(makerModeFor({ categorySlug: "motivational-quotes", tags: [] }), "quote");
   assert.equal(makerModeFor({ categorySlug: "anime", tags: ["cat", "night"] }), null);
+});
+
+const shared = {
+  mode: "verse" as const,
+  text: "Be still — and know ✨",
+  reference: "Psalm 46:10",
+  fontId: "script",
+  backgroundId: "custom",
+  colors: ["#112233", "#ffeedd"] as [string, string],
+  ink: "#e9c46a",
+  position: "lower" as const,
+  dim: 0.3,
+  size: 1.2,
+  align: "left" as const,
+  textStyle: "card" as const,
+  credit: false,
+};
+
+test("a share code round-trips a design, unicode included", () => {
+  const code = encodeDesign(shared);
+  assert.match(code, /^[A-Za-z0-9_-]+$/);
+  assert.deepEqual(decodeDesign(code), shared);
+});
+
+test("an uploaded photo is shared on the default background", () => {
+  const out = decodeDesign(encodeDesign({ ...shared, backgroundId: "upload", colors: undefined }));
+  assert.equal(out?.backgroundId, "midnight");
+});
+
+test("broken or hand-edited codes are rejected or clamped", () => {
+  assert.equal(decodeDesign("not-a-code"), null);
+  assert.equal(decodeDesign(""), null);
+  const hacked = Buffer.from(JSON.stringify({ m: "name", t: "x".repeat(99), f: "nope", b: "custom", s: 9, d: -1, p: "side" })).toString("base64url");
+  const out = decodeDesign(hacked);
+  assert.equal(out?.text.length, 24);
+  assert.equal(out?.fontId, "elegant");
+  assert.equal(out?.backgroundId, "midnight");
+  assert.equal(out?.size, 1.4);
+  assert.equal(out?.dim, 0);
+  assert.equal(out?.position, "middle");
+});
+
+test("custom colours pick a readable text colour", () => {
+  assert.equal(customBackground("#ffffff", "#eeeeee").ink, "#1c1b22");
+  assert.equal(customBackground("#000000", "#222222").ink, "#ffffff");
+});
+
+test("randomLook only picks gradients", () => {
+  for (const r of [0, 0.3, 0.6, 0.99]) {
+    const look = randomLook(() => r);
+    assert.ok(MAKER_BACKGROUNDS.find((bg) => bg.id === look.backgroundId)?.kind === "gradient");
+  }
 });
