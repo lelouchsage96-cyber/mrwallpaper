@@ -1,7 +1,7 @@
 import { createFileRoute, Link, notFound, redirect, useNavigate, useRouter } from "@tanstack/react-router";
 import { publicDocumentHeaders } from "@/lib/cache-headers";
 import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Coffee, Laptop, Tablet, Download, Flag, Layers, Share2, SlidersHorizontal } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode, type TouchEvent } from "react";
+import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
 import { trackEvent } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 import { showActionToast } from "@/components/action-toast";
@@ -14,7 +14,6 @@ import { DownloadSheet } from "@/components/download-sheet";
 import { DownloadSizeList, DownloadSizePicker } from "@/components/download-sizes";
 import { EmptyState } from "@/components/empty-state";
 import { SaveToBoardButton } from "@/components/save-to-board";
-import { MobileWallpaperViewer } from "@/components/mobile-wallpaper-viewer";
 import { Button } from "@/components/ui/button";
 import { WallpaperGrid } from "@/components/wallpaper-grid";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
@@ -179,9 +178,6 @@ function DetailsPage() {
   const [reportOpen, setReportOpen] = useState(false);
   // Details stay folded away until someone asks for them.
   const [infoOpen, setInfoOpen] = useState(false);
-  const [viewerOpen, setViewerOpen] = useState(false);
-  const [viewerQueue, setViewerQueue] = useState<Array<{ id: string; slug: string }>>([]);
-  const [viewerIndex, setViewerIndex] = useState(0);
   const [mode, setMode] = useState<PreviewMode>("lock");
   // Landscape wallpapers can be previewed on a tablet or a laptop. "auto"
   // picks by screen width in CSS, so the server HTML needs no guess.
@@ -190,12 +186,11 @@ function DetailsPage() {
   const router = useRouter();
   const neighbors = initial.neighbors ?? { previous: null, next: null };
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
-  const swipedAt = useRef(0);
 
   function goToNeighbor(card: WallpaperCard | null) {
     if (!card) return;
     // Replace, so Back leaves the wallpaper page instead of stepping through
-    // every wallpaper flipped past (the full-screen viewer does the same).
+    // every wallpaper flipped past.
     void navigate({ to: "/wallpaper/$id", params: { id: card.slug || card.id }, replace: true });
   }
 
@@ -203,7 +198,7 @@ function DetailsPage() {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      if (viewerOpen || pickerOpen || downloadOpen || isTypingTarget(event.target)) return;
+      if (pickerOpen || downloadOpen || isTypingTarget(event.target)) return;
       const card = event.key === "ArrowLeft" ? neighbors.previous : neighbors.next;
       if (!card) return;
       event.preventDefault();
@@ -239,14 +234,8 @@ function DetailsPage() {
     const dy = touch.clientY - start.y;
     // A clear sideways flick; vertical drags keep scrolling the page.
     if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    swipedAt.current = Date.now();
     goToNeighbor(dx < 0 ? neighbors.next : neighbors.previous);
   }
-
-  const browseList = useMemo(
-    () => [...sections.similar, ...sections.moreInCategory, ...sections.related],
-    [sections],
-  );
 
   useEffect(() => {
     setWallpaper(initial.wallpaper);
@@ -283,37 +272,6 @@ function DetailsPage() {
       categorySlug: initial.wallpaper.categorySlug,
     });
   }, [initial.wallpaper?.id]);
-
-  useEffect(() => {
-    if (!viewerOpen || !initial.wallpaper) return;
-    const incoming = [initial.wallpaper, ...sectionsFrom(initial).similar, ...sectionsFrom(initial).moreInCategory, ...sectionsFrom(initial).related];
-    setViewerQueue((current) => {
-      const next = [...current];
-      const seen = new Set(next.map((item) => item.id));
-      for (const item of incoming) {
-        if (seen.has(item.id)) continue;
-        seen.add(item.id);
-        next.push({ id: item.id, slug: item.slug || item.id });
-      }
-      return next;
-    });
-  }, [viewerOpen, initial]);
-
-  function openViewer() {
-    if (!wallpaper) return;
-    // A swipe on the preview is not a tap.
-    if (Date.now() - swipedAt.current < 400) return;
-    const queue = [wallpaper, ...browseList].map((item) => ({
-      id: item.id,
-      slug: item.slug || item.id,
-    }));
-    const unique = queue.filter(
-      (item, index) => queue.findIndex((candidate) => candidate.id === item.id) === index,
-    );
-    setViewerQueue(unique);
-    setViewerIndex(0);
-    setViewerOpen(true);
-  }
 
   function startDownload(size: DownloadSize | null) {
     setPickerOpen(false);
@@ -385,11 +343,10 @@ function DetailsPage() {
   const look = initial.look;
 
   const exploreCategoryHref = getExploreCategoryUrl(wallpaper);
-  // The full-screen viewer and the sheets are local overlays with no history
+  // The sheets are local overlays with no history
   // entry of their own; close them so nothing lingers (body scroll lock
   // included) while the router moves to Explore.
   const leaveForExplore = () => {
-    setViewerOpen(false);
     setPickerOpen(false);
     setDownloadOpen(false);
   };
@@ -440,7 +397,7 @@ function DetailsPage() {
             >
               <Share2 className="size-5" strokeWidth={1.75} />
             </button>
-            <SaveToBoardButton wallpaperId={wallpaper.id} loginNext={`/wallpaper/${wallpaper.slug || wallpaper.id}`} />
+            <SaveToBoardButton wallpaperId={wallpaper.id} category={wallpaper.categoryName} loginNext={`/wallpaper/${wallpaper.slug || wallpaper.id}`} />
           </div>
         </div>
         <div className="mt-3 hidden lg:block">
@@ -483,7 +440,6 @@ function DetailsPage() {
                     alt={wallpaper.altText || wallpaper.title}
                     mode={mode}
                     onModeChange={setMode}
-                    onPreviewClick={openViewer}
                     variant={variant}
                     landscape
                   />
@@ -522,7 +478,6 @@ function DetailsPage() {
               alt={wallpaper.altText || wallpaper.title}
               mode={mode}
               onModeChange={setMode}
-              onPreviewClick={openViewer}
               variant={wallpaper.deviceType === "tablet" ? "tablet" : "phone"}
             />
           )}
@@ -812,47 +767,11 @@ function DetailsPage() {
         </BrowseSection>
       ) : null}
 
-      <MobileWallpaperViewer
-        open={viewerOpen}
-        src={wallpaper.previewUrl}
-        alt={wallpaper.altText || wallpaper.title}
-        title={wallpaper.title}
-        wallpaperId={wallpaper.id}
-        hasNext={viewerIndex < viewerQueue.length - 1}
-        hasPrevious={viewerIndex > 0}
-        onBackToBrowse={() => {
-          setViewerOpen(false);
-          setViewerQueue([]);
-          setViewerIndex(0);
-          goBack();
-        }}
-        onClose={() => {
-          setViewerOpen(false);
-          setViewerQueue([]);
-          setViewerIndex(0);
-        }}
-        onNext={() => {
-          const nextIndex = viewerIndex + 1;
-          const next = viewerQueue[nextIndex];
-          if (!next) return;
-          setViewerIndex(nextIndex);
-          void navigate({ to: "/wallpaper/$id", params: { id: next.slug }, replace: true });
-        }}
-        onPrevious={() => {
-          const previousIndex = viewerIndex - 1;
-          const previous = viewerQueue[previousIndex];
-          if (!previous) return;
-          setViewerIndex(previousIndex);
-          void navigate({ to: "/wallpaper/$id", params: { id: previous.slug }, replace: true });
-        }}
-        onDownload={() => startDownload(screenFit ?? originalSize)}
-        onShare={() => void share()}
-      />
-
       <div className="mw-glass mw-glass-nav fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 lg:hidden">
         <div className="mx-auto flex max-w-md items-center gap-2">
           <SaveToBoardButton
             wallpaperId={wallpaper.id}
+            category={wallpaper.categoryName}
             loginNext={`/wallpaper/${wallpaper.slug || wallpaper.id}`}
             className="size-12 shrink-0"
           />

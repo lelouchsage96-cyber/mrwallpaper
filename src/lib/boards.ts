@@ -31,3 +31,28 @@ export function cleanBoardName(name: string): string {
 export function boardPath(id: string): string {
   return `/app/boards/${id}`;
 }
+
+/**
+ * Boards deleted in this tab whose delete may still be on its way to the
+ * server. The board list leaves them out, so a delete shows at once.
+ */
+export const pendingDeletedBoards = new Set<string>();
+
+const NAME_IDEAS = ["Lock screens", "Home screens", "Dark", "Aesthetic", "Quotes", "Anime", "Nature"];
+
+/**
+ * A few one-tap names for a new board: the wallpaper's collection first, then
+ * common ones, leaving out names the person already uses.
+ */
+export function boardNameIdeas(existing: string[], category?: string, count = 4): string[] {
+  const taken = new Set(existing.map((name) => name.trim().toLowerCase()));
+  const ideas: string[] = [];
+  for (const raw of [category?.split("/")[0], ...NAME_IDEAS]) {
+    const name = raw ? cleanBoardName(raw) : "";
+    if (!name || taken.has(name.toLowerCase())) continue;
+    taken.add(name.toLowerCase());
+    ideas.push(name);
+    if (ideas.length >= count) break;
+  }
+  return ideas;
+}

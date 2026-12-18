@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { EmptyState, ErrorState } from "@/components/empty-state";
 import { BoardThumb } from "@/components/save-to-board";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
-import { BOARD_LIMITS } from "@/lib/boards";
+import { BOARD_LIMITS, boardNameIdeas, pendingDeletedBoards } from "@/lib/boards";
 import { createBoard, listMyBoards, type BoardSummary } from "@/lib/server/boards";
 import { t } from "@/lib/i18n/en";
 
@@ -23,7 +23,7 @@ function BoardsPage() {
   function load() {
     setError(false);
     void listMyBoards()
-      .then(setBoards)
+      .then((rows) => setBoards(rows.filter((board) => !pendingDeletedBoards.has(board.id))))
       .catch(() => setError(true));
   }
 
@@ -31,18 +31,19 @@ function BoardsPage() {
     if (!isPending && userId) load();
   }, [userId, isPending]);
 
-  async function create(event: React.FormEvent) {
-    event.preventDefault();
-    if (!name.trim() || creating) return;
+  async function create(event: React.FormEvent | null, picked?: string) {
+    event?.preventDefault();
+    const boardName = picked ?? name;
+    if (!boardName.trim() || creating) return;
     setCreating(true);
     setMessage("");
     try {
-      const res = await createBoard({ data: { name } });
+      const res = await createBoard({ data: { name: boardName } });
       if (!res.ok) {
         setMessage(res.message);
         return;
       }
-      setName("");
+      if (!picked) setName("");
       setBoards((list) => [{ id: res.id, name: res.name, isPublic: false, count: 0, covers: [] }, ...(list ?? [])]);
     } catch {
       setMessage("Couldn’t make that board. Try again.");
@@ -84,6 +85,22 @@ function BoardsPage() {
               Create
             </button>
           </form>
+          {boards !== null && boards.length < BOARD_LIMITS.boardsPerUser ? (
+            <div className="mt-2 flex max-w-md flex-wrap gap-1.5" aria-label="Quick board names">
+              {boardNameIdeas(boards.map((b) => b.name)).map((idea) => (
+                <button
+                  key={idea}
+                  type="button"
+                  disabled={creating}
+                  onClick={() => void create(null, idea)}
+                  className="inline-flex min-h-9 items-center gap-1 rounded-full bg-elevated px-3 text-xs text-muted transition-colors hover:text-fg disabled:opacity-40"
+                >
+                  <Plus className="size-3" aria-hidden="true" />
+                  {idea}
+                </button>
+              ))}
+            </div>
+          ) : null}
           {message ? (
             <p className="mt-2 text-sm text-red-400" role="alert">
               {message}

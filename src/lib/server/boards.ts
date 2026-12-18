@@ -52,39 +52,6 @@ function parseCovers(value: SummaryRow["covers"]): CoverRow[] {
   return Array.isArray(value) ? value : [];
 }
 
-/** Whether this person has the wallpaper on any of their boards. */
-async function savedAnywhere(userId: string, wallpaperId: string): Promise<boolean> {
-  const sql = await getSql();
-  const rows = await sql.query<{ one: number }>(
-    `select 1 as one from board_items i join boards b on b.id = i.board_id
-      where b.user_id = $1 and i.wallpaper_id = $2 limit 1`,
-    [userId, wallpaperId],
-  );
-  return Boolean(rows[0]);
-}
-
-/**
- * favorite_count is the number of people who saved a wallpaper to any board.
- * Call before and after a change with whether it was saved anywhere; the
- * count moves only when that flips.
- */
-async function adjustSaveCount(wallpaperId: string, before: boolean, after: boolean) {
-  if (before === after) return;
-  const sql = await getSql();
-  await sql.query(
-    after
-      ? `update wallpapers set favorite_count = favorite_count + 1 where id = $1`
-      : `update wallpapers set favorite_count = greatest(favorite_count - 1, 0) where id = $1`,
-    [wallpaperId],
-  );
-}
-
-async function ownBoard(boardId: string, userId: string): Promise<boolean> {
-  const sql = await getSql();
-  const rows = await sql.query<{ id: string }>(`select id from boards where id = $1 and user_id = $2`, [boardId, userId]);
-  return Boolean(rows[0]);
-}
-
 async function cardsFor(ids: string[], userId: string | null): Promise<FavoriteItem[]> {
   const [wallpapers, pfps] = await Promise.all([fetchCardsByIds(ids, userId), fetchPfpCardsByIds(ids, userId)]);
   const byId = new Map<string, FavoriteItem>([
@@ -128,6 +95,10 @@ export const listMyBoards = createServerFn({ method: "GET" })
     }));
   });
 
+/**
+ * Each query on the Worker opens its own database connection, so the board
+ * writes below are single statements: one round trip instead of four to six.
+ */
 export const createBoard = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ name: nameSchema, wallpaperId: z.string().max(200).optional() }))
@@ -135,22 +106,37 @@ export const createBoard = createServerFn({ method: "POST" })
     const name = cleanBoardName(data.name);
     if (!name) return { ok: false as const, message: "Give your board a name." };
     const sql = await getSql();
-    const count = await sql.query<{ n: number }>(`select count(*)::int as n from boards where user_id = $1`, [context.userId]);
-    if ((Number(count[0]?.n) || 0) >= BOARD_LIMITS.boardsPerUser) {
-      return { ok: false as const, message: `You can have up to ${BOARD_LIMITS.boardsPerUser} boards.` };
-    }
     const id = newBoardId();
-    await sql.query(`insert into boards (id, user_id, name) values ($1, $2, $3)`, [id, context.userId, name]);
-    if (data.wallpaperId) {
-      const before = await savedAnywhere(context.userId, data.wallpaperId);
-      const added = await sql.query<{ wallpaper_id: string }>(
-        `insert into board_items (board_id, wallpaper_id)
-         select $1, w.id from wallpapers w where w.id = $2 and w.status = 'approved'
+    // Insert the board (under the per-person cap), put the wallpaper on it,
+    // and count the save if this person had it on no other board yet.
+    const rows = await sql.query<{ created: number; added: number }>(
+      `with was as (
+         select exists(select 1 from board_items i join boards b on b.id = i.board_id
+                        where b.user_id = $2 and i.wallpaper_id = $4::text) as saved
+       ),
+       ins as (
+         insert into boards (id, user_id, name)
+         select $1, $2, $3
+          where (select count(*) from boards where user_id = $2) < $5
+         returning id
+       ),
+       item as (
+         insert into board_items (board_id, wallpaper_id)
+         select ins.id, w.id from ins, wallpapers w
+          where $4::text is not null and w.id = $4::text and w.status = 'approved'
          on conflict do nothing
-         returning wallpaper_id`,
-        [id, data.wallpaperId],
-      );
-      if (added[0]) await adjustSaveCount(data.wallpaperId, before, true);
+         returning wallpaper_id
+       ),
+       bump as (
+         update wallpapers set favorite_count = favorite_count + 1
+          where id in (select wallpaper_id from item) and not (select saved from was)
+         returning id
+       )
+       select (select count(*) from ins)::int as created, (select count(*) from item)::int as added`,
+      [id, context.userId, name, data.wallpaperId ?? null, BOARD_LIMITS.boardsPerUser],
+    );
+    if (!Number(rows[0]?.created)) {
+      return { ok: false as const, message: `You can have up to ${BOARD_LIMITS.boardsPerUser} boards.` };
     }
     return { ok: true as const, id, name };
   });
@@ -179,23 +165,30 @@ export const deleteBoard = createServerFn({ method: "POST" })
   .validator(z.object({ boardId: boardIdSchema }))
   .handler(async ({ context, data }) => {
     const sql = await getSql();
-    const items = await sql.query<{ wallpaper_id: string }>(
-      `select i.wallpaper_id from board_items i join boards b on b.id = i.board_id
-        where b.id = $1 and b.user_id = $2`,
+    // One statement: delete the board (its items go with it) and lower the
+    // save count of wallpapers that are on none of this person's other boards.
+    // Every part sees the data from before the delete, hence `b.id <> $1`.
+    const rows = await sql.query<{ deleted: number }>(
+      `with mine as (
+         select id from boards where id = $1 and user_id = $2
+       ),
+       gone as (
+         select i.wallpaper_id from board_items i join mine on mine.id = i.board_id
+       ),
+       del as (
+         delete from boards b using mine where b.id = mine.id returning b.id
+       ),
+       dec as (
+         update wallpapers w set favorite_count = greatest(w.favorite_count - 1, 0)
+          where w.id in (select wallpaper_id from gone)
+            and not exists (select 1 from board_items i join boards b on b.id = i.board_id
+                             where b.user_id = $2 and b.id <> $1 and i.wallpaper_id = w.id)
+         returning w.id
+       )
+       select (select count(*) from del)::int as deleted`,
       [data.boardId, context.userId],
     );
-    await sql.query(`delete from boards where id = $1 and user_id = $2`, [data.boardId, context.userId]);
-    // Items still on another of this person's boards stay counted.
-    if (items.length) {
-      await sql.query(
-        `update wallpapers w set favorite_count = greatest(w.favorite_count - 1, 0)
-          where w.id = any($1)
-            and not exists (select 1 from board_items i join boards b on b.id = i.board_id
-                             where b.user_id = $2 and i.wallpaper_id = w.id)`,
-        [items.map((row) => row.wallpaper_id), context.userId],
-      );
-    }
-    return { ok: true as const };
+    return Number(rows[0]?.deleted) ? { ok: true as const } : { ok: false as const, message: "Board not found." };
   });
 
 /** Add a wallpaper to a board, or take it off if it is already there. */
@@ -203,33 +196,73 @@ export const toggleBoardItem = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ boardId: boardIdSchema, wallpaperId: z.string().max(200) }))
   .handler(async ({ context, data }) => {
-    if (!(await ownBoard(data.boardId, context.userId))) return { ok: false as const, message: "Board not found." };
     const sql = await getSql();
-    const removed = await sql.query<{ wallpaper_id: string }>(
-      `delete from board_items where board_id = $1 and wallpaper_id = $2 returning wallpaper_id`,
-      [data.boardId, data.wallpaperId],
+    // Take it off if it is on the board. The save count drops only when it is
+    // on none of this person's other boards.
+    const off = await sql.query<{ owned: number; removed: number }>(
+      `with own as (
+         select id from boards where id = $1 and user_id = $2
+       ),
+       del as (
+         delete from board_items i using own
+          where i.board_id = own.id and i.wallpaper_id = $3
+         returning i.wallpaper_id
+       ),
+       touch as (
+         update boards set updated_at = now()
+          where id in (select id from own) and exists (select 1 from del)
+         returning id
+       ),
+       dec as (
+         update wallpapers set favorite_count = greatest(favorite_count - 1, 0)
+          where id = $3 and exists (select 1 from del)
+            and not exists (select 1 from board_items i join boards b on b.id = i.board_id
+                             where b.user_id = $2 and b.id <> $1 and i.wallpaper_id = $3)
+         returning id
+       )
+       select (select count(*) from own)::int as owned, (select count(*) from del)::int as removed`,
+      [data.boardId, context.userId, data.wallpaperId],
     );
-    if (removed[0]) {
-      await sql.query(`update boards set updated_at = now() where id = $1`, [data.boardId]);
-      await adjustSaveCount(data.wallpaperId, true, await savedAnywhere(context.userId, data.wallpaperId));
-      return { ok: true as const, saved: false };
-    }
-    const before = await savedAnywhere(context.userId, data.wallpaperId);
-    const count = await sql.query<{ n: number }>(`select count(*)::int as n from board_items where board_id = $1`, [data.boardId]);
-    if ((Number(count[0]?.n) || 0) >= BOARD_LIMITS.itemsPerBoard) {
+    if (!Number(off[0]?.owned)) return { ok: false as const, message: "Board not found." };
+    if (Number(off[0]?.removed)) return { ok: true as const, saved: false };
+
+    // Not on the board: put it on, under the size cap, and count the save if
+    // it was on none of this person's boards before.
+    const on = await sql.query<{ n: number; added: number }>(
+      `with cnt as (
+         select count(*)::int as n from board_items where board_id = $1
+       ),
+       was as (
+         select exists(select 1 from board_items i join boards b on b.id = i.board_id
+                        where b.user_id = $2 and i.wallpaper_id = $3) as saved
+       ),
+       ins as (
+         insert into board_items (board_id, wallpaper_id)
+         select b.id, w.id from boards b, wallpapers w
+          where b.id = $1 and b.user_id = $2
+            and w.id = $3 and w.status = 'approved'
+            and (select n from cnt) < $4
+         on conflict do nothing
+         returning wallpaper_id
+       ),
+       touch as (
+         update boards set updated_at = now()
+          where id = $1 and exists (select 1 from ins)
+         returning id
+       ),
+       inc as (
+         update wallpapers set favorite_count = favorite_count + 1
+          where id = $3 and exists (select 1 from ins) and not (select saved from was)
+         returning id
+       )
+       select (select n from cnt) as n, (select count(*) from ins)::int as added`,
+      [data.boardId, context.userId, data.wallpaperId, BOARD_LIMITS.itemsPerBoard],
+    );
+    if (Number(on[0]?.added)) return { ok: true as const, saved: true };
+    if ((Number(on[0]?.n) || 0) >= BOARD_LIMITS.itemsPerBoard) {
       return { ok: false as const, message: `A board holds up to ${BOARD_LIMITS.itemsPerBoard} items.` };
     }
-    const added = await sql.query<{ wallpaper_id: string }>(
-      `insert into board_items (board_id, wallpaper_id)
-       select $1, w.id from wallpapers w where w.id = $2 and w.status = 'approved'
-       on conflict do nothing
-       returning wallpaper_id`,
-      [data.boardId, data.wallpaperId],
-    );
-    if (!added[0]) return { ok: false as const, message: "That wallpaper isn't available." };
-    await sql.query(`update boards set updated_at = now() where id = $1`, [data.boardId]);
-    await adjustSaveCount(data.wallpaperId, before, true);
-    return { ok: true as const, saved: true };
+    return { ok: false as const, message: "That wallpaper isn't available." };
   });
 
 /**

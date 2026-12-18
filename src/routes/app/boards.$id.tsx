@@ -8,7 +8,7 @@ import { PfpGrid } from "@/components/pfp-grid";
 import { WallpaperGrid, WallpaperGridSkeleton } from "@/components/wallpaper-grid";
 import { trackEvent } from "@/lib/analytics";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
-import { BOARD_LIMITS, boardIdIsValid, boardPath } from "@/lib/boards";
+import { BOARD_LIMITS, boardIdIsValid, boardPath, pendingDeletedBoards } from "@/lib/boards";
 import { deleteBoard, getBoard, toggleBoardItem, updateBoard, type BoardPage } from "@/lib/server/boards";
 import { t } from "@/lib/i18n/en";
 import type { FavoriteItem } from "@/lib/types";
@@ -114,26 +114,55 @@ function BoardView() {
     }
   }
 
-  async function remove() {
+  function remove() {
     if (!meta || !window.confirm(`Delete “${meta.name}”? The wallpapers stay on MrWallpaper; only the board goes.`)) return;
-    try {
-      await deleteBoard({ data: { boardId: meta.id } });
-      showActionToast("Board deleted");
-      void navigate({ to: "/app/boards" });
-    } catch {
-      showActionToast("Couldn’t delete the board");
-    }
+    // Go back to the list straight away; it leaves this board out while the
+    // delete finishes in the background.
+    const boardId = meta.id;
+    const name = meta.name;
+    pendingDeletedBoards.add(boardId);
+    showActionToast("Board deleted");
+    void navigate({ to: "/app/boards" });
+    void deleteBoard({ data: { boardId } })
+      .then((res) => {
+        if (!res.ok) throw new Error(res.message);
+      })
+      .catch(() => {
+        pendingDeletedBoards.delete(boardId);
+        showActionToast(`Couldn’t delete “${name}”. Try again.`);
+      });
   }
 
   async function removeItem(item: FavoriteItem) {
     if (!meta) return;
+    const boardId = meta.id;
+    const index = items.findIndex((i) => i.id === item.id);
     setItems((list) => list.filter((i) => i.id !== item.id));
-    setMeta({ ...meta, count: Math.max(0, meta.count - 1) });
+    setMeta((m) => (m ? { ...m, count: Math.max(0, m.count - 1) } : m));
     try {
-      const res = await toggleBoardItem({ data: { boardId: meta.id, wallpaperId: item.id } });
+      const res = await toggleBoardItem({ data: { boardId, wallpaperId: item.id } });
       if (!res.ok || res.saved) throw new Error("not removed");
+      showActionToast("Removed from this board", { label: "Undo", onClick: () => void restoreItem(item, index) });
     } catch {
       showActionToast("Couldn’t remove that one");
+      load(true);
+    }
+  }
+
+  async function restoreItem(item: FavoriteItem, index: number) {
+    if (!meta) return;
+    setItems((list) => {
+      if (list.some((i) => i.id === item.id)) return list;
+      const next = [...list];
+      next.splice(Math.min(Math.max(index, 0), next.length), 0, item);
+      return next;
+    });
+    setMeta((m) => (m ? { ...m, count: m.count + 1 } : m));
+    try {
+      const res = await toggleBoardItem({ data: { boardId: meta.id, wallpaperId: item.id } });
+      if (!res.ok || !res.saved) throw new Error("not restored");
+    } catch {
+      showActionToast("Couldn’t put that one back");
       load(true);
     }
   }
@@ -236,7 +265,7 @@ function BoardView() {
                 {editing ? "Done" : "Edit"}
               </button>
             ) : null}
-            <button type="button" onClick={() => void remove()} className={cn(iconButton, "text-red-400")} aria-label="Delete board">
+            <button type="button" onClick={remove} className={cn(iconButton, "text-red-400")} aria-label="Delete board">
               <Trash2 className="size-4" aria-hidden="true" />
             </button>
           </div>

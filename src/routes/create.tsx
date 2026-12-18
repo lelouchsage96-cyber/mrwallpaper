@@ -155,6 +155,19 @@ function CreatePage() {
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+  // On desktop the phone column is pinned beside the controls. In a short
+  // window a full-size phone pushed the Download button under it off screen,
+  // so the phone scales down to leave room for the buttons below it.
+  const [deskZoom, setDeskZoom] = useState(1);
+  useEffect(() => {
+    const fit = () => {
+      const room = window.innerHeight - 96 - 220;
+      setDeskZoom(Math.min(1, Math.max(0.45, room / Math.max(phoneHeight, 1))));
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [phoneHeight]);
   const [fontsReady, setFontsReady] = useState(0);
   const [photoReady, setPhotoReady] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -404,15 +417,17 @@ function CreatePage() {
 
         <div className="mt-6 grid gap-8 lg:mt-10 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:gap-12">
           {/* Below lg the preview pins to the top of the screen, zoomed down to fit about
-              half of it, so the wallpaper stays in view while the controls scroll under it. */}
+              half of it, so the wallpaper stays in view while the controls scroll under it.
+              On desktop the phone shrinks with a short window, so the Download button
+              under it always stays on screen. */}
           <div className="sticky top-0 z-30 -mx-4 border-b border-border bg-bg px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-3 [transform:translateZ(0)] lg:top-24 lg:mx-0 lg:self-start lg:border-0 lg:bg-transparent lg:p-0 lg:[transform:none]">
             <div
-              className="mx-auto max-lg:h-[calc(var(--preview-zoom)*var(--phone-height))] max-lg:w-[calc(var(--preview-zoom)*260px)] max-lg:transition-[width,height] max-lg:duration-200 max-lg:ease-out lg:w-full lg:max-w-[320px]"
-              style={{ "--preview-zoom": previewZoom, "--phone-height": `${phoneHeight}px` } as CSSProperties}
+              className="mx-auto max-lg:h-[calc(var(--preview-zoom)*var(--phone-height))] max-lg:w-[calc(var(--preview-zoom)*260px)] max-lg:transition-[width,height] max-lg:duration-200 max-lg:ease-out lg:h-[calc(var(--desk-zoom)*var(--phone-height))] lg:w-[calc(var(--desk-zoom)*320px)]"
+              style={{ "--preview-zoom": previewZoom, "--desk-zoom": deskZoom, "--phone-height": `${phoneHeight}px` } as CSSProperties}
             >
               <div
                 ref={phoneRef}
-                className="w-full max-lg:w-[260px] max-lg:origin-top-left max-lg:[transform:scale(var(--preview-zoom))] max-lg:transition-transform max-lg:duration-200 max-lg:ease-out max-lg:[will-change:transform]"
+                className="w-full max-lg:w-[260px] lg:w-[320px] lg:origin-top-left lg:[transform:scale(var(--desk-zoom))] max-lg:origin-top-left max-lg:[transform:scale(var(--preview-zoom))] max-lg:transition-transform max-lg:duration-200 max-lg:ease-out max-lg:[will-change:transform]"
               >
                 {previewUrl ? (
                   <DevicePreview src={previewUrl} alt="Your wallpaper on a phone" mode={previewMode} hideToggle />

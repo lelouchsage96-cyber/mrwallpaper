@@ -1065,3 +1065,15 @@ html.light .mw-search-field {
 @media (prefers-reduced-motion: reduce) {
   .mw-nav-progress { animation: none; width: 100%; opacity: 0.6; }
 }
+
+/* iPhone Safari zooms the whole page when a focused text field's font is
+   under 16px (board names, search, the maker's boxes). On touch screens the
+   small fields get 16px so tapping one never zooms. Unlayered, so it wins
+   over the text-sm/text-xs utilities. */
+@media (hover: none) and (pointer: coarse) {
+  input:is(.text-sm, .text-xs, .sm\:text-sm):not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+  textarea:is(.text-sm, .text-xs),
+  select:is(.text-sm, .text-xs) {
+    font-size: 16px;
+  }
+}

@@ -168,7 +168,7 @@ function PfpDetailPage() {
               >
                 <Share2 className="size-5" strokeWidth={1.75} />
               </button>
-              <SaveToBoardButton wallpaperId={pfp.id} loginNext={pfpPath(pfp.slug || pfp.id)} />
+              <SaveToBoardButton wallpaperId={pfp.id} category={pfp.categoryName} loginNext={pfpPath(pfp.slug || pfp.id)} />
             </div>
           </div>
 
@@ -296,6 +296,7 @@ function PfpDetailPage() {
         <div className="mx-auto flex max-w-md items-center gap-2">
           <SaveToBoardButton
             wallpaperId={pfp.id}
+            category={pfp.categoryName}
             loginNext={pfpPath(pfp.slug || pfp.id)}
             className="size-12 shrink-0"
           />

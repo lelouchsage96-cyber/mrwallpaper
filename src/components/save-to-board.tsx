@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { showActionToast } from "@/components/action-toast";
 import { trackEvent } from "@/lib/analytics";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
-import { BOARD_LIMITS } from "@/lib/boards";
+import { BOARD_LIMITS, boardNameIdeas } from "@/lib/boards";
 import { createBoard, listMyBoards, toggleBoardItem, type BoardSummary } from "@/lib/server/boards";
 import { t } from "@/lib/i18n/en";
 import { cn } from "@/lib/utils";
@@ -17,10 +17,13 @@ import { cn } from "@/lib/utils";
 export function SaveToBoardButton({
   wallpaperId,
   loginNext,
+  category,
   className,
 }: {
   wallpaperId: string;
   loginNext: string;
+  /** The wallpaper's collection, offered as a one-tap name for a new board. */
+  category?: string;
   className?: string;
 }) {
   const { user, isPending } = useCurrentUserState();
@@ -51,12 +54,12 @@ export function SaveToBoardButton({
       >
         <Bookmark className="size-5" strokeWidth={1.75} />
       </button>
-      {open ? <SaveToBoardSheet wallpaperId={wallpaperId} onClose={() => setOpen(false)} /> : null}
+      {open ? <SaveToBoardSheet wallpaperId={wallpaperId} category={category} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }
 
-function SaveToBoardSheet({ wallpaperId, onClose }: { wallpaperId: string; onClose: () => void }) {
+function SaveToBoardSheet({ wallpaperId, category, onClose }: { wallpaperId: string; category?: string; onClose: () => void }) {
   const [boards, setBoards] = useState<BoardSummary[] | null>(null);
   const [error, setError] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -71,7 +74,11 @@ function SaveToBoardSheet({ wallpaperId, onClose }: { wallpaperId: string; onClo
       .then((rows) => {
         if (cancelled) return;
         setBoards(rows);
-        if (rows.length === 0) window.setTimeout(() => inputRef.current?.focus(), 50);
+        // On a phone the name ideas are quicker than the keyboard, so only
+        // desktop jumps straight into the name box.
+        if (rows.length === 0 && window.matchMedia("(pointer: fine)").matches) {
+          window.setTimeout(() => inputRef.current?.focus(), 50);
+        }
       })
       .catch(() => !cancelled && setError(true));
     return () => {
@@ -104,19 +111,20 @@ function SaveToBoardSheet({ wallpaperId, onClose }: { wallpaperId: string; onClo
     }
   }
 
-  async function create(event: React.FormEvent) {
-    event.preventDefault();
-    if (!name.trim() || creating) return;
+  async function create(event: React.FormEvent | null, picked?: string) {
+    event?.preventDefault();
+    const boardName = picked ?? name;
+    if (!boardName.trim() || creating) return;
     setCreating(true);
     setMessage("");
     try {
-      const res = await createBoard({ data: { name, wallpaperId } });
+      const res = await createBoard({ data: { name: boardName, wallpaperId } });
       if (!res.ok) {
         setMessage(res.message);
         return;
       }
       setBoards((list) => [{ id: res.id, name: res.name, isPublic: false, count: 1, covers: [], contains: true }, ...(list ?? [])]);
-      setName("");
+      if (!picked) setName("");
       trackEvent("favorite_add", { wallpaperId, source: "board" });
       showActionToast(`Saved to ${res.name}`);
     } catch {
@@ -160,6 +168,27 @@ function SaveToBoardSheet({ wallpaperId, onClose }: { wallpaperId: string; onClo
             Create
           </button>
         </form>
+
+        {boards !== null && !error && boards.length < BOARD_LIMITS.boardsPerUser ? (
+          <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Quick board names">
+            {boardNameIdeas(
+              boards.map((b) => b.name),
+              category,
+              boards.length === 0 ? 4 : 3,
+            ).map((idea) => (
+              <button
+                key={idea}
+                type="button"
+                disabled={creating}
+                onClick={() => void create(null, idea)}
+                className="inline-flex min-h-9 items-center gap-1 rounded-full bg-elevated px-3 text-xs text-muted transition-colors hover:text-fg disabled:opacity-40"
+              >
+                <Plus className="size-3" aria-hidden="true" />
+                {idea}
+              </button>
+            ))}
+          </div>
+        ) : null}
 
         {message ? (
           <p className="mt-3 text-sm text-red-400" role="alert">
