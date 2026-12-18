@@ -17,7 +17,6 @@ import { SaveToBoardButton } from "@/components/save-to-board";
 import { MobileWallpaperViewer } from "@/components/mobile-wallpaper-viewer";
 import { Button } from "@/components/ui/button";
 import { WallpaperGrid } from "@/components/wallpaper-grid";
-import { WallpaperPalette } from "@/components/wallpaper-palette";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { designedFor, isLandscape, orientationOf } from "@/lib/device";
 import {
@@ -572,7 +571,6 @@ function DetailsPage() {
             </ul>
           ) : null}
 
-          <WallpaperPalette className="mt-2" src={wallpaper.previewUrl} />
 
           <section className="mt-3 lg:mt-6" aria-labelledby="download-heading">
             {/* Phones and tablets download from the sticky bar at the bottom. */}

@@ -16,6 +16,8 @@ export function MwMark({ className, decorative = false }: { className?: string; 
   return (
     <svg
       viewBox="0 0 40 40"
+      width="40"
+      height="40"
       fill="none"
       className={cn("mw-mark shrink-0", className)}
       role={decorative ? undefined : "img"}
