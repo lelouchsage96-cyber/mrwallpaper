@@ -33,6 +33,8 @@ import {
   type CatalogSort,
 } from "@/lib/catalog-sort";
 import { cn } from "@/lib/utils";
+import { ColourRow } from "@/components/colour-row";
+import { colourForQuery } from "@/lib/colours";
 import type { Category, WallpaperCard } from "@/lib/types";
 import { categoryPreview } from "@/lib/media";
 import { resolveCuratedCollections } from "@/lib/seo-discovery";
@@ -222,7 +224,10 @@ function WallpapersIndex() {
   const sortLabel = sortOptions.find((option) => option.id === sort)?.label ?? "Trending";
   const deviceLabel = CATALOG_DEVICES.find((d) => d.id === device)?.label;
 
-  const heading = q
+  const pickedColour = colourForQuery(q);
+  const heading = pickedColour
+    ? `${pickedColour.label} wallpapers`
+    : q
     ? `“${q}” wallpapers`
     : categoryName
       ? `${categoryName} wallpapers`
@@ -311,6 +316,14 @@ function WallpapersIndex() {
             </button>
           </noscript>
         </div>
+
+        <ColourRow
+          className="mt-4 border-t border-border pt-3"
+          label="Colour"
+          activeId={pickedColour?.id}
+          hrefFor={(colour) => hrefWith({ q: colour.query })}
+          onPick={(colour) => go({ q: colour.query })}
+        />
 
         {chips.length > 0 ? (
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3" aria-label="Active filters">

@@ -404,7 +404,7 @@ export const searchWallpapers = createServerFn({ method: "GET" })
     z.object({
       q: z.string().optional(),
       access: z.enum(["free", "premium"]).optional(),
-      sort: z.enum(["latest", "trending", "downloads", "favorites"]).optional(),
+      sort: z.enum(["latest", "trending", "week", "downloads", "favorites"]).optional(),
       offset: z.number().int().min(0).optional(),
       categorySlug: z.string().optional(),
       device: z.enum(["all", "phone", "tablet"]).optional(),
@@ -421,7 +421,9 @@ export const searchWallpapers = createServerFn({ method: "GET" })
           ? "downloads"
           : data.sort === "favorites"
             ? "favorites"
-            : "trending";
+            : data.sort === "week"
+              ? "week"
+              : "trending";
     const items = await fetchCardList(context.userId, {
       order,
       limit: 24,
@@ -478,7 +480,7 @@ export const getCategoryPage = createServerFn({ method: "GET" })
   .validator(
     z.object({
       slug: z.string(),
-      sort: z.enum(["trending", "latest", "popular"]).optional(),
+      sort: z.enum(["trending", "week", "latest", "popular"]).optional(),
       page: z.number().int().min(1).optional(),
       offset: z.number().int().min(0).optional(),
     }),
@@ -729,7 +731,7 @@ export const getBannerIndex = createServerFn({ method: "GET" })
   .validator(
     z.object({
       q: z.string().max(200).optional(),
-      sort: z.enum(["trending", "latest", "popular"]).optional(),
+      sort: z.enum(["trending", "week", "latest", "popular"]).optional(),
       page: z.number().int().min(1).optional(),
     }).optional(),
   )
@@ -762,7 +764,7 @@ export const getBannerCategoryPage = createServerFn({ method: "GET" })
     z.object({
       slug: z.string(),
       q: z.string().max(200).optional(),
-      sort: z.enum(["trending", "latest", "popular"]).optional(),
+      sort: z.enum(["trending", "week", "latest", "popular"]).optional(),
       page: z.number().int().min(1).optional(),
     }),
   )

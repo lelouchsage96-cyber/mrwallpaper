@@ -12,6 +12,8 @@ import { getAppConfig } from "@/lib/server/api";
 import { getSearchMetaV2, searchWallpapersV2 } from "@/lib/server/search-v2";
 import type { Category, WallpaperCard } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { ColourRow } from "@/components/colour-row";
+import { COLOURS, colourForQuery } from "@/lib/colours";
 
 type Sort = "latest" | "trending" | "downloads" | "favorites";
 type Access = "free" | "premium";
@@ -42,16 +44,8 @@ const quickDiscovery = [
 
 const vibeChips = ["cute", "minimal", "calm", "faith", "discipline", "space"] as const;
 
-const colorChips = [
-  { query: "black", label: "Black", swatch: "#111111" },
-  { query: "white", label: "White", swatch: "#f4f4f5" },
-  { query: "blue", label: "Blue", swatch: "#3b82f6" },
-  { query: "green", label: "Green", swatch: "#22c55e" },
-  { query: "red", label: "Red", swatch: "#ef4444" },
-  { query: "purple", label: "Purple", swatch: "#a855f7" },
-  { query: "pink", label: "Pink", swatch: "#ec4899" },
-  { query: "orange", label: "Orange", swatch: "#f97316" },
-] as const;
+// Same twelve colours as the catalogue and homepage.
+const colorChips = COLOURS.map((c) => ({ query: c.query, label: c.label, swatch: c.hex }));
 
 function fallbackTerms(value: string): string[] {
   return [...new Set(value.toLowerCase().replace(/[^a-z0-9]+/g, " ").split(" ").map((term) => term.trim()).filter((term) => term.length >= 2 && !SEARCH_FILLER.has(term)))]
@@ -365,6 +359,19 @@ function ExplorePage() {
           ) : null}
         </div>
       </div>
+
+      {/* Phones reach colours from the Filters sheet; desktop shows them inline. */}
+      <ColourRow
+        className="mt-4 hidden lg:block"
+        label={null}
+        activeId={colourForQuery(debounced)?.id}
+        hrefFor={(colour) => `/app/explore?q=${encodeURIComponent(colour.query)}`}
+        onPick={(colour) => {
+          setQ(colour.query);
+          setDebounced(colour.query);
+          setSearch({ q: colour.query, category: categorySlug, access, sort, device: search.device });
+        }}
+      />
 
       <div className="mt-4 lg:mt-5" aria-busy={loading || refreshing}>
         {error ? <ErrorState onRetry={() => load(true)} /> : loading && items.length === 0 ? <WallpaperGridSkeleton count={8} /> : items.length === 0 ? (

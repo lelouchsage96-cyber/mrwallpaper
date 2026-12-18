@@ -6,7 +6,7 @@ import {
   fetchCardsByIds,
   fetchCategories,
   kindOnlySql,
-  RECENT_DOWNLOADS_SQL,
+  momentumJoin,
   WALLPAPER_ONLY_SQL,
   type CatalogKind,
 } from "./queries";
@@ -65,7 +65,7 @@ const POPULAR_SEARCHES = [
   "dark",
 ];
 
-type SearchSort = "latest" | "trending" | "downloads" | "favorites";
+type SearchSort = "latest" | "trending" | "week" | "downloads" | "favorites";
 type SearchDevice = "all" | "phone" | "tablet";
 
 function baseOrder(sort: SearchSort): string {
@@ -160,7 +160,7 @@ export const searchWallpapersV2 = createServerFn({ method: "GET" })
     z.object({
       q: z.string().optional(),
       access: z.enum(["free", "premium"]).optional(),
-      sort: z.enum(["latest", "trending", "downloads", "favorites"]).optional(),
+      sort: z.enum(["latest", "trending", "week", "downloads", "favorites"]).optional(),
       offset: z.number().int().min(0).optional(),
       categorySlug: z.string().optional(),
       device: z.enum(["all", "phone", "tablet"]).optional(),
@@ -294,7 +294,7 @@ export const searchWallpapersV2 = createServerFn({ method: "GET" })
          from wallpapers w
          join categories c on c.id = w.category_id
          ${tagJoinSql}
-         ${sort === "trending" ? `left join ${RECENT_DOWNLOADS_SQL} rd on rd.wallpaper_id = w.id` : ""}
+         ${momentumJoin(sort)}
          where ${where.join(" and ")}
          order by ${phrase && data.order !== "sort" ? "relevance desc, " : ""}${baseOrder(sort)}
          limit $${limitAt} offset $${offsetAt}`,

@@ -3,6 +3,7 @@ import type { Category } from "@/lib/types";
 import { CATALOG_SORTS, type CatalogSort } from "@/lib/catalog-sort";
 import { categoryPath } from "@/lib/seo";
 import { cn } from "@/lib/utils";
+import { ColourRow } from "@/components/colour-row";
 
 const SCROLL_ROW =
   "-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0";
@@ -22,6 +23,7 @@ export function CatalogNav({
   sortHref,
   tags = [],
   tagsLabel,
+  colourCategory,
   className,
 }: {
   categories: Category[];
@@ -30,6 +32,8 @@ export function CatalogNav({
   sortHref: (sort: CatalogSort) => string;
   tags?: string[];
   tagsLabel?: string;
+  /** Show the colour row; colour searches stay inside this collection. */
+  colourCategory?: string;
   className?: string;
 }) {
   const collectionsRef = useRef<HTMLElement>(null);
@@ -113,6 +117,13 @@ export function CatalogNav({
           </div>
         ) : null}
       </div>
+
+      {colourCategory ? (
+        <ColourRow
+          label="By colour"
+          hrefFor={(colour) => `/wallpapers?q=${encodeURIComponent(colour.query)}&category=${encodeURIComponent(colourCategory)}`}
+        />
+      ) : null}
     </div>
   );
 }

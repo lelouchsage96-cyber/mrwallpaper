@@ -129,12 +129,25 @@ export const RECENT_DOWNLOADS_SQL = `(
   where downloaded_at > now() - interval '30 days'
   group by wallpaper_id
 )`;
+/** Downloads in the last 7 days, for the "This week" top list. */
+export const WEEK_DOWNLOADS_SQL = `(
+  select wallpaper_id, count(*)::int as recent
+  from downloads
+  where downloaded_at > now() - interval '7 days'
+  group by wallpaper_id
+)`;
+/** The momentum join for an order: 30 days for trending, 7 for this week. */
+export function momentumJoin(order: string | undefined): string {
+  if (order === "week") return `left join ${WEEK_DOWNLOADS_SQL} rd on rd.wallpaper_id = w.id`;
+  if (order === "trending") return `left join ${RECENT_DOWNLOADS_SQL} rd on rd.wallpaper_id = w.id`;
+  return "";
+}
 const ALL_TIME_ORDER = "w.download_count desc, w.favorite_count desc, w.published_at desc";
 
 export async function fetchCardList(
   userId: string | null,
   opts: {
-    order: "trending" | "fresh" | "downloads" | "favorites" | "premium";
+    order: "trending" | "week" | "fresh" | "downloads" | "favorites" | "premium";
     limit: number;
     offset?: number;
     categoryId?: string;
@@ -184,7 +197,7 @@ export async function fetchCardList(
             : `coalesce(rd.recent, 0) desc, ${ALL_TIME_ORDER}`;
   const extra = opts.order === "premium" ? " and w.access_type = 'premium'" : "";
   // Trending = recent momentum. Popular (order "downloads") stays all-time.
-  const recentJoin = opts.order === "trending" ? `left join ${RECENT_DOWNLOADS_SQL} rd on rd.wallpaper_id = w.id` : "";
+  const recentJoin = momentumJoin(opts.order);
   params.push(opts.limit);
   const limitAt = params.length;
   params.push(opts.offset ?? 0);
@@ -518,7 +531,7 @@ export async function fetchSimilarCards(
 }
 
 type PfpListOptions = {
-  order?: "trending" | "fresh" | "downloads" | "favorites";
+  order?: "trending" | "week" | "fresh" | "downloads" | "favorites";
   limit: number;
   offset?: number;
   categoryId?: string;
@@ -598,8 +611,7 @@ export async function searchPfpCards(
         : opts.order === "favorites"
           ? "w.favorite_count desc, w.download_count desc, w.published_at desc"
           : `${phrase ? "relevance desc, " : ""}coalesce(rd.recent, 0) desc, ${ALL_TIME_ORDER}`;
-  const recentJoin =
-    (opts.order ?? "trending") === "trending" ? `left join ${RECENT_DOWNLOADS_SQL} rd on rd.wallpaper_id = w.id` : "";
+  const recentJoin = momentumJoin(opts.order ?? "trending");
   params.push(opts.limit);
   const limitAt = params.length;
   params.push(opts.offset ?? 0);

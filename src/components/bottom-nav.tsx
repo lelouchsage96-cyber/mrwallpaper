@@ -1,6 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Bell, Bookmark, ChevronLeft, ChevronRight, CircleUserRound, Compass, Home, PanelTop, User } from "lucide-react";
 import { useRef } from "react";
+import { MwLockup } from "@/components/mw-mark";
 import { DesktopSearch } from "@/components/smart-search";
 import { brand, HOME_PATH } from "@/lib/brand";
 import { t } from "@/lib/i18n/en";
@@ -37,8 +38,13 @@ export function DesktopNav() {
       className="mw-glass mw-glass-nav sticky top-0 z-40 hidden lg:block"
     >
       <div className="mx-auto flex h-16 max-w-[90rem] items-center gap-6 px-6 xl:px-8">
-        <Link to={HOME_PATH} activeOptions={{ exact: true }} className="shrink-0 font-display text-2xl text-fg">
-          {brand.name}
+        <Link
+          to={HOME_PATH}
+          activeOptions={{ exact: true }}
+          aria-label={`${brand.name} home`}
+          className="shrink-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+        >
+          <MwLockup markClassName="size-8" wordClassName="text-[1.65rem]" />
         </Link>
         <div className="mx-auto min-w-0 max-w-2xl flex-1">
           <DesktopSearch />

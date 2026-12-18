@@ -53,5 +53,12 @@ test("device and category parsing reject unknown values", () => {
 test("sort labels read as best match when searching", () => {
   assert.equal(catalogSortOptions(true)[0]?.label, "Best match");
   assert.equal(catalogSortOptions(false)[0]?.label, "Trending");
-  assert.equal(catalogSortOptions(false)[1]?.label, "Newest");
+  assert.equal(catalogSortOptions(false).find((o) => o.id === "latest")?.label, "Newest");
+  assert.equal(catalogSortOptions(false).find((o) => o.id === "week")?.label, "This week");
+});
+
+test("this week is a sort of its own", () => {
+  assert.equal(parseCatalogSort("week"), "week");
+  assert.equal(catalogOrder("week"), "week");
+  assert.equal(catalogHref("/wallpapers", { sort: "week" }), "/wallpapers?sort=week");
 });

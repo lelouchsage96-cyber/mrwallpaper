@@ -25,7 +25,8 @@ import { WallpaperCard as WallpaperTile } from "@/components/wallpaper-card";
 import { LazyImage } from "@/components/lazy";
 import { CatalogSearchBox } from "@/components/catalog-search-box";
 import { rememberSearch } from "@/lib/recent-searches";
-import { MwMark } from "@/components/mw-mark";
+import { MwLockup } from "@/components/mw-mark";
+import { ColourRow } from "@/components/colour-row";
 import { brand, HOME_PATH } from "@/lib/brand";
 import { categoryPreview } from "@/lib/media";
 import { catalogHref } from "@/lib/catalog-sort";
@@ -171,9 +172,8 @@ function HomePage() {
     <main className="relative isolate mx-auto max-w-7xl px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1.5rem)] lg:pb-20 lg:pt-8">
       <div className="mw-aurora" aria-hidden="true" />
       <header className="flex items-center justify-between gap-3">
-        <a href="/" className="flex min-h-11 items-center gap-2">
-          <MwMark className="size-9" />
-          <span className="font-display text-xl text-fg max-[359px]:sr-only">{brand.name}</span>
+        <a href="/" aria-label={`${brand.name} home`} className="flex min-h-11 items-center">
+          <MwLockup wordClassName="text-[1.6rem] max-[359px]:sr-only" />
         </a>
         <div className="flex items-center gap-1.5 sm:gap-2">
           {/* Phones: the "TikTok banners" chip below the hero already links here. */}
@@ -321,6 +321,8 @@ function HomePage() {
           </div>
         </nav>
       ) : null}
+
+      <ColourRow className="mt-5" hrefFor={(colour) => `/wallpapers?q=${encodeURIComponent(colour.query)}`} />
 
       {recent.length > 0 ? (
         <section className="mt-12" aria-labelledby="continue-browsing-title">

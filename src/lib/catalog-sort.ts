@@ -3,21 +3,23 @@
  * ("trending") is the indexable view; the others are `noindex, follow` and keep
  * the default page as their canonical, so they never compete with it in search.
  */
-export type CatalogSort = "trending" | "latest" | "popular";
+export type CatalogSort = "trending" | "week" | "latest" | "popular";
 
 export const CATALOG_SORTS: Array<{ id: CatalogSort; label: string; hint: string }> = [
   { id: "trending", label: "Trending", hint: "Most downloaded in the last 30 days" },
+  { id: "week", label: "This week", hint: "Most downloaded in the last 7 days" },
   { id: "latest", label: "Latest", hint: "Newest uploads first" },
   { id: "popular", label: "Popular", hint: "Most downloaded of all time" },
 ];
 
 export function parseCatalogSort(value: unknown): CatalogSort | undefined {
-  return value === "latest" || value === "popular" ? value : undefined;
+  return value === "latest" || value === "popular" || value === "week" ? value : undefined;
 }
 
 /** Maps the public sort to the order the card queries understand. */
-export function catalogOrder(sort: CatalogSort | undefined): "trending" | "fresh" | "downloads" {
+export function catalogOrder(sort: CatalogSort | undefined): "trending" | "week" | "fresh" | "downloads" {
   if (sort === "latest") return "fresh";
+  if (sort === "week") return "week";
   if (sort === "popular") return "downloads";
   return "trending";
 }

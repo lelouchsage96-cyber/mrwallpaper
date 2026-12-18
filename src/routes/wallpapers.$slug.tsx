@@ -157,6 +157,7 @@ function HubPage() {
         sortHref={(next) => catalogHref(base, { sort: next })}
         tags={page === 1 ? data.topTags ?? [] : []}
         tagsLabel={`Popular in ${name}`}
+        colourCategory={page === 1 ? slug : undefined}
       />
 
       {data.items.length === 0 ? (

@@ -20,6 +20,7 @@ import { discoveryCategoryOrder } from "@/lib/seo-discovery";
 import { readRecentlyViewed } from "@/lib/recently-viewed";
 import { cn } from "@/lib/utils";
 import { MakerPromoTile } from "@/components/maker-promo";
+import { MwLockup } from "@/components/mw-mark";
 
 const APP_HOME_TITLE = "Free HD & 4K Wallpapers for Phone & Tablet | MrWallpaper";
 const APP_HOME_DESCRIPTION = "Download free HD and 4K wallpapers for iPhone, Android, iPad and tablets. Explore aesthetic, motivational, Bible verse, anime, dark and more wallpapers.";
@@ -104,8 +105,8 @@ function HomePage() {
         )}
       >
         <div className="mx-auto flex h-14 max-w-lg items-center justify-between px-4">
-          <Link to="/app" className="font-display text-xl text-fg">
-            {brand.name}
+          <Link to="/app" aria-label={`${brand.name} home`}>
+            <MwLockup markClassName="size-7" wordClassName="text-[1.4rem]" />
           </Link>
           <div className="flex items-center gap-1">
             <button
@@ -132,7 +133,9 @@ function HomePage() {
       <header className="mb-7 flex items-center justify-between gap-3 lg:hidden">
         <div>
           <p className="text-xs tracking-[0.22em] text-muted uppercase">{brand.tagline}</p>
-          <h1 className="font-display text-3xl text-fg">{brand.name}</h1>
+          <h1 className="mt-2 text-fg">
+            <MwLockup markClassName="size-10" wordClassName="text-[2rem]" />
+          </h1>
           <p className="mt-1 max-w-sm text-sm text-muted">Find it. Preview it. Download it.</p>
         </div>
         <div className="flex items-center gap-1">
