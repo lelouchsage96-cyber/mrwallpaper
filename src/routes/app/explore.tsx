@@ -81,6 +81,38 @@ function ExplorePage() {
   const [showingSuggestions, setShowingSuggestions] = useState(false);
   const [correctedQuery, setCorrectedQuery] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [barHidden, setBarHidden] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
+
+  // On phones the search and filter bar slides away while you scroll down
+  // through wallpapers and comes back as soon as you scroll up. Small moves
+  // are ignored so it doesn't flicker, and it always shows near the top.
+  useEffect(() => {
+    let lastY = window.scrollY;
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const maxY = document.documentElement.scrollHeight - window.innerHeight;
+        const y = Math.min(Math.max(window.scrollY, 0), Math.max(maxY, 0));
+        if (y < 140) {
+          setBarHidden(false);
+          lastY = y;
+          return;
+        }
+        const moved = y - lastY;
+        if (Math.abs(moved) < 14) return;
+        setBarHidden(moved > 0);
+        lastY = y;
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
   const busy = useRef(false);
   // Bumped by every fresh search. A response from an older request (a slower
   // search, or a "load more" started before the filters changed) is dropped.
@@ -272,13 +304,20 @@ function ExplorePage() {
     <div className="px-4 pt-5 lg:px-6 lg:pt-5 xl:px-8">
       <h1 className="font-display text-3xl text-fg lg:hidden">{t.explore.title}</h1>
 
-      <div className="sticky top-[env(safe-area-inset-top)] z-30 -mx-4 mt-4 border-y border-border/60 bg-bg/94 px-4 py-3 backdrop-blur-xl lg:hidden">
+      <div
+        className={cn(
+          "sticky top-[env(safe-area-inset-top)] z-30 -mx-4 mt-4 border-y border-border/60 bg-bg/94 px-4 py-3 backdrop-blur-xl transition-transform duration-300 ease-out will-change-transform motion-reduce:transition-none lg:hidden",
+          barHidden && !filtersOpen && !searchFocused && "pointer-events-none [transform:translateY(calc(-100%_-_env(safe-area-inset-top)_-_2px))]",
+        )}
+      >
         <Input
           value={q}
           onChange={(event) => setQ(event.target.value)}
           placeholder={t.explore.placeholder}
           aria-label={t.explore.placeholder}
           type="search"
+          onFocus={() => setSearchFocused(true)}
+          onBlur={() => setSearchFocused(false)}
           className="mw-glass-button text-base sm:text-sm"
         />
 
