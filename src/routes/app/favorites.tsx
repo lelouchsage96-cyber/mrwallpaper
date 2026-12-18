@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { EmptyState, ErrorState } from "@/components/empty-state";
 import { InfiniteSentinel } from "@/components/lazy";
 import { PfpGrid, PfpGridSkeleton } from "@/components/pfp-grid";
+import { SavedTabs } from "@/components/saved-tabs";
 import { WallpaperGrid, WallpaperGridSkeleton } from "@/components/wallpaper-grid";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { t } from "@/lib/i18n/en";
@@ -61,6 +62,9 @@ function FavoritesPage() {
     return (
       <div className="px-4 pt-5 lg:px-6 lg:pt-5 xl:px-8">
         <h1 className="font-display text-3xl text-fg lg:hidden">{t.favorites.title}</h1>
+        <div className="mt-4 mb-5 lg:mt-0">
+          <SavedTabs active="favorites" />
+        </div>
         <div className="mt-5 space-y-8 lg:mt-0">
           <WallpaperGridSkeleton />
           <PfpGridSkeleton />
@@ -73,6 +77,9 @@ function FavoritesPage() {
     return (
       <div className="px-4 pt-5 lg:px-6 lg:pt-5 xl:px-8">
         <h1 className="font-display text-3xl text-fg lg:hidden">{t.favorites.title}</h1>
+        <div className="mt-4 mb-5 lg:mt-0">
+          <SavedTabs active="favorites" />
+        </div>
         <EmptyState
           title={t.favorites.signIn}
           action={{
@@ -89,6 +96,9 @@ function FavoritesPage() {
   return (
     <div className="px-4 pt-5 lg:px-6 lg:pt-5 xl:px-8">
       <h1 className="font-display text-3xl text-fg lg:hidden">{t.favorites.title}</h1>
+        <div className="mt-4 mb-5 lg:mt-0">
+          <SavedTabs active="favorites" />
+        </div>
       <div className="mt-5 lg:mt-0">
         {error ? (
           <ErrorState onRetry={() => load(true)} />

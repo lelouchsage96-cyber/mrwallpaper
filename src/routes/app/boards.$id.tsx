@@ -1,0 +1,294 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { ChevronLeft, Globe, Link2, Lock, Pencil, Trash2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { showActionToast } from "@/components/action-toast";
+import { EmptyState, ErrorState } from "@/components/empty-state";
+import { InfiniteSentinel } from "@/components/lazy";
+import { PfpGrid } from "@/components/pfp-grid";
+import { WallpaperGrid, WallpaperGridSkeleton } from "@/components/wallpaper-grid";
+import { trackEvent } from "@/lib/analytics";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { BOARD_LIMITS, boardIdIsValid, boardPath } from "@/lib/boards";
+import { deleteBoard, getBoard, toggleBoardItem, updateBoard, type BoardPage } from "@/lib/server/boards";
+import { t } from "@/lib/i18n/en";
+import type { FavoriteItem } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/app/boards/$id")({ component: BoardView });
+
+type BoardMeta = Omit<BoardPage, "items" | "offset" | "hasMore">;
+
+function BoardView() {
+  const { id } = Route.useParams();
+  const { user, isPending } = useCurrentUserState();
+  const navigate = useNavigate();
+  const [meta, setMeta] = useState<BoardMeta | null>(null);
+  const [items, setItems] = useState<FavoriteItem[]>([]);
+  const [offset, setOffset] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [state, setState] = useState<"loading" | "ready" | "missing" | "error">("loading");
+  const [editing, setEditing] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [draftName, setDraftName] = useState("");
+  const busy = useRef(false);
+  const userId = user?.id ?? null;
+
+  function load(reset: boolean) {
+    if (!boardIdIsValid(id)) {
+      setState("missing");
+      return;
+    }
+    if (busy.current && !reset) return;
+    busy.current = true;
+    void getBoard({ data: { boardId: id, offset: reset ? 0 : offset } })
+      .then((res) => {
+        if (!res) {
+          setState("missing");
+          return;
+        }
+        const { items: page, offset: next, hasMore: more, ...rest } = res;
+        setMeta(rest);
+        setItems((prev) => (reset ? page : [...prev, ...page]));
+        setOffset(next);
+        setHasMore(more);
+        setState("ready");
+      })
+      .catch(() => setState("error"))
+      .finally(() => {
+        busy.current = false;
+      });
+  }
+
+  // Wait for the session, so the owner sees their private board.
+  useEffect(() => {
+    if (!isPending) load(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, userId, isPending]);
+
+  async function setPublic(next: boolean) {
+    if (!meta) return;
+    setMeta({ ...meta, isPublic: next });
+    try {
+      const res = await updateBoard({ data: { boardId: meta.id, isPublic: next } });
+      if (!res.ok) throw new Error(res.message);
+      showActionToast(next ? "Anyone with the link can see this board" : "Board is private again");
+    } catch {
+      setMeta({ ...meta });
+      showActionToast("Couldn’t change sharing");
+    }
+  }
+
+  async function share() {
+    if (!meta) return;
+    if (!meta.isPublic) await setPublic(true);
+    const url = `${window.location.origin}${boardPath(meta.id)}`;
+    trackEvent("share", { source: "board", metadata: { items: meta.count } });
+    if (window.matchMedia("(pointer: coarse)").matches && navigator.share) {
+      try {
+        await navigator.share({ title: meta.name, url });
+        return;
+      } catch (err) {
+        if ((err as Error)?.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      showActionToast("Board link copied");
+    } catch {
+      window.prompt("Copy this link", url);
+    }
+  }
+
+  async function saveName(event: React.FormEvent) {
+    event.preventDefault();
+    if (!meta || !draftName.trim()) return;
+    const old = meta.name;
+    setMeta({ ...meta, name: draftName.trim() });
+    setRenaming(false);
+    try {
+      const res = await updateBoard({ data: { boardId: meta.id, name: draftName } });
+      if (!res.ok) throw new Error(res.message);
+    } catch {
+      setMeta({ ...meta, name: old });
+      showActionToast("Couldn’t rename the board");
+    }
+  }
+
+  async function remove() {
+    if (!meta || !window.confirm(`Delete “${meta.name}”? The wallpapers stay on MrWallpaper; only the board goes.`)) return;
+    try {
+      await deleteBoard({ data: { boardId: meta.id } });
+      showActionToast("Board deleted");
+      void navigate({ to: "/app/boards" });
+    } catch {
+      showActionToast("Couldn’t delete the board");
+    }
+  }
+
+  async function removeItem(item: FavoriteItem) {
+    if (!meta) return;
+    setItems((list) => list.filter((i) => i.id !== item.id));
+    setMeta({ ...meta, count: Math.max(0, meta.count - 1) });
+    try {
+      const res = await toggleBoardItem({ data: { boardId: meta.id, wallpaperId: item.id } });
+      if (!res.ok || res.saved) throw new Error("not removed");
+    } catch {
+      showActionToast("Couldn’t remove that one");
+      load(true);
+    }
+  }
+
+  if (state === "missing") {
+    return (
+      <div className="px-4 pt-5 lg:px-6 xl:px-8">
+        <EmptyState
+          title="This board isn’t available"
+          body="It may be private, or its owner deleted it."
+          action={{ label: t.nav.explore, onClick: () => void navigate({ to: "/app/explore" }) }}
+        />
+      </div>
+    );
+  }
+  if (state === "error") {
+    return (
+      <div className="px-4 pt-5 lg:px-6 xl:px-8">
+        <ErrorState onRetry={() => load(true)} />
+      </div>
+    );
+  }
+  if (state === "loading" || !meta) {
+    return (
+      <div className="px-4 pt-5 lg:px-6 xl:px-8">
+        <div className="h-9 w-48 animate-pulse rounded-lg bg-elevated" />
+        <div className="mt-6">
+          <WallpaperGridSkeleton />
+        </div>
+      </div>
+    );
+  }
+
+  const wallpapers = items.filter((item) => item.contentType === "wallpaper");
+  const pfps = items.filter((item) => item.contentType === "pfp");
+  const iconButton = "inline-flex min-h-10 items-center gap-1.5 rounded-full bg-elevated px-3.5 text-sm text-fg transition-colors hover:bg-surface";
+
+  return (
+    <div className="px-4 pt-5 lg:px-6 lg:pt-5 xl:px-8">
+      {meta.isOwner ? (
+        <Link to="/app/boards" className="inline-flex min-h-10 items-center gap-1 text-sm text-muted hover:text-fg">
+          <ChevronLeft className="size-4" aria-hidden="true" />
+          All boards
+        </Link>
+      ) : null}
+
+      <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          {renaming ? (
+            <form onSubmit={saveName} className="flex gap-2">
+              <input
+                autoFocus
+                value={draftName}
+                onChange={(event) => setDraftName(event.target.value)}
+                maxLength={BOARD_LIMITS.nameLength}
+                aria-label="Board name"
+                className="min-h-11 rounded-xl border border-border bg-surface px-3 font-display text-2xl text-fg outline-none focus:border-fg/30"
+              />
+              <button type="submit" className="min-h-11 rounded-xl bg-fg px-4 text-sm font-medium text-bg">
+                Save
+              </button>
+              <button type="button" onClick={() => setRenaming(false)} className="min-h-11 px-2 text-sm text-muted">
+                Cancel
+              </button>
+            </form>
+          ) : (
+            <h1 className="truncate font-display text-3xl text-fg lg:text-4xl">{meta.name}</h1>
+          )}
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
+            {meta.isPublic ? <Globe className="size-3.5" aria-hidden="true" /> : <Lock className="size-3.5" aria-hidden="true" />}
+            {meta.isPublic ? "Shared board" : "Private board"} · {meta.count} {meta.count === 1 ? "item" : "items"}
+          </p>
+        </div>
+
+        {meta.isOwner ? (
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => void share()} className={iconButton}>
+              <Link2 className="size-4" aria-hidden="true" />
+              Share
+            </button>
+            {meta.isPublic ? (
+              <button type="button" onClick={() => void setPublic(false)} className={iconButton}>
+                <Lock className="size-4" aria-hidden="true" />
+                Make private
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => {
+                setDraftName(meta.name);
+                setRenaming(true);
+              }}
+              className={iconButton}
+            >
+              <Pencil className="size-4" aria-hidden="true" />
+              Rename
+            </button>
+            {items.length > 0 ? (
+              <button type="button" aria-pressed={editing} onClick={() => setEditing((v) => !v)} className={cn(iconButton, editing && "bg-fg text-bg hover:bg-fg")}>
+                {editing ? "Done" : "Edit"}
+              </button>
+            ) : null}
+            <button type="button" onClick={() => void remove()} className={cn(iconButton, "text-red-400")} aria-label="Delete board">
+              <Trash2 className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="mt-6">
+        {items.length === 0 ? (
+          <EmptyState
+            title="Nothing here yet"
+            body={meta.isOwner ? "Tap the bookmark on any wallpaper or PFP to save it here." : undefined}
+            action={{ label: t.nav.explore, onClick: () => void navigate({ to: "/app/explore" }) }}
+          />
+        ) : editing ? (
+          <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
+            {items.map((item) => (
+              <li key={item.id} className="relative">
+                <img
+                  src={item.thumbnailUrl}
+                  alt={item.title}
+                  loading="lazy"
+                  className={cn("w-full rounded-xl object-cover ring-1 ring-border/70", item.contentType === "pfp" ? "aspect-square" : "aspect-[9/16]")}
+                />
+                <button
+                  type="button"
+                  onClick={() => void removeItem(item)}
+                  aria-label={`Remove ${item.title} from this board`}
+                  className="absolute right-1.5 top-1.5 grid size-9 place-items-center rounded-full bg-black/70 text-white"
+                >
+                  <X className="size-4" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="space-y-10">
+            {wallpapers.length > 0 ? (
+              <section aria-label="Wallpapers">
+                {pfps.length > 0 ? <h2 className="mb-4 font-display text-2xl text-fg">Wallpapers</h2> : null}
+                <WallpaperGrid items={wallpapers} eager={4} />
+              </section>
+            ) : null}
+            {pfps.length > 0 ? (
+              <section aria-label="PFPs">
+                <h2 className="mb-4 font-display text-2xl text-fg">PFPs</h2>
+                <PfpGrid items={pfps} eager={4} />
+              </section>
+            ) : null}
+          </div>
+        )}
+        <InfiniteSentinel disabled={!hasMore} onLoad={() => load(false)} />
+      </div>
+    </div>
+  );
+}

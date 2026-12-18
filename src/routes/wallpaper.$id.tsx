@@ -14,6 +14,7 @@ import { DownloadSheet } from "@/components/download-sheet";
 import { DownloadSizeList, DownloadSizePicker } from "@/components/download-sizes";
 import { EmptyState } from "@/components/empty-state";
 import { FavoriteButton } from "@/components/favorite-button";
+import { SaveToBoardButton } from "@/components/save-to-board";
 import { MobileWallpaperViewer } from "@/components/mobile-wallpaper-viewer";
 import { Button } from "@/components/ui/button";
 import { WallpaperGrid } from "@/components/wallpaper-grid";
@@ -428,6 +429,7 @@ function DetailsPage() {
             >
               <Share2 className="size-5" strokeWidth={1.75} />
             </button>
+            <SaveToBoardButton wallpaperId={wallpaper.id} loginNext={`/wallpaper/${wallpaper.slug || wallpaper.id}`} />
             <FavoriteButton
               wallpaperId={wallpaper.id}
               isFavorite={wallpaper.isFavorite}

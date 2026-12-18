@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { DownloadSheet } from "@/components/download-sheet";
 import { FavoriteButton } from "@/components/favorite-button";
+import { SaveToBoardButton } from "@/components/save-to-board";
 import { PfpGrid } from "@/components/pfp-grid";
 import { SiteFooter } from "@/components/site-footer";
 import { Button } from "@/components/ui/button";
@@ -174,6 +175,7 @@ function PfpDetailPage() {
               >
                 <Share2 className="size-5" strokeWidth={1.75} />
               </button>
+              <SaveToBoardButton wallpaperId={pfp.id} loginNext={pfpPath(pfp.slug || pfp.id)} />
               <FavoriteButton
                 wallpaperId={pfp.id}
                 isFavorite={isFavorite}
