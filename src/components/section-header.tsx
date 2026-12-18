@@ -6,7 +6,7 @@ type SeeAllTo =
   | "/app/trending"
   | "/app/premium"
   | "/app/downloads"
-  | "/app/favorites"
+  | "/app/boards"
   | "/app/taste"
   | "/app/creators"
   | "/creators";

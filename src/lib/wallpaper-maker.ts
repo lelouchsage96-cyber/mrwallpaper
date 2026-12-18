@@ -17,6 +17,8 @@ export type MakerFont = {
   tracking?: number;
   /** Size relative to the other fonts, so each reads at a similar scale. */
   scale: number;
+  /** Loaded from MAKER_FONTS_HREF rather than the site-wide stylesheet. */
+  web?: boolean;
 };
 
 export const MAKER_FONTS: MakerFont[] = [
@@ -25,10 +27,19 @@ export const MAKER_FONTS: MakerFont[] = [
   { id: "bold", label: "Bold", family: "Outfit, system-ui, sans-serif", weight: 600, upper: true, tracking: 0.02, scale: 0.9 },
   { id: "classic", label: "Classic", family: 'Georgia, "Times New Roman", serif', weight: 400, style: "italic", scale: 1 },
   { id: "typewriter", label: "Typewriter", family: '"Courier New", ui-monospace, monospace', weight: 400, scale: 0.92 },
+  { id: "script", label: "Script", family: '"Dancing Script", cursive', weight: 600, scale: 1.2, web: true },
+  { id: "handwritten", label: "Handwritten", family: "Caveat, cursive", weight: 500, scale: 1.3, web: true },
+  { id: "luxe", label: "Luxe", family: '"Playfair Display", Georgia, serif', weight: 500, style: "italic", scale: 1.02, web: true },
+  { id: "chunky", label: "Chunky", family: '"Archivo Black", Impact, sans-serif', weight: 400, upper: true, tracking: 0.01, scale: 0.84, web: true },
 ];
 
+/** The Google Fonts stylesheet for the maker's extra fonts. Only the maker
+ * page loads it, so other pages stay as light as before. */
+export const MAKER_FONTS_HREF =
+  "https://fonts.googleapis.com/css2?family=Archivo+Black&family=Caveat:wght@500&family=Dancing+Script:wght@600&family=Playfair+Display:ital,wght@1,500&display=swap";
+
 export type MakerBackground =
-  | { id: string; label: string; kind: "gradient"; colors: [string, string]; ink: string }
+  | { id: string; label: string; kind: "gradient"; colors: [string, string] | [string, string, string]; ink: string }
   | { id: string; label: string; kind: "photo"; src: string; ink: string };
 
 export const MAKER_BACKGROUNDS: MakerBackground[] = [
@@ -40,13 +51,52 @@ export const MAKER_BACKGROUNDS: MakerBackground[] = [
   { id: "sage", label: "Sage", kind: "gradient", colors: ["#e3eadb", "#8da383"], ink: "#1f2a1c" },
   { id: "cream", label: "Cream", kind: "gradient", colors: ["#f6f0e4", "#e9dfcb"], ink: "#2a241b" },
   { id: "black", label: "Black", kind: "gradient", colors: ["#000000", "#000000"], ink: "#f2efe8" },
+  { id: "sunset", label: "Sunset", kind: "gradient", colors: ["#2d1b4e", "#c0477a", "#f7a64a"], ink: "#ffffff" },
+  { id: "aurora", label: "Aurora", kind: "gradient", colors: ["#06141f", "#0f5e5a", "#7be0a6"], ink: "#ffffff" },
+  { id: "rose", label: "Rose", kind: "gradient", colors: ["#fff0f3", "#f6b8c8"], ink: "#4a1f2b" },
+  { id: "forest", label: "Forest", kind: "gradient", colors: ["#0d1f16", "#2f5d43"], ink: "#f3efe2" },
+  { id: "gold", label: "Gold", kind: "gradient", colors: ["#1a140a", "#6b4f1d", "#d9b45a"], ink: "#fff8e6" },
+  { id: "sky", label: "Sky", kind: "gradient", colors: ["#dff1ff", "#8cc3f0"], ink: "#132a40" },
+  { id: "cherry", label: "Cherry", kind: "gradient", colors: ["#2a0508", "#8c1c2b"], ink: "#ffeaea" },
+  { id: "mint", label: "Mint", kind: "gradient", colors: ["#eafaf3", "#a7e3c9"], ink: "#123326" },
   { id: "crane", label: "Crane hour", kind: "photo", src: "/wallpapers/crane-hour.jpg", ink: "#ffffff" },
   { id: "rain", label: "After rain", kind: "photo", src: "/wallpapers/after-rain-sky.jpg", ink: "#ffffff" },
   { id: "ridge", label: "Ridge", kind: "photo", src: "/wallpapers/ridge-line.jpg", ink: "#ffffff" },
   { id: "moon", label: "Paper moon", kind: "photo", src: "/wallpapers/paper-moon.jpg", ink: "#ffffff" },
 ];
 
-export const MAKER_INKS = ["#ffffff", "#f3e9d2", "#e9c46a", "#1c1b22"] as const;
+export const MAKER_INKS = ["#ffffff", "#f3e9d2", "#e9c46a", "#f4a7b9", "#a9d6f5", "#1c1b22"] as const;
+
+/** A two-colour gradient the visitor picks themselves. */
+export const CUSTOM_BACKGROUND_ID = "custom";
+
+export function customBackground(from: string, to: string): MakerBackground {
+  return { id: CUSTOM_BACKGROUND_ID, label: "Your colours", kind: "gradient", colors: [from, to], ink: isLight(mixHex(from, to)) ? "#1c1b22" : "#ffffff" };
+}
+
+/** The average of two #rrggbb colours. */
+export function mixHex(a: string, b: string): string {
+  const pa = parseHex(a);
+  const pb = parseHex(b);
+  if (!pa || !pb) return "#808080";
+  return toHex(pa.map((v, i) => Math.round((v + pb[i]!) / 2)) as [number, number, number]);
+}
+
+function parseHex(hex: string): [number, number, number] | null {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return null;
+  const n = Number.parseInt(m[1]!, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function toHex(rgb: [number, number, number]): string {
+  return `#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
+export type MakerAlign = "center" | "left";
+
+/** How the text sits on the background: bare, or on a soft rounded card. */
+export type MakerTextStyle = "plain" | "card" | "outline";
 
 export type MakerPosition = "upper" | "middle" | "lower";
 
@@ -75,6 +125,10 @@ export type MakerDesign = {
   /** 0–0.7 darkening over photo backgrounds, for readable text. */
   dim: number;
   credit: boolean;
+  /** Text size against the automatic size: 0.7–1.4. Defaults to 1. */
+  size?: number;
+  align?: MakerAlign;
+  textStyle?: MakerTextStyle;
 };
 
 /**
@@ -158,8 +212,7 @@ export function drawWallpaper(canvas: HTMLCanvasElement, design: MakerDesign, ph
   const bg = design.background;
   if (bg.kind === "gradient") {
     const gradient = ctx.createLinearGradient(0, 0, w * 0.4, h);
-    gradient.addColorStop(0, bg.colors[0]);
-    gradient.addColorStop(1, bg.colors[1]);
+    bg.colors.forEach((color, i) => gradient.addColorStop(i / (bg.colors.length - 1), color));
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, w, h);
   } else {
@@ -176,7 +229,11 @@ export function drawWallpaper(canvas: HTMLCanvasElement, design: MakerDesign, ph
   const raw = design.text.trim() || (design.mode === "name" ? "Your name" : "Your words here");
   const text = font.upper ? raw.toUpperCase() : raw;
   const lineHeight = design.mode === "name" ? 1.05 : 1.28;
-  const start = w * BASE_SIZE[design.mode] * font.scale;
+  const sizeScale = clamp(design.size ?? 1, 0.7, 1.4);
+  const start = w * BASE_SIZE[design.mode] * font.scale * sizeScale;
+  const align = design.align ?? "center";
+  const textStyle = design.textStyle ?? "plain";
+  const maxWidth = w * (textStyle === "card" ? 0.7 : 0.8);
   const measureAt = (line: string, size: number) => {
     ctx.font = fontString(font, size);
     setTracking(ctx, (font.tracking ?? 0) * size);
@@ -186,8 +243,8 @@ export function drawWallpaper(canvas: HTMLCanvasElement, design: MakerDesign, ph
     text,
     start,
     min: w * 0.035,
-    maxWidth: w * 0.8,
-    maxHeight: h * (design.mode === "name" ? 0.3 : 0.36),
+    maxWidth,
+    maxHeight: h * (design.mode === "name" ? 0.3 : 0.36) * Math.max(1, sizeScale),
     lineHeight,
     measureAt,
   });
@@ -199,10 +256,29 @@ export function drawWallpaper(canvas: HTMLCanvasElement, design: MakerDesign, ph
   let y = h * POSITION_Y[design.position] - blockHeight / 2 + size * lineHeight * 0.5;
 
   const lightInk = isLight(design.ink);
-  ctx.textAlign = "center";
+  const x = align === "left" ? (w - maxWidth) / 2 : w / 2;
+
+  if (textStyle === "card") {
+    const widest = Math.max(...lines.map((line) => measureAt(line, size)), reference ? w * 0.3 : 0);
+    const padX = w * 0.07;
+    const padY = size * 0.9;
+    const cardW = Math.min(w * 0.9, (align === "left" ? maxWidth : widest) + padX * 2);
+    const cardX = align === "left" ? x - padX : (w - cardW) / 2;
+    const top = h * POSITION_Y[design.position] - blockHeight / 2 - padY;
+    ctx.fillStyle = lightInk ? "rgba(10,10,16,0.42)" : "rgba(255,255,255,0.62)";
+    roundRect(ctx, cardX, top, cardW, blockHeight + padY * 2, w * 0.05);
+    ctx.fill();
+  }
+
+  ctx.textAlign = align;
   ctx.textBaseline = "middle";
   ctx.fillStyle = design.ink;
-  if (lightInk) {
+  if (textStyle === "outline") {
+    ctx.strokeStyle = lightInk ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.7)";
+    ctx.lineWidth = Math.max(2, size * 0.1);
+    ctx.lineJoin = "round";
+  }
+  if (lightInk && textStyle === "plain") {
     ctx.shadowColor = "rgba(0,0,0,0.35)";
     ctx.shadowBlur = w * 0.012;
     ctx.shadowOffsetY = w * 0.002;
@@ -210,7 +286,8 @@ export function drawWallpaper(canvas: HTMLCanvasElement, design: MakerDesign, ph
   ctx.font = fontString(font, size);
   setTracking(ctx, (font.tracking ?? 0) * size);
   for (const line of lines) {
-    ctx.fillText(line, w / 2, y);
+    if (textStyle === "outline") ctx.strokeText(line, x, y);
+    ctx.fillText(line, x, y);
     y += size * lineHeight;
   }
 
@@ -219,12 +296,13 @@ export function drawWallpaper(canvas: HTMLCanvasElement, design: MakerDesign, ph
     ctx.font = `500 ${Math.round(refSize)}px Outfit, system-ui, sans-serif`;
     setTracking(ctx, refSize * 0.18);
     ctx.globalAlpha = 0.85;
-    ctx.fillText(reference, w / 2, y);
+    ctx.fillText(reference, x, y);
     ctx.globalAlpha = 1;
   }
 
   if (design.credit) {
     ctx.shadowColor = "transparent";
+    ctx.textAlign = "center";
     ctx.font = `400 ${Math.round(w * 0.022)}px Outfit, system-ui, sans-serif`;
     setTracking(ctx, w * 0.002);
     ctx.globalAlpha = 0.45;
@@ -232,6 +310,21 @@ export function drawWallpaper(canvas: HTMLCanvasElement, design: MakerDesign, ph
     ctx.globalAlpha = 1;
   }
   ctx.restore();
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, Number.isFinite(value) ? value : 1));
+}
+
+function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
 }
 
 /** Whether a #rrggbb colour is light, so it gets a soft shadow for contrast. */
@@ -252,6 +345,10 @@ export const VERSE_PRESETS: Array<{ text: string; reference: string }> = [
   { text: "Trust in the Lord with all thine heart; and lean not unto thine own understanding.", reference: "Proverbs 3:5" },
   { text: "Fear thou not; for I am with thee.", reference: "Isaiah 41:10" },
   { text: "God is love.", reference: "1 John 4:8" },
+  { text: "For I know the thoughts that I think toward you, saith the Lord, thoughts of peace, and not of evil, to give you an expected end.", reference: "Jeremiah 29:11" },
+  { text: "The joy of the Lord is your strength.", reference: "Nehemiah 8:10" },
+  { text: "Let all that you do be done with love.", reference: "1 Corinthians 16:14" },
+  { text: "This is the day which the Lord hath made; we will rejoice and be glad in it.", reference: "Psalm 118:24" },
 ];
 
 export const QUOTE_PRESETS: string[] = [
@@ -260,6 +357,11 @@ export const QUOTE_PRESETS: string[] = [
   "Stay patient. Trust the process.",
   "Be the energy you want to attract.",
   "Less perfection, more authenticity.",
+  "You are allowed to rest.",
+  "Small steps every day.",
+  "Main character energy.",
+  "Protect your peace.",
+  "Good things take time.",
 ];
 
 const VERSE_WORDS = /\b(bible|verse|verses|scripture|christian|jesus|christ|god|faith|psalm|prayer|gospel|church)\b/;
@@ -282,4 +384,124 @@ export function makerModeFor(source: { categorySlug?: string; categoryName?: str
 
 export function isMakerMode(value: unknown): value is MakerMode {
   return value === "verse" || value === "quote" || value === "name";
+}
+
+/**
+ * Everything needed to reopen a design, for share links. An uploaded photo
+ * never leaves the device, so a design on one is shared with its text and
+ * style on the default background.
+ */
+export type MakerShareState = {
+  mode: MakerMode;
+  text: string;
+  reference: string;
+  fontId: string;
+  backgroundId: string;
+  /** Only with the custom background. */
+  colors?: [string, string];
+  /** Null means the background's own text colour. */
+  ink: string | null;
+  position: MakerPosition;
+  dim: number;
+  size: number;
+  align: MakerAlign;
+  textStyle: MakerTextStyle;
+  credit: boolean;
+};
+
+const HEX = /^#[0-9a-f]{6}$/i;
+const POSITIONS: MakerPosition[] = ["upper", "middle", "lower"];
+const TEXT_STYLES: MakerTextStyle[] = ["plain", "card", "outline"];
+const TEXT_LIMIT: Record<MakerMode, number> = { verse: 240, quote: 200, name: 24 };
+
+function toBase64Url(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function fromBase64Url(value: string): string {
+  const padded = value.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((value.length + 3) % 4);
+  const binary = atob(padded);
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+/** A short, URL-safe code for a design, used as `/create?d=<code>`. */
+export function encodeDesign(state: MakerShareState): string {
+  const compact: Record<string, unknown> = {
+    m: state.mode,
+    t: state.text,
+    f: state.fontId,
+    b: state.backgroundId === "upload" ? "midnight" : state.backgroundId,
+    p: state.position,
+  };
+  if (state.mode === "verse" && state.reference) compact.r = state.reference;
+  if (state.backgroundId === CUSTOM_BACKGROUND_ID && state.colors) compact.c = state.colors;
+  if (state.ink) compact.i = state.ink;
+  if (state.dim !== 0.3) compact.d = Math.round(state.dim * 100) / 100;
+  if (state.size !== 1) compact.s = Math.round(state.size * 100) / 100;
+  if (state.align !== "center") compact.a = state.align;
+  if (state.textStyle !== "plain") compact.y = state.textStyle;
+  if (!state.credit) compact.k = 0;
+  return toBase64Url(JSON.stringify(compact));
+}
+
+/**
+ * The design in a share code, or null when the code is broken. Unknown fonts
+ * and backgrounds fall back to the defaults, and every value is clamped, so a
+ * hand-edited link can't break the page.
+ */
+export function decodeDesign(code: string): MakerShareState | null {
+  if (!code || code.length > 2000) return null;
+  let raw: Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(fromBase64Url(code));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    raw = parsed as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  if (!isMakerMode(raw.m)) return null;
+  const mode = raw.m;
+  const str = (value: unknown, max: number) => (typeof value === "string" ? value.slice(0, max) : "");
+  const num = (value: unknown, fallback: number, min: number, max: number) =>
+    typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
+  const fontId = MAKER_FONTS.some((f) => f.id === raw.f) ? (raw.f as string) : MAKER_FONTS[0]!.id;
+  const colors =
+    Array.isArray(raw.c) && raw.c.length === 2 && raw.c.every((c) => typeof c === "string" && HEX.test(c))
+      ? ([raw.c[0], raw.c[1]] as [string, string])
+      : undefined;
+  let backgroundId = typeof raw.b === "string" ? raw.b : "";
+  if (backgroundId === CUSTOM_BACKGROUND_ID ? !colors : !MAKER_BACKGROUNDS.some((bg) => bg.id === backgroundId)) {
+    backgroundId = MAKER_BACKGROUNDS[0]!.id;
+  }
+  return {
+    mode,
+    text: str(raw.t, TEXT_LIMIT[mode]),
+    reference: mode === "verse" ? str(raw.r, 40) : "",
+    fontId,
+    backgroundId,
+    colors: backgroundId === CUSTOM_BACKGROUND_ID ? colors : undefined,
+    ink: typeof raw.i === "string" && HEX.test(raw.i) ? raw.i : null,
+    position: POSITIONS.includes(raw.p as MakerPosition) ? (raw.p as MakerPosition) : "middle",
+    dim: num(raw.d, 0.3, 0, 0.7),
+    size: num(raw.s, 1, 0.7, 1.4),
+    align: raw.a === "left" ? "left" : "center",
+    textStyle: TEXT_STYLES.includes(raw.y as MakerTextStyle) ? (raw.y as MakerTextStyle) : "plain",
+    credit: raw.k !== 0,
+  };
+}
+
+/** A random but pleasant design: any gradient, font and style. */
+export function randomLook(random: () => number = Math.random): Pick<MakerShareState, "fontId" | "backgroundId" | "textStyle" | "position"> {
+  const pick = <T,>(items: readonly T[]) => items[Math.floor(random() * items.length) % items.length]!;
+  const gradients = MAKER_BACKGROUNDS.filter((bg) => bg.kind === "gradient");
+  return {
+    fontId: pick(MAKER_FONTS).id,
+    backgroundId: pick(gradients).id,
+    textStyle: pick(["plain", "plain", "card", "outline"] as const),
+    position: pick(POSITIONS),
+  };
 }

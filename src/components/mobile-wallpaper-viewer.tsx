@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Download, Share2, X } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { FavoriteButton } from "@/components/favorite-button";
+import { SaveToBoardButton } from "@/components/save-to-board";
 
 export function MobileWallpaperViewer({
   open,
@@ -8,7 +8,6 @@ export function MobileWallpaperViewer({
   alt,
   title,
   wallpaperId,
-  isFavorite,
   hasNext,
   hasPrevious,
   onBackToBrowse,
@@ -17,14 +16,12 @@ export function MobileWallpaperViewer({
   onPrevious,
   onDownload,
   onShare,
-  onFavoriteChange,
 }: {
   open: boolean;
   src: string;
   alt: string;
   title: string;
   wallpaperId: string;
-  isFavorite: boolean;
   hasNext: boolean;
   hasPrevious: boolean;
   onBackToBrowse: () => void;
@@ -33,7 +30,6 @@ export function MobileWallpaperViewer({
   onPrevious: () => void;
   onDownload: () => void;
   onShare: () => void;
-  onFavoriteChange: (next: boolean) => void;
 }) {
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
@@ -123,10 +119,9 @@ export function MobileWallpaperViewer({
         >
           <Share2 className="size-5" strokeWidth={1.75} />
         </button>
-        <FavoriteButton
+        <SaveToBoardButton
           wallpaperId={wallpaperId}
-          isFavorite={isFavorite}
-          onChange={onFavoriteChange}
+          loginNext={`/wallpaper/${wallpaperId}`}
           className="shrink-0 bg-black/40 text-white"
         />
         <button

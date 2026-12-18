@@ -5,7 +5,7 @@ import { isNavActive, navHref, type NavTarget, searchModeFor, siteSectionFor, wa
 const PAGES = {
   appHome: "/app",
   appExplore: "/app/explore",
-  appFavorites: "/app/favorites",
+  appFavorites: "/app/boards",
   catalogue: "/wallpapers",
   category: "/wallpapers/anime",
   wallpaper: "/wallpaper/neon-city",
@@ -50,18 +50,18 @@ test("Explore opens the same Explore page from every page", () => {
 });
 
 test("the other tabs always open their own page", () => {
-  const fixed: NavTarget[] = ["/pfps", "/app/favorites", "/app/profile", "/banners"];
+  const fixed: NavTarget[] = ["/pfps", "/app/boards", "/app/profile", "/banners"];
   for (const page of Object.values(PAGES)) {
     for (const target of fixed) assert.equal(navHref(page, target), target, `${target} from ${page}`);
   }
 });
 
 test("exactly the right tab is highlighted", () => {
-  const tabs: NavTarget[] = ["/app", "/app/explore", "/pfps", "/app/favorites", "/app/profile", "/banners"];
+  const tabs: NavTarget[] = ["/app", "/app/explore", "/pfps", "/app/boards", "/app/profile", "/banners"];
   const expected: Record<string, NavTarget | null> = {
     [PAGES.appHome]: "/app",
     [PAGES.appExplore]: "/app/explore",
-    [PAGES.appFavorites]: "/app/favorites",
+    [PAGES.appFavorites]: "/app/boards",
     [PAGES.catalogue]: "/app/explore",
     [PAGES.wallpaper]: "/app/explore",
     [PAGES.pfps]: "/pfps",
@@ -87,7 +87,7 @@ test("search searches the catalogue of the page you are on", () => {
 
 test("top-bar wallpaper search stays public outside the app", () => {
   assert.equal(wallpaperSearchTarget("/app"), "/app/explore");
-  assert.equal(wallpaperSearchTarget("/app/favorites"), "/app/explore");
+  assert.equal(wallpaperSearchTarget("/app/boards"), "/app/explore");
   assert.equal(wallpaperSearchTarget("/"), "/wallpapers");
   assert.equal(wallpaperSearchTarget("/wallpaper/moon-glow"), "/wallpapers");
   assert.equal(wallpaperSearchTarget("/faq"), "/wallpapers");

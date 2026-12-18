@@ -29,6 +29,7 @@ export async function cleanupAccountData(userId: string): Promise<void> {
   );
 
   const tables = [
+    "boards",
     "favorites",
     "downloads",
     "download_authorizations",

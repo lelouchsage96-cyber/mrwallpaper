@@ -1,17 +1,15 @@
 import { Link } from "@tanstack/react-router";
 import { Star } from "lucide-react";
-import { FavoriteButton } from "@/components/favorite-button";
+import { SaveToBoardButton } from "@/components/save-to-board";
 import { LazyImage } from "@/components/lazy";
 import { deviceBadge, isLandscape } from "@/lib/device";
-import { t } from "@/lib/i18n/en";
 import { cardSource, highQualityPreview } from "@/lib/wallpaper-card-media";
 import { wallpaperAlt } from "@/lib/seo";
 import type { WallpaperCard as Card } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-export function WallpaperCard({ wallpaper, onFavorite, priority, featureLabel, className }: {
+export function WallpaperCard({ wallpaper, priority, featureLabel, className }: {
   wallpaper: Card;
-  onFavorite?: (id: string, next: boolean) => void;
   priority?: boolean;
   featureLabel?: string;
   className?: string;
@@ -63,10 +61,9 @@ export function WallpaperCard({ wallpaper, onFavorite, priority, featureLabel, c
       ) : badge ? (
         <span className="pointer-events-none absolute left-2.5 top-2.5 rounded-full bg-bg/70 px-2.5 py-1 text-[11px] font-medium tracking-wide text-fg backdrop-blur-sm">{badge}</span>
       ) : null}
-      <FavoriteButton
+      <SaveToBoardButton
         wallpaperId={wallpaper.id}
-        isFavorite={wallpaper.isFavorite}
-        onChange={(next) => onFavorite?.(wallpaper.id, next)}
+        loginNext={`/wallpaper/${wallpaper.slug || wallpaper.id}`}
         className="absolute right-1.5 top-1.5 size-10 lg:opacity-70 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100"
       />
     </article>
