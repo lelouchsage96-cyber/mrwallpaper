@@ -73,6 +73,8 @@ import { Route as WallpapersIndexRouteImport } from './routes/wallpapers.index'
 import { Route as WallpapersSlugRouteImport } from './routes/wallpapers.$slug'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiMediaIdRouteImport } from './routes/api/media.$id'
+import { Route as AppBoardsIndexRouteImport } from './routes/app/boards.index'
+import { Route as AppBoardsIdRouteImport } from './routes/app/boards.$id'
 import { Route as OpsWallpaperEditIdRouteImport } from './routes/ops/wallpaper-edit.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -395,6 +397,16 @@ const ApiMediaIdRoute = ApiMediaIdRouteImport.update({
   path: '/api/media/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppBoardsIndexRoute = AppBoardsIndexRouteImport.update({
+  id: '/boards/',
+  path: '/boards/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBoardsIdRoute = AppBoardsIdRouteImport.update({
+  id: '/boards/$id',
+  path: '/boards/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 const OpsWallpaperEditIdRoute = OpsWallpaperEditIdRouteImport.update({
   id: '/wallpaper-edit/$id',
   path: '/wallpaper-edit/$id',
@@ -466,7 +478,9 @@ export interface FileRoutesByFullPath {
   '/wallpapers/': typeof WallpapersIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/media/$id': typeof ApiMediaIdRoute
+  '/app/boards/$id': typeof AppBoardsIdRoute
   '/ops/wallpaper-edit/$id': typeof OpsWallpaperEditIdRoute
+  '/app/boards/': typeof AppBoardsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -531,7 +545,9 @@ export interface FileRoutesByTo {
   '/wallpapers': typeof WallpapersIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/media/$id': typeof ApiMediaIdRoute
+  '/app/boards/$id': typeof AppBoardsIdRoute
   '/ops/wallpaper-edit/$id': typeof OpsWallpaperEditIdRoute
+  '/app/boards': typeof AppBoardsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -599,7 +615,9 @@ export interface FileRoutesById {
   '/wallpapers/': typeof WallpapersIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/media/$id': typeof ApiMediaIdRoute
+  '/app/boards/$id': typeof AppBoardsIdRoute
   '/ops/wallpaper-edit/$id': typeof OpsWallpaperEditIdRoute
+  '/app/boards/': typeof AppBoardsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -668,7 +686,9 @@ export interface FileRouteTypes {
     | '/wallpapers/'
     | '/api/auth/$'
     | '/api/media/$id'
+    | '/app/boards/$id'
     | '/ops/wallpaper-edit/$id'
+    | '/app/boards/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -733,7 +753,9 @@ export interface FileRouteTypes {
     | '/wallpapers'
     | '/api/auth/$'
     | '/api/media/$id'
+    | '/app/boards/$id'
     | '/ops/wallpaper-edit/$id'
+    | '/app/boards'
   id:
     | '__root__'
     | '/'
@@ -800,7 +822,9 @@ export interface FileRouteTypes {
     | '/wallpapers/'
     | '/api/auth/$'
     | '/api/media/$id'
+    | '/app/boards/$id'
     | '/ops/wallpaper-edit/$id'
+    | '/app/boards/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1295,6 +1319,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMediaIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/app/boards/': {
+      id: '/app/boards/'
+      path: '/boards'
+      fullPath: '/app/boards/'
+      preLoaderRoute: typeof AppBoardsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/boards/$id': {
+      id: '/app/boards/$id'
+      path: '/boards/$id'
+      fullPath: '/app/boards/$id'
+      preLoaderRoute: typeof AppBoardsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/ops/wallpaper-edit/$id': {
       id: '/ops/wallpaper-edit/$id'
       path: '/wallpaper-edit/$id'
@@ -1320,6 +1358,8 @@ interface AppRouteChildren {
   AppTasteRoute: typeof AppTasteRoute
   AppTrendingRoute: typeof AppTrendingRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppBoardsIdRoute: typeof AppBoardsIdRoute
+  AppBoardsIndexRoute: typeof AppBoardsIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -1337,6 +1377,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppTasteRoute: AppTasteRoute,
   AppTrendingRoute: AppTrendingRoute,
   AppIndexRoute: AppIndexRoute,
+  AppBoardsIdRoute: AppBoardsIdRoute,
+  AppBoardsIndexRoute: AppBoardsIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

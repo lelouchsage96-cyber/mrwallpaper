@@ -411,7 +411,7 @@ function ExplorePage() {
                 <p className="mt-1 text-xs text-muted">We loosened one part of your search so you still get useful results.</p>
               </div>
             ) : null}
-            <WallpaperGrid items={items} eager={4} features={trendingFeatures} onFavorite={(id, next) => setItems((prev) => prev.map((wallpaper) => wallpaper.id === id ? { ...wallpaper, isFavorite: next } : wallpaper))} />
+            <WallpaperGrid items={items} eager={4} features={trendingFeatures} />
             <InfiniteSentinel disabled={!hasMore || loading || refreshing || showingSuggestions} onLoad={() => load(false)} />
             {hasMore && !showingSuggestions && (loading || refreshing) ? <div className="mt-4"><WallpaperGridSkeleton count={2} /></div> : null}
           </>

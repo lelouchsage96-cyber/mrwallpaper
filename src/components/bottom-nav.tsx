@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Bell, ChevronLeft, ChevronRight, CircleUserRound, Compass, Heart, Home, PanelTop, User } from "lucide-react";
+import { Bell, Bookmark, ChevronLeft, ChevronRight, CircleUserRound, Compass, Home, PanelTop, User } from "lucide-react";
 import { useRef } from "react";
 import { DesktopSearch } from "@/components/smart-search";
 import { brand, HOME_PATH } from "@/lib/brand";
@@ -11,7 +11,7 @@ const items = [
   { to: "/app", label: t.nav.home, icon: Home, exact: true },
   { to: "/app/explore", label: t.nav.explore, icon: Compass },
   { to: "/pfps", label: "PFPs", icon: CircleUserRound },
-  { to: "/app/favorites", label: t.nav.favorites, icon: Heart },
+  { to: "/app/boards", label: t.nav.favorites, icon: Bookmark },
   { to: "/app/profile", label: t.nav.profile, icon: User },
 ] as const;
 
