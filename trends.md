@@ -1,6 +1,6 @@
-# Trend notes (updated 2026-12-18 18:45 NPT)
+# Trend notes (updated 2026-12-19 06:50 NPT)
 
-## Our own account (45 sent posts, 549 views, 9 likes; top 5 unchanged on 18 Dec evening)
+## Our own account (48 sent posts, 584 views, 9 likes; top 5 unchanged on 19 Dec morning)
 Top by likes, then views:
 1. blue-hour-snow (minimal night landscape, navy + pale snow, one star): 3 likes, 191 views
 2. eclipse (AMOLED, black + blue rim light): 2 likes, 125 views
@@ -16,6 +16,7 @@ faith text gets the likes among library posts. Bright/light designs and Y2K chro
 - r/Amoledbackgrounds hot: moonlit house on a hill, lone figure in fog, city at night - lone subject, moon, deep black.
 - Y2K holographic chrome still listed, AI-surreal floating landscapes, biophilic macro nature.
 
+- 19 Dec morning searches: nothing new (same 2026 trend lists; winter aesthetic, AMOLED minimal).
 - 18 Dec evening searches: nothing new (generic 2026 trend lists, AMOLED minimal still leads).
 - 18 Dec morning searches: nothing new; same calm/minimal, winter and AMOLED lone-subject picture.
 - 17 Dec searches: same picture - minimal/calm screens, cosy winter and Christmas-season palettes
@@ -24,10 +25,12 @@ faith text gets the likes among library posts. Bright/light designs and Y2K chro
 ## How we use it
 - Keep leaning on night landscapes with a single warm or moon light, deep navy, empty top third.
 - AMOLED: single glowing object on true black (eclipse, comet, candle).
-- Gradients: winterberry, glacier, sapphire used 18 Dec; champagne-sage-rose 19 Dec 07:00, AMOLED emerald 11:00, rose-gold 15:00. Next: dusk violet, peach-plum, icy mint on black.
+- Gradients: winterberry, glacier, sapphire used 18 Dec; champagne-sage-rose 19 Dec 07:00, AMOLED emerald 11:00, rose-gold 15:00. dusk violet 20 Dec 07:00. Next: peach-plum, icy mint on black, deep navy + silver.
 - Faith: own KJV verse design under a single star (Luke 2:14) on 18 Dec; watch whether it matches library faith likes.
 - 17 Dec posts still show 0-4 views (metrics lag ~1 day). Gradients (lavender, mint, coral) at 0-3 so far.
 - 18 Dec 21:00 ringed planet on black, 23:00 lighthouse at night: new lone-subject night ideas to test.
 - 19 Dec queue: misty pine ridges + crescent, wine glass ornament on black, own KJV Psalm 119:105 lamp path.
-- 18 Dec 07-17 posts still 0 views at 18:40 (metrics lag ~1 day).
+- 18 Dec: Luke 2:14 (15 views) and icy-lake moonrise (13) led the day; gradients 0 views again.
+- Week to 19 Dec: gradients 6 posts / 3 views; library 9 / 71; AMOLED 6 / 32. Gradients underperform so far.
+- 19-20 Dec additions: lit tent under Milky Way (desert, new setting), frosted fern on black (biophilic macro), dusk-violet gradient.
 - Quotes: own short lines in cream serif on deep seasonal colour, lots of empty space.
