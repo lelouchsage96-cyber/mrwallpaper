@@ -45,7 +45,7 @@ export function BannerGrid({ items, eager = 0 }: { items: WallpaperCard[]; eager
             </div>
             <div className="flex min-h-11 items-center justify-between gap-3 px-3.5 py-2">
               <p className="truncate text-sm font-medium text-fg">{banner.title}</p>
-              <p className="shrink-0 text-xs text-subtle">{banner.categoryName}</p>
+              <p className="shrink-0 text-xs text-muted">{banner.categoryName}</p>
             </div>
           </SoftLink>
         );
