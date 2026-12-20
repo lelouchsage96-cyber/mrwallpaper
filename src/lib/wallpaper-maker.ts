@@ -40,7 +40,7 @@ export const MAKER_FONTS: MakerFont[] = [
   { id: "gothic", label: "Gothic", family: '"Pirata One", Georgia, serif', weight: 400, scale: 1.2, lazyHref: `${GOOGLE_FONTS}Pirata+One` },
   { id: "spiked", label: "Spiked", family: '"Grenze Gotisch", Georgia, serif', weight: 800, upper: true, tracking: 0.01, scale: 1.08, lazyHref: `${GOOGLE_FONTS}Grenze+Gotisch:wght@800` },
   { id: "rounded", label: "Rounded", family: "Fredoka, Outfit, system-ui, sans-serif", weight: 700, upper: true, tracking: 0.02, scale: 0.92, lazyHref: `${GOOGLE_FONTS}Fredoka:wght@700` },
-  { id: "poster", label: "Poster", family: '"Barlow Semi Condensed", Outfit, system-ui, sans-serif', weight: 700, upper: true, tracking: 0.01, scale: 1.02, lazyHref: `${GOOGLE_FONTS}Barlow+Semi+Condensed:wght@700` },
+  { id: "poster", label: "Poster", family: '"Barlow Semi Condensed", Outfit, system-ui, sans-serif', weight: 700, upper: true, tracking: -0.01, scale: 1.02, lazyHref: `${GOOGLE_FONTS}Barlow+Semi+Condensed:wght@700` },
   { id: "retro", label: "Retro", family: 'Shrikhand, "Archivo Black", cursive', weight: 400, scale: 0.92, lazyHref: `${GOOGLE_FONTS}Shrikhand` },
 ];
 
@@ -444,8 +444,8 @@ export function drawWallpaper(
     if (first && last) {
       const firstWidth = ctx.measureText(first.line).width;
       const lastWidth = ctx.measureText(last.line).width;
-      drawSparkle(ctx, lineCenter(first.line) - firstWidth * 0.42, first.y - size * 0.55, size * 0.3);
-      drawSparkle(ctx, lineCenter(last.line) + lastWidth * 0.5 + size * 0.32, last.y - size * 0.42, size * 0.38);
+      drawSparkle(ctx, lineCenter(first.line) - firstWidth * 0.42, first.y - size * 0.55, size * 0.24);
+      drawSparkle(ctx, lineCenter(last.line) + lastWidth * 0.5 + size * 0.32, last.y - size * 0.42, size * 0.3);
     }
   } else {
     for (const { line, y: lineY } of placed) {
@@ -594,7 +594,7 @@ function drawFoldBlock(ctx: Ctx, placed: PlacedLine[], x: number, size: number, 
   for (const { line, y } of placed) ctx.fillText(line, x, y);
   ctx.restore();
 
-  const shade = isLight(ink) ? "rgba(0,0,0,0.78)" : "rgba(255,255,255,0.6)";
+  const shade = isLight(ink) ? "rgba(0,0,0,0.9)" : "rgba(255,255,255,0.7)";
   const far = 10000;
   const pad = Math.ceil(size * 0.6);
   const boxH = Math.ceil(size * 1.8);
@@ -627,8 +627,8 @@ function drawFoldBlock(ctx: Ctx, placed: PlacedLine[], x: number, size: number, 
       // The letter before casts its shadow only onto this letter.
       pctx.globalCompositeOperation = "source-atop";
       pctx.shadowColor = shade;
-      pctx.shadowBlur = size * 0.16;
-      pctx.shadowOffsetX = far + size * 0.07;
+      pctx.shadowBlur = size * 0.2;
+      pctx.shadowOffsetX = far + size * 0.24;
       pctx.fillStyle = "#000";
       pctx.fillText(chars[i - 1]!, pad + (starts[i - 1]! - starts[i]!) - far, boxH / 2);
       ctx.drawImage(piece, left + starts[i]! - pad, y - boxH / 2);
