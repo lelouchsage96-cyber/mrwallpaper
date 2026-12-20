@@ -8,10 +8,12 @@ import { wallpaperAlt } from "@/lib/seo";
 import type { WallpaperCard as Card } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-export function WallpaperCard({ wallpaper, priority, featureLabel, className, aspectClass }: {
+export function WallpaperCard({ wallpaper, priority, featureLabel, tag, className, aspectClass }: {
   wallpaper: Card;
   priority?: boolean;
   featureLabel?: string;
+  /** A small corner label such as "New", shown when there is no feature label. */
+  tag?: string;
   className?: string;
   /** Fixed tile shape for grids that hold one shape only (tablet browsing). */
   aspectClass?: string;
@@ -60,6 +62,8 @@ export function WallpaperCard({ wallpaper, priority, featureLabel, className, as
           <Star className="size-3 shrink-0" fill="currentColor" strokeWidth={1.7} />
           <span className="truncate">{featureLabel}</span>
         </span>
+      ) : tag ? (
+        <span className="pointer-events-none absolute left-2.5 top-2.5 rounded-full bg-brand px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white shadow-sm">{tag}</span>
       ) : badge ? (
         <span className="pointer-events-none absolute left-2.5 top-2.5 rounded-full bg-bg/70 px-2.5 py-1 text-[11px] font-medium tracking-wide text-fg backdrop-blur-sm">{badge}</span>
       ) : null}

@@ -21,6 +21,7 @@ import { readRecentlyViewed } from "@/lib/recently-viewed";
 import { cn } from "@/lib/utils";
 import { MakerPromoTile } from "@/components/maker-promo";
 import { MwLockup } from "@/components/mw-mark";
+import { FilterChipGrid, HomeShelves, ShortcutRow, useNewTags } from "@/components/phone-home";
 
 const APP_HOME_TITLE = "Free HD & 4K Wallpapers for Phone & Tablet | MrWallpaper";
 const APP_HOME_DESCRIPTION = "Download free HD and 4K wallpapers for iPhone, Android, iPad and tablets. Explore aesthetic, motivational, Bible verse, anime, dark and more wallpapers.";
@@ -91,6 +92,7 @@ function HomePage() {
   }, [data]);
 
   const homeDisplay = useMemo(() => data ? buildHomeDisplay(data) : { forYou: [], fresh: [], tablet: [] }, [data]);
+  const newTags = useNewTags(data?.fresh ?? []);
 
 
 
@@ -130,7 +132,7 @@ function HomePage() {
         </div>
       </div>
 
-      <header className="mb-7 flex items-center justify-between gap-3 lg:hidden">
+      <header className="mb-5 flex items-center justify-between gap-3 lg:hidden">
         <div>
           <p className="text-xs tracking-[0.22em] text-muted uppercase">{brand.tagline}</p>
           <h1 className="mt-2 text-fg">
@@ -151,20 +153,30 @@ function HomePage() {
 
       <MobileSearchOverlay open={searchOpen} onOpenChange={setSearchOpen} />
 
+      <ShortcutRow />
+
       {!data ? (
         <div className="space-y-8"><Skeleton className="aspect-[4/5] w-full rounded-[24px] lg:hidden" /><WallpaperGridSkeleton /></div>
       ) : (
         <div className="space-y-11 lg:space-y-14 xl:space-y-16">
+          <FilterChipGrid
+            forYou={homeDisplay.forYou}
+            fresh={homeDisplay.fresh}
+            trending={data.trending}
+            feature={data.wotd ? { id: data.wotd.id, label: "Wallpaper of the Day" } : undefined}
+            newTags={newTags}
+          />
+
           {homeDisplay.forYou.length > 0 ? (
-            <section><SectionHeader title={t.home.forYou} meta="Refreshes daily" /><WallpaperGrid items={homeDisplay.forYou} eager={4} mobileLimit={8} /></section>
+            <section>
+              <SectionHeader title={t.home.fresh} to="/app/explore" search={{ sort: "latest" }} />
+              <WallpaperGrid items={homeDisplay.fresh} eager={0} mobileLimit={8} feature={data.wotd ? { id: data.wotd.id, label: "Wallpaper of the Day" } : undefined} tags={newTags} />
+            </section>
           ) : null}
 
-          <section>
-            <SectionHeader title={t.home.fresh} to="/app/explore" search={{ sort: "latest" }} />
-            <WallpaperGrid items={homeDisplay.fresh} eager={2} mobileLimit={8} feature={data.wotd ? { id: data.wotd.id, label: "Wallpaper of the Day" } : undefined} />
-          </section>
-
           <MakerPromoTile />
+
+          <HomeShelves />
 
           {recentlyViewed.length > 0 ? (
             <section>
@@ -172,6 +184,7 @@ function HomePage() {
               <WallpaperGrid
                 items={recentlyViewed}
                 mobileLimit={6}
+                tags={newTags}
               />
             </section>
           ) : null}

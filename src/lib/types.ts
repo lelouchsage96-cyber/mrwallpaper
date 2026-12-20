@@ -327,3 +327,18 @@ export type OpsSubmissionRow = {
   aiGenerated: boolean;
 };
 
+
+/** A wallpaper with a profile picture and a TikTok banner that match it. */
+export type MatchingSet = {
+  wallpaper: WallpaperCard;
+  pfp: WallpaperCard;
+  banner: WallpaperCard;
+};
+
+/** Phone home extras: sideways shelves and matching sets. */
+export type PhoneShelves = {
+  animePfps: WallpaperCard[];
+  aestheticPfps: WallpaperCard[];
+  darkBanners: WallpaperCard[];
+  sets: MatchingSet[];
+};

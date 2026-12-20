@@ -45,7 +45,10 @@ import type {
   ExploreMeta,
   FeatureFlags,
   HomePayload,
+  MatchingSet,
+  PhoneShelves,
   WallpaperCard,
+  WallpaperDetail,
 } from "@/lib/types";
 
 function parseJson<T>(value: unknown, fallback: T): T {
@@ -330,6 +333,80 @@ export const getHomeFeed = createServerFn({ method: "GET" })
     return context.userId ? run() : cachedPublicRead(`home:${JSON.stringify(data ?? {})}`, PUBLIC_READ_TTL_MS, run);
 
   });
+
+/**
+ * Sideways shelves for the phone home: a few PFP and banner rows, and
+ * "matching sets" (a trending wallpaper with a profile picture and a banner
+ * that share its tags). Public, so it is cached like the other catalogue reads.
+ * Every part degrades to empty on its own, and the home hides an empty shelf.
+ */
+export const getPhoneShelves = createServerFn({ method: "GET" })
+  .middleware([publicServerFnCache(PUBLIC_EDGE_CACHE)])
+  .handler(async (): Promise<PhoneShelves> => cachedPublicRead("phone-shelves", PUBLIC_READ_TTL_MS, async () => {
+    const none: WallpaperCard[] = [];
+    const [pfpCategories, bannerCategories] = await Promise.all([
+      settle("shelves:pfp-cats", fetchPfpCategories("pfp"), [] as Category[]),
+      settle("shelves:banner-cats", fetchPfpCategories("banner"), [] as Category[]),
+    ]);
+    const shelf = (categories: Category[], slug: string, kind: "pfp" | "banner") => {
+      const categoryId = categories.find((c) => c.slug === slug)?.id;
+      if (!categoryId) return Promise.resolve(none);
+      return settle(
+        `shelves:${kind}:${slug}`,
+        searchPfpCards(null, { order: "trending", limit: 10, categoryId, kind }).then((r) => r.items),
+        none,
+      );
+    };
+    const [animePfps, aestheticPfps, darkBanners, sets] = await Promise.all([
+      shelf(pfpCategories, "anime", "pfp"),
+      shelf(pfpCategories, "aesthetic", "pfp"),
+      shelf(bannerCategories, "dark", "banner"),
+      settle("shelves:sets", fetchMatchingSets(4), [] as MatchingSet[]),
+    ]);
+    return { animePfps, aestheticPfps, darkBanners, sets };
+  }));
+
+async function fetchMatchingSets(limit: number): Promise<MatchingSet[]> {
+  const candidates = await fetchCardList(null, { order: "trending", limit: 12, device: "phone" });
+  if (candidates.length === 0) return [];
+  const sql = await getSql();
+  const tagRows = await sql.query<{ wallpaper_id: string; names: string[] }>(
+    `select wt.wallpaper_id, array_agg(t.name) as names
+     from wallpaper_tags wt join tags t on t.id = wt.tag_id
+     where wt.wallpaper_id = any($1::text[])
+     group by wt.wallpaper_id`,
+    [candidates.map((c) => c.id)],
+  );
+  const tagsById = new Map(tagRows.map((row) => [String(row.wallpaper_id), row.names ?? []] as const));
+  const found = await Promise.all(
+    candidates.map(async (card) => {
+      // Only the fields the matcher reads: id, tags and category.
+      const source = { ...card, tags: tagsById.get(card.id) ?? [] } as unknown as WallpaperDetail;
+      const [pfps, banners] = await Promise.all([
+        fetchMatchingKindCards(source, "pfp", 3).catch(() => none()),
+        fetchMatchingKindCards(source, "banner", 3).catch(() => none()),
+      ]);
+      return { card, pfps, banners };
+    }),
+  );
+  const usedPfps = new Set<string>();
+  const usedBanners = new Set<string>();
+  const sets: MatchingSet[] = [];
+  for (const { card, pfps, banners } of found) {
+    if (sets.length >= limit) break;
+    const pfp = pfps.find((p) => !usedPfps.has(p.id));
+    const banner = banners.find((b) => !usedBanners.has(b.id));
+    if (!pfp || !banner) continue;
+    usedPfps.add(pfp.id);
+    usedBanners.add(banner.id);
+    sets.push({ wallpaper: card, pfp, banner });
+  }
+  return sets;
+}
+
+function none(): WallpaperCard[] {
+  return [];
+}
 
 export const getAppConfig = createServerFn({ method: "GET" })
   .middleware([publicServerFnCache(SETTINGS_EDGE_CACHE)])

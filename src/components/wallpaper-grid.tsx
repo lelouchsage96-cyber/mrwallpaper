@@ -10,12 +10,15 @@ export function WallpaperGrid({
   feature,
   features,
   mobileLimit,
+  tags,
 }: {
   items: Card[];
   eager?: number;
   feature?: { id: string; label: string };
   features?: Array<{ id: string; label: string }>;
   mobileLimit?: number;
+  /** Corner labels by wallpaper id, such as "New". */
+  tags?: Map<string, string>;
 }) {
   const featureLabels = new Map<string, string>((features ?? []).map((item) => [item.id, item.label] as const));
   if (feature) featureLabels.set(feature.id, feature.label);
@@ -28,6 +31,7 @@ export function WallpaperGrid({
           wallpaper={w}
           priority={i < eager}
           featureLabel={featureLabels.get(w.id)}
+          tag={tags?.get(w.id)}
           className={mobileLimit !== undefined && i >= mobileLimit ? "hidden lg:block" : undefined}
         />
       ))}

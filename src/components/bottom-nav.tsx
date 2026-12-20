@@ -1,7 +1,8 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Bell, Bookmark, ChevronLeft, ChevronRight, CircleUserRound, Compass, Home, PanelTop, User } from "lucide-react";
+import { Bell, Bookmark, ChevronLeft, ChevronRight, CircleUserRound, Compass, Home, PanelTop, Sparkles, User } from "lucide-react";
 import { useRef } from "react";
 import { MwLockup } from "@/components/mw-mark";
+import { SoftLink } from "@/components/soft-link";
 import { DesktopSearch } from "@/components/smart-search";
 import { brand, HOME_PATH } from "@/lib/brand";
 import { t } from "@/lib/i18n/en";
@@ -167,40 +168,53 @@ export function DesktopNav() {
 
 export function BottomNav() {
   const pathname = useActivePath();
+  // The maker has its own Download bar, so the shortcut to it stays off there.
+  const showMakeButton = !pathname.startsWith("/create");
 
   return (
-    <nav
-      aria-label="Main"
-      className="mw-glass mw-glass-nav fixed inset-x-0 bottom-0 z-40 lg:hidden"
-    >
-      <ul className="mx-auto grid max-w-lg grid-cols-5 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1">
-        {items.map((item) => {
-          const active = isNavActive(pathname, item.to);
-          const Icon = item.icon;
-          return (
-            <li key={item.to}>
-              <Link
-                to={navHref(pathname, item.to)}
-                activeOptions={{ exact: "exact" in item && item.exact }}
-                aria-current={active ? "page" : undefined}
-                className="flex min-h-12 flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
-              >
-                <span
-                  className={cn(
-                    "grid h-7 min-w-12 place-items-center rounded-full transition-[background-color,color,box-shadow] duration-150 ease-out",
-                    active
-                      ? "bg-brand/15 text-fg ring-1 ring-brand/35"
-                      : "text-muted",
-                  )}
+    <>
+      {showMakeButton ? (
+        <SoftLink
+          href="/create?from=fab"
+          aria-label="Make your own wallpaper, PFP or banner"
+          className="mw-fab fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 grid size-13 place-items-center rounded-full bg-brand text-white shadow-[0_10px_28px_-6px_rgb(139_92_246_/_0.7)] ring-1 ring-white/20 transition-transform duration-150 ease-out active:scale-90 lg:hidden"
+        >
+          <Sparkles className="size-5.5" strokeWidth={2} />
+        </SoftLink>
+      ) : null}
+      <nav
+        aria-label="Main"
+        className="mw-glass mw-glass-pill fixed inset-x-3 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-[26px] lg:hidden"
+      >
+        <ul className="grid grid-cols-5 px-1 py-1">
+          {items.map((item) => {
+            const active = isNavActive(pathname, item.to);
+            const Icon = item.icon;
+            return (
+              <li key={item.to}>
+                <Link
+                  to={navHref(pathname, item.to)}
+                  activeOptions={{ exact: "exact" in item && item.exact }}
+                  aria-current={active ? "page" : undefined}
+                  className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[20px] text-[11px] font-medium transition-transform duration-150 ease-out active:scale-95"
                 >
-                  <Icon className="size-5" strokeWidth={active ? 2 : 1.7} />
-                </span>
-                <span className={active ? "text-fg" : "text-muted"}>{item.label}</span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+                  <span
+                    className={cn(
+                      "grid h-7 min-w-12 place-items-center rounded-full transition-[background-color,color,box-shadow] duration-150 ease-out",
+                      active
+                        ? "bg-brand/15 text-fg ring-1 ring-brand/35"
+                        : "text-muted",
+                    )}
+                  >
+                    <Icon className="size-5" strokeWidth={active ? 2 : 1.7} />
+                  </span>
+                  <span className={active ? "text-fg" : "text-muted"}>{item.label}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </>
   );
 }
