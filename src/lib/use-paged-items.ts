@@ -46,6 +46,8 @@ export function usePagedItems<T extends { id: string }>({
   const [loadedPage, setLoadedPage] = useState(restored ? restored.saved.page : page);
   const [more, setMore] = useState(restored ? restored.saved.hasMore : hasMore);
   const skipReset = useRef(Boolean(restored));
+  const loadedRef = useRef(loaded);
+  loadedRef.current = loaded;
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const generation = useRef(0);
@@ -58,6 +60,9 @@ export function usePagedItems<T extends { id: string }>({
       skipReset.current = false;
       return;
     }
+    // The same first page again (the route refreshed its data when you came
+    // back): keep the pages already loaded below it.
+    if (loadedRef.current.length > items.length && items.every((item, i) => loadedRef.current[i]?.id === item.id)) return;
     generation.current += 1;
     busy.current = false;
     setLoaded(items);
