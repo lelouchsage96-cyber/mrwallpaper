@@ -210,7 +210,7 @@ function PfpDetailPage() {
         </section>
 
         <aside className="lg:sticky lg:top-6">
-          <p className="text-xs font-medium tracking-[0.18em] text-subtle uppercase">Profile picture</p>
+          <p className="text-xs font-medium tracking-[0.18em] text-muted uppercase">Profile picture</p>
           <h1 className="mt-2 font-display text-3xl leading-tight text-fg lg:text-4xl">{pfp.title}</h1>
           <SoftLink
             href={pfpCategoryPath(pfp.categorySlug)}
@@ -287,7 +287,7 @@ function PfpDetailPage() {
         <section className="mt-14 border-t border-border px-4 pt-8 lg:px-6">
           <div className="mb-4 flex items-end justify-between gap-3">
             <div>
-              <p className="text-xs font-medium tracking-[0.18em] text-subtle uppercase">More like this</p>
+              <p className="text-xs font-medium tracking-[0.18em] text-muted uppercase">More like this</p>
               <h2 className="mt-1 font-display text-2xl text-fg lg:text-3xl">Related PFPs</h2>
             </div>
             <SoftLink href={pfpCategoryPath(pfp.categorySlug)} className="inline-flex min-h-11 items-center text-sm text-muted hover:text-fg">

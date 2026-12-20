@@ -189,7 +189,7 @@ function HubPage() {
       {page === 1 && editorial ? (
         <section className="mt-14 border-t border-border pt-8" aria-labelledby="category-guide-title">
           <div className="max-w-3xl">
-            <p className="text-xs font-medium tracking-[0.18em] text-subtle uppercase">Collection guide</p>
+            <p className="text-xs font-medium tracking-[0.18em] text-muted uppercase">Collection guide</p>
             <h2 id="category-guide-title" className="mt-2 font-display text-3xl text-fg">
               About {name} wallpapers
             </h2>
@@ -201,7 +201,7 @@ function HubPage() {
           </div>
 
           <nav className="mt-6" aria-label={`Related ${name} wallpaper collections`}>
-            <p className="text-xs font-medium tracking-[0.18em] text-subtle uppercase">Related collections</p>
+            <p className="text-xs font-medium tracking-[0.18em] text-muted uppercase">Related collections</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {editorial.related.map((item) => (
                 <a

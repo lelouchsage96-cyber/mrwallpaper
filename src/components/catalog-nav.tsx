@@ -98,7 +98,7 @@ export function CatalogNav({
         {tags.length > 0 ? (
           <div className="min-w-0 lg:flex lg:flex-1 lg:items-center lg:gap-3">
             {tagsLabel ? (
-              <p className="mb-2 shrink-0 text-xs font-medium tracking-[0.18em] text-subtle uppercase lg:mb-0">
+              <p className="mb-2 shrink-0 text-xs font-medium tracking-[0.18em] text-muted uppercase lg:mb-0">
                 {tagsLabel}
               </p>
             ) : null}

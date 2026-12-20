@@ -327,7 +327,7 @@ function HomePage() {
       {recent.length > 0 ? (
         <section className="mt-12" aria-labelledby="continue-browsing-title">
           <div className="mb-4">
-            <p className="text-xs font-medium tracking-[0.18em] text-subtle uppercase">Welcome back</p>
+            <p className="text-xs font-medium tracking-[0.18em] text-muted uppercase">Welcome back</p>
             <h2 id="continue-browsing-title" className="mt-1 font-display text-3xl text-fg">Continue browsing</h2>
           </div>
           <WallpaperGrid items={recent} />
@@ -519,7 +519,7 @@ function SectionHeading({
   return (
     <div className="mb-4 flex items-end justify-between gap-3">
       <div className="min-w-0">
-        <p className="mw-sparkle text-xs font-medium tracking-[0.18em] text-subtle uppercase">{eyebrow}</p>
+        <p className="mw-sparkle text-xs font-medium tracking-[0.18em] text-muted uppercase">{eyebrow}</p>
         <h2 id={id} className="mt-1 flex items-center gap-2 font-display text-3xl text-fg">
           {Icon ? <Icon className="size-5 shrink-0 text-muted" aria-hidden="true" /> : null}
           {title}

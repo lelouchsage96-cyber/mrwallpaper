@@ -33,7 +33,7 @@ export function ColourRow({
   return (
     <div className={cn("min-w-0", className)}>
       {label ? (
-        <p className={cn("mb-2 text-xs font-medium tracking-[0.18em] text-subtle uppercase", labelClassName)}>{label}</p>
+        <p className={cn("mb-2 text-xs font-medium tracking-[0.18em] text-muted uppercase", labelClassName)}>{label}</p>
       ) : null}
       <nav
         aria-label={ariaLabel}

@@ -506,7 +506,7 @@ function CreatePage() {
       <DesktopNav />
       <main className="mx-auto max-w-6xl px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:px-6 lg:pb-20 lg:pt-5">
         <div className="max-w-2xl lg:mt-6">
-          <p className="hidden text-xs font-medium tracking-[0.18em] text-subtle uppercase lg:block">Maker</p>
+          <p className="hidden text-xs font-medium tracking-[0.18em] text-muted uppercase lg:block">Maker</p>
           <h1 className="font-display text-3xl text-fg lg:mt-2 lg:text-5xl">Make your own {format === "banner" ? "TikTok banner" : what}</h1>
           <p className="mt-2 text-sm text-muted sm:text-base">
             Wallpapers, profile pictures and TikTok banners with your own words. Free, private and made right on your
