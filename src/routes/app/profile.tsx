@@ -1,5 +1,29 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
+import {
+  AtSign,
+  Bell,
+  BookOpen,
+  Bookmark,
+  ChevronRight,
+  Download,
+  FileText,
+  Flag,
+  Globe,
+  Info,
+  Instagram,
+  LogOut,
+  Mail,
+  MessageSquare,
+  Music2,
+  Palette,
+  Pin,
+  Share2,
+  ShieldCheck,
+  Sparkles,
+  Upload,
+  type LucideIcon,
+} from "lucide-react";
+import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { authClient, signOut } from "@/lib/auth/client";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
@@ -64,192 +88,207 @@ function ProfilePage() {
   ];
 
   const legalRows = [
-    { to: "/legal/privacy", label: t.profile.privacy },
-    { to: "/legal/terms", label: t.profile.terms },
-    { to: "/legal/copyright", label: t.profile.copyright },
-    { to: "/legal/guidelines", label: t.profile.guidelines },
+    { slug: "privacy", label: t.profile.privacy, icon: ShieldCheck },
+    { slug: "terms", label: t.profile.terms, icon: FileText },
+    { slug: "copyright", label: t.profile.copyright, icon: Flag },
+    { slug: "guidelines", label: t.profile.guidelines, icon: BookOpen },
   ] as const;
+
+  const socialRows = [
+    { href: brand.social.instagram, label: "Instagram", icon: Instagram },
+    { href: brand.social.tiktok, label: "TikTok", icon: Music2 },
+    { href: brand.social.pinterest, label: "Pinterest", icon: Pin },
+    { href: brand.social.x, label: "X", icon: AtSign },
+  ] as const;
+
+  const shareSite = async () => {
+    const data = { title: brand.name, text: brand.positioning, url: brand.shareBaseUrl };
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share(data);
+        return;
+      }
+      await navigator.clipboard.writeText(brand.shareBaseUrl);
+      showActionToast("Link copied");
+    } catch {
+      // The person closed the share sheet; nothing to do.
+    }
+  };
 
   return (
     <div className="mx-auto max-w-2xl px-4 pb-8 pt-5 lg:px-0 lg:pt-6">
       <h1 className="font-display text-3xl text-fg lg:hidden">{t.profile.title}</h1>
 
-      <section className="mt-6 rounded-[20px] bg-elevated p-5 lg:mt-0">
+      <section className="mt-5 overflow-hidden rounded-[22px] bg-elevated p-5 ring-1 ring-border lg:mt-0">
         {isPending || sessionRechecking ? (
-          <div className="h-16 animate-pulse rounded-[12px] bg-surface" />
+          <div className="h-14 animate-pulse rounded-[12px] bg-surface" />
         ) : user ? (
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="grid size-11 shrink-0 place-items-center rounded-full bg-surface text-sm font-medium">
-                {(user.displayName ?? user.primaryEmail ?? "M").charAt(0).toUpperCase()}
-              </span>
-              <div className="min-w-0">
-                <p className="truncate font-medium text-fg">{user.displayName ?? t.profile.guest}</p>
-                <p className="truncate text-sm text-muted">{user.primaryEmail}</p>
-              </div>
+          <div className="flex min-w-0 items-center gap-3.5">
+            <span className="grid size-14 shrink-0 place-items-center rounded-full bg-brand/15 text-lg font-semibold text-fg ring-2 ring-brand/40">
+              {(user.displayName ?? user.primaryEmail ?? "M").charAt(0).toUpperCase()}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-lg font-medium text-fg">{user.displayName ?? t.profile.guest}</p>
+              <p className="truncate text-sm text-muted">{user.primaryEmail}</p>
             </div>
           </div>
         ) : (
-          <div>
-            <p className="font-medium text-fg">{t.profile.guest}</p>
-            <p className="mt-1 text-sm text-muted">{t.profile.guestHint}</p>
-            <Button className="mt-4" onClick={() => navigate({ to: "/login", search: { next: "/app/profile" } })}>
-              {t.auth.signIn}
-            </Button>
+          <div className="flex items-center gap-3.5">
+            <MwMark className="size-14 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <p className="font-medium text-fg">{t.profile.guest}</p>
+              <p className="mt-0.5 text-sm leading-snug text-muted">{t.profile.guestHint}</p>
+            </div>
           </div>
         )}
-      </section>
-
-      <section className="mt-8">
-        <h2 className="font-display text-xl text-fg">{t.profile.appearance}</h2>
-        <div className="mt-3 grid grid-cols-3 gap-2">
-          {themes.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => setTheme(opt.id)}
-              className={cn(
-                "h-11 rounded-[12px] text-sm",
-                theme === opt.id ? "bg-fg text-bg" : "bg-elevated text-muted",
-              )}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className="mt-8 space-y-2">
-        <h2 className="font-display text-xl text-fg">{t.profile.settings}</h2>
-        {user ? (
-          <Link
-            to="/submit"
-            className="flex items-center justify-between rounded-xl bg-elevated px-4 py-4"
-          >
-            <span>
-              <span className="block text-sm font-medium text-fg">Submit a wallpaper</span>
-              <span className="text-xs text-muted">Share a wallpaper for manual review and free publication.</span>
-            </span>
-            <ChevronRight className="size-4 shrink-0 text-subtle" />
-          </Link>
+        {!isPending && !sessionRechecking && !user ? (
+          <Button className="mt-4 w-full" onClick={() => navigate({ to: "/login", search: { next: "/app/profile" } })}>
+            {t.auth.signIn}
+          </Button>
         ) : null}
-        {/* The maker needs no account, so guests see this row too. */}
-        <Link
-          to="/create"
-          search={{ from: "profile" }}
-          className="flex items-center justify-between rounded-xl bg-elevated px-4 py-4"
-        >
-          <span>
-            <span className="block text-sm font-medium text-fg">Make your own wallpaper</span>
-            <span className="mt-0.5 block text-xs leading-snug text-muted">Put a Bible verse, a quote or your name on a background or your own photo.</span>
-          </span>
-          <ChevronRight className="size-4 shrink-0 text-subtle" />
-        </Link>
-        {user ? (
-          <>
-            <Link
-              to="/app/taste"
-              className="flex items-center justify-between rounded-xl bg-elevated px-4 py-4"
-            >
-              <span>
-                <span className="block text-sm font-medium text-fg">{t.profile.taste}</span>
-                <span className="text-xs text-muted">{t.profile.tasteHint}</span>
-              </span>
-              <ChevronRight className="size-4 shrink-0 text-subtle" />
+      </section>
+
+      <nav aria-label="Your stuff" className="mt-4 grid grid-cols-4 gap-2">
+        <QuickTile to="/app/boards" icon={Bookmark} label="Saved" />
+        <QuickTile to="/app/downloads" icon={Download} label="Downloads" />
+        <QuickTile to="/create" search={{ from: "profile" }} icon={Sparkles} label="Make" accent />
+        <QuickTile to="/request" icon={MessageSquare} label="Request" />
+      </nav>
+
+      {user && downloads.length > 0 ? (
+        <section className="mt-7">
+          <div className="mb-2.5 flex items-end justify-between px-1">
+            <h2 className="text-sm font-medium text-muted">Recent downloads</h2>
+            <Link to="/app/downloads" className="text-sm text-muted hover:text-fg" aria-label="See all downloads">
+              {t.profile.seeHistory}
             </Link>
+          </div>
+          <DownloadHistoryList items={downloads.slice(0, 3)} />
+        </section>
+      ) : null}
+
+      <SettingsGroup title={t.profile.appearance}>
+        <div className="p-2">
+          <div role="radiogroup" aria-label="Theme" className="grid grid-cols-3 gap-1 rounded-[14px] bg-surface p-1">
+            {themes.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                role="radio"
+                aria-checked={theme === opt.id}
+                onClick={() => setTheme(opt.id)}
+                className={cn(
+                  "h-10 rounded-[11px] text-sm transition-colors",
+                  theme === opt.id ? "bg-fg text-bg" : "text-muted hover:text-fg",
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </SettingsGroup>
+
+      {user ? (
+        <SettingsGroup title="General">
+          <li>
             <button
               type="button"
+              role="switch"
+              aria-checked={notifyOn}
               onClick={async () => {
                 const next = !notifyOn;
                 setNotifyOn(next);
-                await updateNotificationPref({ data: { on: next } });
+                try {
+                  await updateNotificationPref({ data: { on: next } });
+                } catch {
+                  setNotifyOn(!next);
+                }
               }}
-              className="flex min-h-12 w-full items-center justify-between rounded-xl bg-elevated px-4 text-left"
+              className="flex min-h-14 w-full items-center gap-3 px-4 text-left"
             >
-              <span className="text-sm text-fg">{t.profile.notificationsOn}</span>
+              <RowIcon icon={Bell} />
+              <span className="min-w-0 flex-1 text-sm text-fg">{t.profile.notificationsOn}</span>
               <span
+                aria-hidden
                 className={cn(
-                  "grid h-7 w-12 place-items-center rounded-full text-xs font-medium",
-                  notifyOn ? "bg-fg text-bg" : "bg-surface text-muted",
+                  "relative h-7 w-12 shrink-0 rounded-full transition-colors",
+                  notifyOn ? "bg-brand" : "bg-surface ring-1 ring-border",
                 )}
               >
-                {notifyOn ? t.ops.on : t.ops.off}
+                <span
+                  className={cn(
+                    "absolute top-1 size-5 rounded-full bg-white shadow transition-[left]",
+                    notifyOn ? "left-6" : "left-1",
+                  )}
+                />
               </span>
             </button>
-          </>
-        ) : null}
-      </section>
+          </li>
+          <SettingsRow to="/app/taste" icon={Palette} label={t.profile.taste} hint={t.profile.tasteHint} />
+          <SettingsRow to="/submit" icon={Upload} label="Submit a wallpaper" hint="Free publication after a quick review." />
+        </SettingsGroup>
+      ) : null}
+
+      <SettingsGroup title="Help & feedback">
+        <SettingsRow to="/request" search={{ type: "request" }} icon={MessageSquare} label="Request a wallpaper" hint="Tell us what to make next." />
+        <SettingsRow to="/request" search={{ type: "feedback" }} icon={Mail} label="Send feedback" />
+        <SettingsRow to="/app/faq" icon={Info} label="Questions and answers" />
+        <li>
+          <button type="button" onClick={() => void shareSite()} className="flex min-h-14 w-full items-center gap-3 px-4 text-left">
+            <RowIcon icon={Share2} />
+            <span className="min-w-0 flex-1 text-sm text-fg">Share {brand.name}</span>
+            <ChevronRight className="size-4 shrink-0 text-subtle" aria-hidden />
+          </button>
+        </li>
+      </SettingsGroup>
+
+      <SettingsGroup title="Follow us">
+        {socialRows.map((row) => (
+          <li key={row.label}>
+            <a href={row.href} target="_blank" rel="noopener noreferrer" className="flex min-h-14 items-center gap-3 px-4">
+              <RowIcon icon={row.icon} />
+              <span className="min-w-0 flex-1 text-sm text-fg">{row.label}</span>
+              <ChevronRight className="size-4 shrink-0 text-subtle" aria-hidden />
+            </a>
+          </li>
+        ))}
+      </SettingsGroup>
 
       {user && showOps ? (
-        <section className="mt-8">
-          <Link
-            to="/ops"
-            className="flex items-center gap-3 rounded-xl bg-elevated p-4"
-          >
+        <section className="mt-7">
+          <Link to="/ops" className="flex items-center gap-3 rounded-[18px] bg-elevated p-4 ring-1 ring-border">
             <MwMark className="size-10 shrink-0" />
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-medium text-fg">{t.profile.ops}</span>
               <span className="text-xs text-muted">{t.profile.opsHint}</span>
             </span>
-            <ChevronRight className="size-4 shrink-0 text-subtle" />
+            <ChevronRight className="size-4 shrink-0 text-subtle" aria-hidden />
           </Link>
         </section>
       ) : null}
 
-      {user ? (
-        <section className="mt-8">
-          <div className="mb-3 flex items-end justify-between">
-            <h2 className="font-display text-xl text-fg">{t.profile.downloads}</h2>
-            <Link to="/app/downloads" className="text-sm text-muted hover:text-fg">
-              {t.profile.seeHistory}
+      <SettingsGroup title="About">
+        <SettingsRow to="/about" icon={Globe} label={`About ${brand.name}`} />
+        {legalRows.map((row) => (
+          <li key={row.slug}>
+            <Link to="/legal/$slug" params={{ slug: row.slug }} className="flex min-h-14 items-center gap-3 px-4">
+              <RowIcon icon={row.icon} />
+              <span className="min-w-0 flex-1 text-sm text-fg">{row.label}</span>
+              <ChevronRight className="size-4 shrink-0 text-subtle" aria-hidden />
             </Link>
-          </div>
-          {downloads.length === 0 ? (
-            <p className="text-sm text-muted">{t.profile.emptyDownloads}</p>
-          ) : (
-            <DownloadHistoryList items={downloads.slice(0, 4)} />
-          )}
-        </section>
-      ) : null}
-
-      <section className="mt-8">
-        <h2 className="hidden font-display text-xl text-fg lg:block">{t.profile.legal}</h2>
-
-        <details className="group overflow-hidden rounded-[16px] bg-elevated lg:hidden">
-          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 text-sm font-medium text-fg [&::-webkit-details-marker]:hidden">
-            <span>Legal & policies</span>
-            <ChevronRight className="size-4 text-subtle transition-transform duration-150 group-open:rotate-90" />
-          </summary>
-          <ul className="divide-y divide-border border-t border-border">
-            {legalRows.map((row) => (
-              <li key={row.to}>
-                <Link to="/legal/$slug" params={{ slug: row.to.split("/").pop()! }} className="flex min-h-12 items-center px-4 text-sm text-fg">
-                  {row.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </details>
-
-        <ul className="mt-3 hidden divide-y divide-border rounded-[16px] bg-elevated lg:block">
-          {legalRows.map((row) => (
-            <li key={row.to}>
-              <Link to="/legal/$slug" params={{ slug: row.to.split("/").pop()! }} className="flex min-h-12 items-center px-4 text-sm text-fg">
-                {row.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+          </li>
+        ))}
+      </SettingsGroup>
 
       {user ? (
-        <section className="mt-8 space-y-3">
-          <h2 className="font-display text-xl text-fg">Account</h2>
+        <section className="mt-8 space-y-2">
           <Button
             variant="secondary"
-            className="w-full"
+            className="w-full gap-2"
             onClick={() => void signOut().catch(() => undefined)}
           >
+            <LogOut className="size-4" aria-hidden />
             {t.auth.signOut}
           </Button>
           {confirmDelete ? (
@@ -303,23 +342,100 @@ function ProfilePage() {
               </div>
             </div>
           ) : (
-            <Button
-              variant="ghost"
-              className="w-full text-danger"
+            <button
+              type="button"
+              className="mx-auto block min-h-11 px-4 text-sm text-danger"
               onClick={() => {
                 setDeleteError("");
                 setConfirmDelete(true);
               }}
             >
               {t.profile.delete}
-            </Button>
+            </button>
           )}
         </section>
       ) : null}
 
-      <p className="mt-10 text-center text-xs text-subtle">
+      <p className="mt-10 text-center text-xs text-muted">
         {brand.name} · {brand.tagline}
       </p>
     </div>
+  );
+}
+
+function RowIcon({ icon: Icon }: { icon: LucideIcon }) {
+  return (
+    <span className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-surface text-fg" aria-hidden>
+      <Icon className="size-4" />
+    </span>
+  );
+}
+
+function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="mt-7">
+      <h2 className="mb-2 px-1 text-sm font-medium text-muted">{title}</h2>
+      <ul className="divide-y divide-border overflow-hidden rounded-[18px] bg-elevated ring-1 ring-border">{children}</ul>
+    </section>
+  );
+}
+
+function SettingsRow({
+  to,
+  search,
+  icon,
+  label,
+  hint,
+}: {
+  to: "/app/taste" | "/submit" | "/request" | "/app/faq" | "/about";
+  search?: { type?: "request" | "feedback" };
+  icon: LucideIcon;
+  label: string;
+  hint?: string;
+}) {
+  return (
+    <li>
+      <Link to={to} search={search as never} className="flex min-h-14 items-center gap-3 px-4 py-2.5">
+        <RowIcon icon={icon} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm text-fg">{label}</span>
+          {hint ? <span className="mt-0.5 block text-xs leading-snug text-muted">{hint}</span> : null}
+        </span>
+        <ChevronRight className="size-4 shrink-0 text-subtle" aria-hidden />
+      </Link>
+    </li>
+  );
+}
+
+function QuickTile({
+  to,
+  search,
+  icon: Icon,
+  label,
+  accent,
+}: {
+  to: "/app/boards" | "/app/downloads" | "/create" | "/request";
+  search?: { from: string };
+  icon: LucideIcon;
+  label: string;
+  accent?: boolean;
+}) {
+  return (
+    <Link
+      to={to}
+      search={search as never}
+      className="mw-press flex flex-col items-center gap-1.5 rounded-[18px] bg-elevated px-1 py-3.5 ring-1 ring-border"
+    >
+      <span
+        className={cn(
+          "grid size-10 place-items-center rounded-full",
+          accent ? "bg-brand text-white" : "bg-surface text-fg",
+        )}
+        aria-hidden
+      >
+        <Icon className="size-[18px]" />
+      </span>
+      <span className="text-xs font-medium text-fg">{label}</span>
+    </Link>
   );
 }
