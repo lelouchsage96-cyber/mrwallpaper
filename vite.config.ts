@@ -116,6 +116,26 @@ export default defineConfig(({ command, isPreview }) => ({
     strictPort: true,
   },
   resolve: { tsconfigPaths: true },
+  // The page links the stylesheet from the server render, but the server
+  // build names its copy of styles.css with a different hash than the
+  // browser build that is actually served. The link then 404'd and pages
+  // showed unstyled until JavaScript loaded the right file (a full-page jump
+  // on first load). The browser copy now has one fixed name, and the link
+  // carries the deploy id so each deploy still gets a fresh file.
+  environments: {
+    client: {
+      build: {
+        rolldownOptions: {
+          output: {
+            assetFileNames: (asset: { names?: string[]; name?: string }) => {
+              const name = asset.names?.[0] ?? asset.name ?? "";
+              return /(^|\/)styles\.css$/.test(name) ? "assets/styles.css" : "assets/[name]-[hash][extname]";
+            },
+          },
+        },
+      },
+    },
+  },
   // One id per deploy, compiled into both the browser and server bundles so an
   // open (or installed) app can tell when a newer deploy is live. See /version.json.
   define: {

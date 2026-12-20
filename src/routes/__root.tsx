@@ -20,6 +20,17 @@ const PUBLIC_SEO = {
   ogImage: "/og-v2.jpg",
 } as const;
 
+/**
+ * The served stylesheet. The browser build names it assets/styles.css (see
+ * vite.config.ts); the server build's own copy has another hash and isn't
+ * served, so the server render links the fixed name. The deploy id in the
+ * query keeps caches from holding an old stylesheet after a deploy.
+ */
+function stylesheetHref(): string {
+  const href = import.meta.env.SSR ? "/assets/styles.css" : appCss;
+  return `${href}?v=${encodeURIComponent(__APP_BUILD__)}`;
+}
+
 export const Route = createRootRoute({
   errorComponent: AppErrorComponent,
   notFoundComponent: NotFoundPage,
@@ -56,7 +67,7 @@ export const Route = createRootRoute({
         { rel: "icon", type: "image/x-icon", href: "/favicon.ico" },
         { rel: "apple-touch-icon", type: "image/png", sizes: "180x180", href: "/apple-touch-icon.png?v=21" },
         { rel: "apple-touch-icon-precomposed", type: "image/png", sizes: "180x180", href: "/apple-touch-icon.png?v=21" },
-        { rel: "stylesheet", href: appCss },
+        { rel: "stylesheet", href: stylesheetHref() },
         { rel: "manifest", href: "/manifest.webmanifest?v=21" },
         { rel: "sitemap", type: "application/xml", href: "/sitemap.xml" },
         { rel: "preconnect", href: "https://fonts.googleapis.com" },
