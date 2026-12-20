@@ -72,18 +72,6 @@ export function highQualityPreview(wallpaper: Card, source: string, width: numbe
   return null;
 }
 
-/**
- * Banner page picture as WebP or AVIF where the browser takes it: 960 wide
- * (the same copy the grids already use, so no extra resize) and 1280 wide for
- * sharp phone screens. Null off Cloudflare, where the plain preview is used.
- */
-export function bannerHeroSrcSet(previewUrl: string, previewWidth: number): string | null {
-  const small = cdnWebp(previewUrl, SHARP_GRID_WIDTH);
-  if (!small) return null;
-  if (previewWidth > 0 && previewWidth <= SHARP_GRID_WIDTH) return null;
-  const large = cdnWebp(previewUrl, 1280);
-  return `${small} ${SHARP_GRID_WIDTH}w, ${large} 1280w`;
-}
 
 /**
  * The large picture on a wallpaper, PFP or banner page. CDN previews come as

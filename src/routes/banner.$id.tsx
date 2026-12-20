@@ -5,7 +5,7 @@ import { showActionToast } from "@/components/action-toast";
 import { BannerGrid } from "@/components/banner-grid";
 import { HomeButton, KeepBrowsing } from "@/components/item-nav";
 import { SoftLink } from "@/components/soft-link";
-import { bannerHeroSrcSet, cardSource, originalSafeImage, fallBackToThumbnail } from "@/lib/wallpaper-card-media";
+import { cardSource, fallBackToThumbnail, originalSafeImage } from "@/lib/wallpaper-card-media";
 import { DesktopNav } from "@/components/bottom-nav";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { DownloadSheet } from "@/components/download-sheet";
@@ -241,15 +241,6 @@ function BannerPage() {
           <div className="relative overflow-hidden rounded-2xl bg-elevated ring-1 ring-border">
             <img
               src={originalSafeImage(banner.previewUrl)}
-              srcSet={bannerHeroSrcSet(banner.previewUrl, banner.previewWidth) ?? undefined}
-              onError={(event) => {
-                // A resized copy that failed: use the plain preview instead.
-                const img = event.currentTarget;
-                if (!img.srcset && img.getAttribute("src") === banner.previewUrl) return;
-                img.removeAttribute("srcset");
-                img.src = banner.previewUrl;
-              }}
-              sizes="(min-width: 1152px) 1120px, calc(100vw - 2rem)"
               alt={banner.altText || `${banner.title} TikTok banner`}
               width={banner.previewWidth}
               height={banner.previewHeight}
@@ -337,7 +328,7 @@ function BannerPage() {
                 href={bannerCategoryPath(banner.categorySlug)}
                 className="inline-flex min-h-11 shrink-0 items-center text-sm text-muted hover:text-fg"
               >
-                More
+                More {banner.categoryName}
               </SoftLink>
             </div>
             <BannerGrid items={related} />
