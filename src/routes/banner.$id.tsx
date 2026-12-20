@@ -225,8 +225,8 @@ function BannerPage() {
               </div>
             ) : null}
             <div className="hidden gap-2 sm:grid sm:grid-cols-2">
-              <Button className="h-12 rounded-full" onClick={() => setMode("full")}>
-                <Download className="size-4" />
+              <Button className="mw-download-cta h-12 rounded-full" onClick={() => setMode("full")}>
+                <Download className="mw-dl-arrow size-4" />
                 Download banner
               </Button>
               <Button variant="secondary" className="h-12 rounded-full" onClick={() => setMode("tiles")}>
@@ -352,8 +352,8 @@ function BannerPage() {
       {/* Phones: download stays in reach while scrolling. */}
       <div className="mw-glass mw-glass-nav fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 sm:hidden">
         <div className="mx-auto flex max-w-md items-center gap-2">
-          <Button className="h-12 min-w-0 flex-1 rounded-full" onClick={() => setMode("full")}>
-            <Download className="size-4 shrink-0" />
+          <Button className="mw-download-cta h-12 min-w-0 flex-1 rounded-full" onClick={() => setMode("full")}>
+            <Download className="mw-dl-arrow size-4 shrink-0" />
             <span className="flex min-w-0 flex-col items-start leading-tight">
               <span>Download</span>
               <span className="truncate text-[11px] font-normal opacity-70">

@@ -1077,3 +1077,49 @@ html.light .mw-search-field {
     font-size: 16px;
   }
 }
+
+/* Download buttons: a soft band of light crosses the button every few
+   seconds, and the arrow dips when pressed or hovered. Transform and
+   opacity only, so the browser animates them without repainting. */
+.mw-download-cta {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.mw-download-cta::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.5) 50%, transparent 65%);
+  transform: translateX(-130%);
+  animation: mw-cta-sheen 6s cubic-bezier(0.4, 0, 0.2, 1) 1.2s infinite;
+}
+@keyframes mw-cta-sheen {
+  0%, 72% { transform: translateX(-130%); }
+  88%, 100% { transform: translateX(130%); }
+}
+.mw-download-cta:hover .mw-dl-arrow,
+.mw-download-cta:active .mw-dl-arrow {
+  animation: mw-dl-nudge 520ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes mw-dl-nudge {
+  0%, 100% { transform: translateY(0); }
+  45% { transform: translateY(3px); }
+  75% { transform: translateY(-1px); }
+}
+
+/* Cards answer a tap with a slight press, like an app. */
+.mw-press {
+  transition: transform 160ms ease-out;
+}
+.mw-press:active {
+  transform: scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mw-download-cta::after { display: none; }
+  .mw-download-cta .mw-dl-arrow { animation: none !important; }
+  .mw-press:active { transform: none; }
+}

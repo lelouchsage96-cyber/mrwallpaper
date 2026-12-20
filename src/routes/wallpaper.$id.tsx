@@ -553,8 +553,8 @@ function DetailsPage() {
           <section className="mt-3 lg:mt-6" aria-labelledby="download-heading">
             {/* Phones and tablets download from the sticky bar at the bottom. */}
             <div className="hidden items-center gap-2 lg:flex">
-              <Button className="h-12 flex-1 sm:flex-none sm:min-w-60" onClick={() => startDownload(originalSize)}>
-                <Download className="size-4" />
+              <Button className="mw-download-cta h-12 flex-1 sm:flex-none sm:min-w-60" onClick={() => startDownload(originalSize)}>
+                <Download className="mw-dl-arrow size-4" />
                 Download {quality}
                 {wallpaper.fileSizeBytes > 0 ? (
                   <span className="font-normal opacity-70">· {formatBytes(wallpaper.fileSizeBytes)}</span>
@@ -796,10 +796,10 @@ function DetailsPage() {
           </a>
           <div className="flex min-w-0 flex-1 items-center">
             <Button
-              className={`h-12 min-w-0 flex-1 ${allSizes.length > 1 ? "rounded-l-full rounded-r-none pr-3" : "rounded-full"}`}
+              className={`mw-download-cta h-12 min-w-0 flex-1 ${allSizes.length > 1 ? "rounded-l-full rounded-r-none pr-3" : "rounded-full"}`}
               onClick={() => startDownload(screenFit ?? originalSize)}
             >
-              <Download className="size-4 shrink-0" />
+              <Download className="mw-dl-arrow size-4 shrink-0" />
               <span className="flex min-w-0 flex-col items-start leading-tight">
                 <span>Download</span>
                 <span className="truncate text-[11px] font-normal opacity-70">

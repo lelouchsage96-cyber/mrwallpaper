@@ -32,7 +32,7 @@ export function PfpGrid({
             key={pfp.id}
             className="group relative overflow-hidden rounded-[18px] bg-elevated ring-1 ring-border/70 transition-[transform,box-shadow] duration-200 lg:hover:-translate-y-0.5 lg:hover:shadow-[0_14px_32px_rgba(0,0,0,0.18)] lg:hover:ring-fg/20"
           >
-            <Link to="/pfp/$id" params={{ id: pfp.slug || pfp.id }} className="block">
+            <Link to="/pfp/$id" params={{ id: pfp.slug || pfp.id }} className="mw-press block">
               <div className="relative aspect-square overflow-hidden">
                 <LazyImage
                   src={source}

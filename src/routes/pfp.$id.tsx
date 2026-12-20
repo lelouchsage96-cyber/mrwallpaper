@@ -235,8 +235,8 @@ function PfpDetailPage() {
           </div>
 
           <div className="mt-5 hidden flex-wrap items-center gap-2 lg:flex">
-            <Button className="min-w-0 flex-1 sm:flex-none sm:min-w-52" onClick={() => setDownloadOpen(true)}>
-              <Download className="size-4" />
+            <Button className="mw-download-cta min-w-0 flex-1 sm:flex-none sm:min-w-52" onClick={() => setDownloadOpen(true)}>
+              <Download className="mw-dl-arrow size-4" />
               Download PFP
             </Button>
             <a
@@ -321,8 +321,8 @@ function PfpDetailPage() {
           >
             <Coffee className="mw-support-cup relative z-10 size-5" />
           </a>
-          <Button className="h-12 min-w-0 flex-1 rounded-full" onClick={() => setDownloadOpen(true)}>
-            <Download className="size-4" />
+          <Button className="mw-download-cta h-12 min-w-0 flex-1 rounded-full" onClick={() => setDownloadOpen(true)}>
+            <Download className="mw-dl-arrow size-4" />
             Download PFP
           </Button>
         </div>

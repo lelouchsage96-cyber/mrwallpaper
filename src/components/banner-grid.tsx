@@ -23,7 +23,7 @@ export function BannerGrid({ items, eager = 0 }: { items: WallpaperCard[]; eager
           <SoftLink
             key={banner.id}
             href={bannerPath(banner.slug || banner.id)}
-            className="group block overflow-hidden rounded-[18px] bg-elevated ring-1 ring-border/70 transition-[transform,box-shadow] duration-200 lg:hover:-translate-y-0.5 lg:hover:ring-fg/20"
+            className="mw-press group block overflow-hidden rounded-[18px] bg-elevated ring-1 ring-border/70 transition-[transform,box-shadow] duration-200 lg:hover:-translate-y-0.5 lg:hover:ring-fg/20"
           >
             {/* Banners vary from about 1.5:1 to 3:1; show each one whole rather than cropped.
                 Phones show one per row at its own shape, so there are no black bars;

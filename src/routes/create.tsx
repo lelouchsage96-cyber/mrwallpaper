@@ -591,8 +591,8 @@ function CreatePage() {
                 </button>
               ))}
             </div>
-            <Button className="mt-5 hidden h-12 w-full lg:flex" onClick={() => void download()} disabled={saving}>
-              <Download className="size-4" />
+            <Button className="mw-download-cta mt-5 hidden h-12 w-full lg:flex" onClick={() => void download()} disabled={saving}>
+              <Download className="mw-dl-arrow size-4" />
               Download {screen.width} × {screen.height}
             </Button>
             {format === "banner" ? (
@@ -938,8 +938,8 @@ function CreatePage() {
             </Field>
 
             <div className="space-y-2 lg:hidden">
-              <Button className="h-12 w-full" onClick={() => void download()} disabled={saving}>
-                <Download className="size-4" />
+              <Button className="mw-download-cta h-12 w-full" onClick={() => void download()} disabled={saving}>
+                <Download className="mw-dl-arrow size-4" />
                 Download {what}
               </Button>
               {format === "banner" ? (
