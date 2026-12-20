@@ -65,6 +65,13 @@ export function LazyImage({
 }) {
   const [failed, setFailed] = useState(false);
   const href = failed && fallback ? fallback : src;
+  // An image that failed before the page became interactive fired its error
+  // before React listened, so check once after mount and use the fallback.
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && fallback && img.complete && img.naturalWidth === 0) setFailed(true);
+  }, [fallback]);
   const webp =
     href.endsWith(".webp")
       ? href
@@ -77,6 +84,7 @@ export function LazyImage({
     <picture className="contents">
       {useWebp && !failed ? <source type="image/webp" srcSet={webp} /> : null}
       <img
+        ref={imgRef}
         src={href}
         srcSet={!failed ? srcSet : undefined}
         alt={alt}
