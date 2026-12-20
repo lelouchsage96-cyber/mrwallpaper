@@ -131,14 +131,8 @@ function PfpCategoryPage() {
         />
       </div>
 
-      {/* One h1 for both layouts: the desktop block used to repeat it for mobile. */}
-      <div className="max-w-3xl lg:mt-6">
-        <p className="hidden text-xs font-medium tracking-[0.18em] text-subtle uppercase lg:block">PFP collection</p>
-        <h1 className="font-display text-3xl text-fg lg:mt-2 lg:text-5xl">{category.name} PFPs</h1>
-        <p className="mt-3 hidden text-sm leading-relaxed text-muted sm:text-base lg:block">
-          Free {category.name.toLowerCase()} profile pictures in square format, ready for TikTok, Instagram, Discord and any other profile.
-        </p>
-      </div>
+      {/* Compact one-line h1; the description sits under the grid. */}
+      <h1 className="font-display text-2xl text-fg lg:mt-4 lg:text-3xl">{category.name} PFPs</h1>
 
       <HidingBar>
         <PfpSearchForm categorySlug={category.slug} categoryName={category.name} sort={sort} q={q} />
@@ -203,6 +197,12 @@ function PfpCategoryPage() {
           </div>
         )}
       </section>
+
+      {!q ? (
+        <p className="mt-12 max-w-3xl text-sm leading-relaxed text-muted">
+          Free {category.name.toLowerCase()} profile pictures in square format, ready for TikTok, Instagram, Discord and any other profile.
+        </p>
+      ) : null}
 
       <SiteFooter faqHref="/app/faq" />
       </main>

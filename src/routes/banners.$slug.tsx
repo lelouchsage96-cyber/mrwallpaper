@@ -85,10 +85,7 @@ function BannerCategoryPage() {
       <DesktopNav />
       <main className="mx-auto max-w-7xl px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:pb-20 lg:px-6 lg:pt-6 xl:px-8">
         <Breadcrumbs items={[{ name: "Home", href: HOME_PATH }, { name: "TikTok banners", href: "/banners" }, { name }]} />
-        <h1 className="mt-3 font-display text-3xl text-fg sm:mt-4 sm:text-5xl">{name} TikTok banners</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted sm:mt-3 sm:text-base">
-          Download a banner for your TikTok profile background, or as three tiles for a pinned 3-post banner.
-        </p>
+        <h1 className="mt-3 font-display text-2xl text-fg sm:mt-4 lg:text-3xl">{name} TikTok banners</h1>
 
         <BannerSearch q={q} path={base} sort={sort} themeName={name} />
 
@@ -157,7 +154,7 @@ function BannerCategoryPage() {
         </section>
 
         <p className="mt-12 max-w-3xl text-sm leading-relaxed text-muted sm:text-base">
-          Pair it with a matching profile picture from our{" "}
+          Download a banner for your TikTok profile background, or as three tiles for a pinned 3-post banner. Pair it with a matching profile picture from our{" "}
           <SoftLink href="/pfps" className="font-medium text-fg underline underline-offset-4">
             PFPs
           </SoftLink>

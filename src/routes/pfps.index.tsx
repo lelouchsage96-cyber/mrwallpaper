@@ -103,14 +103,9 @@ function PfpIndexPage() {
     <>
       <DesktopNav />
       <main className="mx-auto max-w-7xl px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:pb-20 lg:px-6 lg:pt-5 xl:px-8">
-      {/* One h1 for both layouts, like the PFP category pages. Desktop had none. */}
-      <div className="max-w-3xl lg:mt-6">
-        <p className="hidden text-xs font-medium tracking-[0.18em] text-subtle uppercase lg:block">PFP collection</p>
-        <h1 className="font-display text-3xl text-fg lg:mt-2 lg:text-5xl">PFPs & profile pictures</h1>
-        <p className="mt-3 hidden text-sm leading-relaxed text-muted sm:text-base lg:block">
-          Free square profile pictures for any profile: TikTok, Instagram, Discord, X, WhatsApp and more.
-        </p>
-      </div>
+      {/* A compact one-line h1: the nav already shows the section, so the grid starts high.
+          The longer description sits under the grid, still on the page for search engines. */}
+      <h1 className="font-display text-2xl text-fg lg:mt-4 lg:text-3xl">PFPs & profile pictures</h1>
       <SoftLink
         href="/banners"
         className="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-xl bg-elevated px-4 text-sm text-fg ring-1 ring-border transition-colors hover:bg-surface lg:mt-4"
@@ -162,6 +157,12 @@ function PfpIndexPage() {
           </div>
         )}
       </section>
+
+      {!q ? (
+        <p className="mt-12 max-w-3xl text-sm leading-relaxed text-muted">
+          Free square profile pictures for any profile: TikTok, Instagram, Discord, X, WhatsApp and more.
+        </p>
+      ) : null}
 
       <SiteFooter faqHref="/app/faq" />
       </main>
