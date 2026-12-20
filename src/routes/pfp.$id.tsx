@@ -3,6 +3,7 @@ import { publicDocumentHeaders } from "@/lib/cache-headers";
 import { ChevronDown, ChevronLeft, Coffee, Download, Share2 } from "lucide-react";
 import { useState } from "react";
 import { HomeButton, KeepBrowsing } from "@/components/item-nav";
+import { itemHeroImage } from "@/lib/wallpaper-card-media";
 import { SoftLink } from "@/components/soft-link";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { DownloadSheet } from "@/components/download-sheet";
@@ -142,6 +143,7 @@ function PfpDetailPage() {
     }
   }
 
+  const hero = itemHeroImage(pfp.previewUrl);
   const alt = pfpAlt({
     title: pfp.title,
     categoryName: pfp.categoryName,
@@ -193,7 +195,10 @@ function PfpDetailPage() {
         <section className="min-w-0">
           <div className="mx-auto max-w-2xl overflow-hidden rounded-[24px] bg-elevated ring-1 ring-border">
             <img
-              src={pfp.previewUrl}
+              src={hero}
+              onError={(event) => {
+                if (event.currentTarget.getAttribute("src") !== pfp.previewUrl) event.currentTarget.src = pfp.previewUrl;
+              }}
               alt={alt}
               width={pfp.previewWidth}
               height={pfp.previewHeight}
@@ -218,7 +223,7 @@ function PfpDetailPage() {
             <p className="text-xs font-medium tracking-[0.16em] text-subtle uppercase">Profile preview</p>
             <div className="mt-4 flex items-center gap-4">
               <div className="size-24 shrink-0 overflow-hidden rounded-full bg-surface ring-2 ring-border">
-                <img src={pfp.previewUrl} alt="" className="size-full object-cover" aria-hidden="true" />
+                <img src={hero} alt="" className="size-full object-cover" aria-hidden="true" />
               </div>
               <div>
                 <p className="text-sm font-medium text-fg">Circular crop preview</p>

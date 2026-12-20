@@ -42,6 +42,7 @@ import { rememberRecentlyViewed } from "@/lib/recently-viewed";
 import { getExploreCategoryUrl } from "@/lib/explore-links";
 import { SoftLink } from "@/components/soft-link";
 import { HomeButton, KeepBrowsing } from "@/components/item-nav";
+import { itemHeroImage, originalSafeImage } from "@/lib/wallpaper-card-media";
 
 export const Route = createFileRoute("/wallpaper/$id")({
   loader: async ({ params }) => {
@@ -440,7 +441,8 @@ function DetailsPage() {
                   }
                 >
                   <DevicePreview
-                    src={wallpaper.previewUrl}
+                    src={originalSafeImage(wallpaper.previewUrl)}
+                    fallbackSrc={wallpaper.previewUrl}
                     alt={wallpaper.altText || wallpaper.title}
                     mode={mode}
                     onModeChange={setMode}
@@ -478,7 +480,8 @@ function DetailsPage() {
             </>
           ) : (
             <DevicePreview
-              src={wallpaper.previewUrl}
+              src={itemHeroImage(wallpaper.previewUrl)}
+              fallbackSrc={wallpaper.previewUrl}
               alt={wallpaper.altText || wallpaper.title}
               mode={mode}
               onModeChange={setMode}

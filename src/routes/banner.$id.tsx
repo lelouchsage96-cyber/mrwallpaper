@@ -5,7 +5,7 @@ import { showActionToast } from "@/components/action-toast";
 import { BannerGrid } from "@/components/banner-grid";
 import { HomeButton, KeepBrowsing } from "@/components/item-nav";
 import { SoftLink } from "@/components/soft-link";
-import { bannerHeroSrcSet } from "@/lib/wallpaper-card-media";
+import { bannerHeroSrcSet, cardSource, originalSafeImage } from "@/lib/wallpaper-card-media";
 import { DesktopNav } from "@/components/bottom-nav";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { DownloadSheet } from "@/components/download-sheet";
@@ -240,7 +240,7 @@ function BannerPage() {
         <figure className="mt-5">
           <div className="relative overflow-hidden rounded-2xl bg-elevated ring-1 ring-border">
             <img
-              src={banner.previewUrl}
+              src={originalSafeImage(banner.previewUrl)}
               srcSet={bannerHeroSrcSet(banner.previewUrl, banner.previewWidth) ?? undefined}
               sizes="(min-width: 1152px) 1120px, calc(100vw - 2rem)"
               alt={banner.altText || `${banner.title} TikTok banner`}
@@ -304,7 +304,7 @@ function BannerPage() {
                   <SoftLink href={pfpPath(card.slug || card.id)} className="group block text-center" title={card.title}>
                     <span className="block aspect-square overflow-hidden rounded-full bg-surface ring-1 ring-border transition-transform group-hover:scale-105">
                       <img
-                        src={card.thumbnailUrl}
+                        src={cardSource(card)}
                         alt={card.altText || card.title}
                         loading="lazy"
                         decoding="async"

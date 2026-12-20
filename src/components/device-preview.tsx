@@ -136,6 +136,7 @@ function GlassIcon({ children, tone }: { children: ReactNode; tone?: IconTone })
 
 export function DevicePreview({
   src,
+  fallbackSrc,
   videoSrc,
   alt,
   mode,
@@ -146,6 +147,8 @@ export function DevicePreview({
   onPreviewClick,
 }: {
   src: string;
+  /** Used when `src` (a resized copy) fails to load, e.g. where the image service is off. */
+  fallbackSrc?: string;
   videoSrc?: string | null;
   alt: string;
   mode: PreviewMode;
@@ -170,6 +173,10 @@ export function DevicePreview({
   }, [src]);
 
   function onPlateError() {
+    if (fallbackSrc && plateSrc !== fallbackSrc) {
+      setPlateSrc(fallbackSrc);
+      return;
+    }
     // Only bundled legacy JPGs have an SVG counterpart. Never rewrite remote/R2 JPGs to .svg.
     if (/^\/wallpapers\/[^?]+\.jpg(?:\?.*)?$/i.test(plateSrc)) {
       setPlateSrc(plateSrc.replace(/\.jpg(?=\?|$)/i, ".svg"));
@@ -178,6 +185,12 @@ export function DevicePreview({
     if (/^\/wallpapers\/thumbs\/[^?]+\.webp(?:\?.*)?$/i.test(plateSrc)) {
       setPlateSrc(plateSrc.replace(/\/thumbs\/([^/.?]+)\.webp(?=\?|$)/i, "/$1.jpg"));
     }
+  }
+
+  // An image that failed before the page became interactive fired its error
+  // with no one listening; catch it once the element is attached.
+  function checkPlate(el: HTMLImageElement | null) {
+    if (el && el.complete && el.naturalWidth === 0 && fallbackSrc && el.getAttribute("src") !== fallbackSrc) onPlateError();
   }
 
   const time = now
@@ -215,6 +228,7 @@ export function DevicePreview({
                 decoding="async"
                 fetchPriority="high"
                 onError={onPlateError}
+                ref={checkPlate}
               />
             );
 
@@ -426,6 +440,7 @@ export function DevicePreview({
                 decoding="async"
                 fetchPriority="high"
                 onError={onPlateError}
+                ref={checkPlate}
               />
             )}
             <div className="mw-phone-island" aria-hidden />

@@ -84,3 +84,26 @@ export function bannerHeroSrcSet(previewUrl: string, previewWidth: number): stri
   const large = cdnWebp(previewUrl, 1280);
   return `${small} ${SHARP_GRID_WIDTH}w, ${large} 1280w`;
 }
+
+/**
+ * The large picture on a wallpaper, PFP or banner page. CDN previews come as
+ * WebP or AVIF at 960 wide, the same copy the grids use. About 70 items have
+ * no preview of their own and point at the full original (up to 12 MB); those
+ * get a resized copy instead. Elsewhere the preview is used as it is.
+ */
+export function itemHeroImage(previewUrl: string, width: 960 | 1080 = SHARP_GRID_WIDTH): string {
+  if (!previewUrl) return previewUrl;
+  if (isLegacyOriginal(previewUrl)) {
+    if (typeof __DEPLOY_TARGET__ === "undefined" || __DEPLOY_TARGET__ !== "cloudflare") return previewUrl;
+    return optimizedImage(previewUrl, width, 85);
+  }
+  return cdnWebp(previewUrl, SHARP_GRID_WIDTH) || previewUrl;
+}
+
+/** Like itemHeroImage, but keeps large previews as they are (landscape
+ * wallpapers shown on a laptop) and only swaps a full original for a resized copy. */
+export function originalSafeImage(previewUrl: string): string {
+  if (!previewUrl || !isLegacyOriginal(previewUrl)) return previewUrl;
+  if (typeof __DEPLOY_TARGET__ === "undefined" || __DEPLOY_TARGET__ !== "cloudflare") return previewUrl;
+  return optimizedImage(previewUrl, 2048, 85);
+}
