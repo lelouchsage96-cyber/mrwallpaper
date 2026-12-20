@@ -164,7 +164,12 @@ function CreatePage() {
   const [screenId, setScreenId] = useState("iphone");
   const [format, setFormat] = useState<MakerFormat>(search.format ?? "phone");
   const [previewMode, setPreviewMode] = useState<PreviewMode>("lock");
-  const [previewUrl, setPreviewUrl] = useState("");
+  // Until the page's code has drawn the first preview, show a ready-made
+  // picture of the starting design, so phones see it at once rather than an
+  // empty frame. It matches what the first draw makes, so the swap is seamless.
+  const [previewUrl, setPreviewUrl] = useState(() =>
+    !search.d && (search.mode ?? "verse") === "verse" ? `/maker/default-${search.format ?? "phone"}.webp` : "",
+  );
   // While someone types on a phone the keyboard takes half the screen, so the
   // pinned preview shrinks to keep the text box they are typing in visible.
   const [typing, setTyping] = useState(false);
@@ -423,7 +428,7 @@ function CreatePage() {
           if (!blob || cancelled) return;
           url = URL.createObjectURL(blob);
           setPreviewUrl((old) => {
-            if (old) URL.revokeObjectURL(old);
+            if (old.startsWith("blob:")) URL.revokeObjectURL(old);
             return url;
           });
         },
@@ -1012,7 +1017,7 @@ function FramePreview({ src, format }: { src: string; format: Exclude<MakerForma
   if (format === "pfp") {
     return (
       <div className="relative aspect-square w-full overflow-hidden rounded-2xl">
-        <img src={src} alt="Your profile picture" className="block size-full object-cover" draggable={false} />
+        <img src={src} alt="Your profile picture" className="block size-full object-cover" draggable={false} fetchPriority="high" />
         {/* Corners outside the circle are dimmed: most apps crop PFPs round. */}
         <div
           className="pointer-events-none absolute inset-0 rounded-full shadow-[0_0_0_999px_rgb(0_0_0_/_0.55)] ring-1 ring-white/50"
@@ -1027,7 +1032,7 @@ function FramePreview({ src, format }: { src: string; format: Exclude<MakerForma
   const pct = (value: number, total: number) => `${(value / total) * 100}%`;
   return (
     <div className="relative w-full overflow-hidden rounded-2xl ring-1 ring-border" style={{ aspectRatio: `${W} / ${H}` }}>
-      <img src={src} alt="Your TikTok banner" className="block size-full object-cover" draggable={false} />
+      <img src={src} alt="Your TikTok banner" className="block size-full object-cover" draggable={false} fetchPriority="high" />
       {first ? (
         <div
           className="pointer-events-none absolute border border-dashed border-white/60"
