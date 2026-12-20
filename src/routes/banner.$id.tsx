@@ -2,7 +2,7 @@ import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { Download, LayoutGrid } from "lucide-react";
 import { useState } from "react";
 import { BannerGrid } from "@/components/banner-grid";
-import { BottomNav, DesktopNav } from "@/components/bottom-nav";
+import { DesktopNav } from "@/components/bottom-nav";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { DownloadSheet } from "@/components/download-sheet";
 import { SiteFooter } from "@/components/site-footer";
@@ -14,12 +14,13 @@ import {
   bannerCategoryPath,
   bannerPath,
   breadcrumbJsonLd,
+  pfpPath,
   imageObjectJsonLd,
   pageHead,
   withBrandSuffix,
 } from "@/lib/seo";
 import { getBanner, getSeoRedirect } from "@/lib/server/api";
-import { formatBytes } from "@/lib/utils";
+import { formatBytes, formatCount } from "@/lib/utils";
 
 export const Route = createFileRoute("/banner/$id")({
   loader: async ({ params }) => {
@@ -82,21 +83,48 @@ export const Route = createFileRoute("/banner/$id")({
   component: BannerPage,
 });
 
+/** Banners wider than this get a "Phone size" copy this wide. */
+const PHONE_BANNER_WIDTH = 1600;
+const PHONE_SIZE_FROM_WIDTH = 1800;
+
+/**
+ * Rough size of the phone copy: JPEG bytes scale with pixel count. Shown with
+ * "about", since the real file is made when it is downloaded.
+ */
+function phoneSizeEstimate(fileSizeBytes: number, width: number): number {
+  if (!fileSizeBytes || !width) return 0;
+  const ratio = (PHONE_BANNER_WIDTH / width) ** 2;
+  return Math.max(120 * 1024, Math.round(fileSizeBytes * ratio * 1.15));
+}
+
 function BannerPage() {
-  const { banner, related } = Route.useLoaderData();
+  const { banner, related, pfps } = Route.useLoaderData();
   const [mode, setMode] = useState<"full" | "tiles" | null>(null);
+  const W = banner?.width || 3240;
+  const H = banner?.height || 1920;
+  const hasPhoneSize = W > PHONE_SIZE_FROM_WIDTH;
+  const [fileSize, setFileSize] = useState<"phone" | "full">(hasPhoneSize ? "phone" : "full");
   if (!banner) return null;
 
   // Where the three tiles are cut, as percentages of the preview.
-  const rects = tileRects(banner.width || 3240, banner.height || 1920);
+  const rects = tileRects(W, H);
   const pct = (value: number, total: number) => `${(value / total) * 100}%`;
-  const W = banner.width || 3240;
-  const H = banner.height || 1920;
+  const phoneH = Math.round((H * PHONE_BANNER_WIDTH) / W);
+  const phoneBytes = phoneSizeEstimate(banner.fileSizeBytes, W);
+  const usePhone = hasPhoneSize && fileSize === "phone";
+  const chosenSize = usePhone
+    ? `about ${formatBytes(phoneBytes)}`
+    : banner.fileSizeBytes
+      ? formatBytes(banner.fileSizeBytes)
+      : `${W} × ${H}`;
+  const downloads = banner.downloadCount > 0
+    ? `${formatCount(banner.downloadCount)} download${banner.downloadCount === 1 ? "" : "s"}`
+    : null;
 
   return (
     <>
       <DesktopNav />
-      <main className="mx-auto max-w-6xl px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:pb-20 lg:pt-6">
+      <main className="mx-auto max-w-6xl px-4 pb-32 pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:pb-20 lg:pt-6">
         <Breadcrumbs
           items={[
             { name: "Home", href: HOME_PATH },
@@ -105,6 +133,47 @@ function BannerPage() {
             { name: banner.title },
           ]}
         />
+
+        {/* Title and download first, as on wallpaper and PFP pages. */}
+        <div className="mt-4 lg:flex lg:items-end lg:justify-between lg:gap-10">
+          <div className="min-w-0 max-w-2xl">
+            <h1 className="font-display text-3xl text-fg sm:text-4xl">{banner.title}</h1>
+            <p className="mt-1 text-sm text-subtle">
+              {banner.categoryName} · {W} × {H}
+              {banner.fileSizeBytes ? ` · ${formatBytes(banner.fileSizeBytes)}` : ""}
+              {downloads ? ` · ${downloads}` : ""}
+            </p>
+          </div>
+
+          <div className="mt-4 lg:mt-0 lg:w-96 lg:shrink-0">
+            {hasPhoneSize ? (
+              <div role="radiogroup" aria-label="File size" className="mb-2 grid grid-cols-2 gap-2">
+                <SizeChoice
+                  checked={fileSize === "phone"}
+                  onSelect={() => setFileSize("phone")}
+                  label="Phone size"
+                  detail={`${PHONE_BANNER_WIDTH} × ${phoneH} · about ${formatBytes(phoneBytes)}`}
+                />
+                <SizeChoice
+                  checked={fileSize === "full"}
+                  onSelect={() => setFileSize("full")}
+                  label="Full size"
+                  detail={`${W} × ${H}${banner.fileSizeBytes ? ` · ${formatBytes(banner.fileSizeBytes)}` : ""}`}
+                />
+              </div>
+            ) : null}
+            <div className="hidden gap-2 sm:grid sm:grid-cols-2">
+              <Button className="h-12 rounded-full" onClick={() => setMode("full")}>
+                <Download className="size-4" />
+                Download banner
+              </Button>
+              <Button variant="secondary" className="h-12 rounded-full" onClick={() => setMode("tiles")}>
+                <LayoutGrid className="size-4" />
+                Download as 3 tiles
+              </Button>
+            </div>
+          </div>
+        </div>
 
         <figure className="mt-5">
           <div className="relative overflow-hidden rounded-2xl bg-elevated ring-1 ring-border">
@@ -138,40 +207,65 @@ function BannerPage() {
           </figcaption>
         </figure>
 
-        <div className="mt-6 lg:flex lg:items-start lg:justify-between lg:gap-10">
-          <div className="max-w-2xl">
-            <h1 className="font-display text-3xl text-fg sm:text-4xl">{banner.title}</h1>
-            <p className="mt-1 text-sm text-subtle">
-              {banner.categoryName} · {banner.width} × {banner.height}
-              {banner.fileSizeBytes ? ` · ${formatBytes(banner.fileSizeBytes)}` : ""}
-            </p>
-            {banner.description ? (
-              <p className="mt-4 text-sm leading-relaxed text-muted sm:text-base">{banner.description}</p>
-            ) : null}
-          </div>
-
-          <div className="mt-6 grid gap-2 sm:grid-cols-2 lg:mt-0 lg:w-80 lg:grid-cols-1">
-            <Button className="h-12 rounded-full" onClick={() => setMode("full")}>
-              <Download className="size-4" />
-              Download banner
-            </Button>
-            <Button variant="secondary" className="h-12 rounded-full" onClick={() => setMode("tiles")}>
-              <LayoutGrid className="size-4" />
-              Download as 3 tiles
-            </Button>
-            <p className="text-xs leading-relaxed text-subtle sm:col-span-2 lg:col-span-1">
-              Full banner: for TikTok’s profile background. 3 tiles: for a pinned 3-post banner if your account doesn’t
-              have the background option yet.
-            </p>
-          </div>
+        <div className="mt-6 max-w-2xl">
+          {banner.description ? (
+            <p className="text-sm leading-relaxed text-muted sm:text-base">{banner.description}</p>
+          ) : null}
+          <p className="mt-3 text-xs leading-relaxed text-subtle">
+            Full banner: for TikTok’s profile background. 3 tiles: for a pinned 3-post banner if your account doesn’t
+            have the background option yet.{hasPhoneSize ? " Phone size is plenty for TikTok and saves data." : ""}
+          </p>
+          <a
+            href="/create?format=banner&from=banner_page"
+            className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-fg underline-offset-4 hover:underline"
+          >
+            Make your own banner with your words
+          </a>
         </div>
 
-        {related.length > 0 ? (
-          <section className="mt-14" aria-labelledby="more-banners">
+        {pfps.length > 0 ? (
+          <section className="mt-12" aria-labelledby="matching-pfps">
             <div className="mb-4 flex items-end justify-between gap-3">
-              <h2 id="more-banners" className="font-display text-2xl text-fg">More banners</h2>
-              <a href="/banners" className="inline-flex min-h-11 items-center text-sm text-muted hover:text-fg">
-                See all
+              <div>
+                <h2 id="matching-pfps" className="font-display text-2xl text-fg">Matching profile pictures</h2>
+                <p className="mt-0.5 text-xs text-subtle">Pair this banner with a PFP in the same style</p>
+              </div>
+              <a href="/pfps" className="inline-flex min-h-11 items-center text-sm text-muted hover:text-fg">
+                All PFPs
+              </a>
+            </div>
+            <ul className="flex flex-wrap gap-4">
+              {pfps.map((card) => (
+                <li key={card.id} className="w-20 sm:w-24">
+                  <a href={pfpPath(card.slug || card.id)} className="group block text-center" title={card.title}>
+                    <span className="block aspect-square overflow-hidden rounded-full bg-surface ring-1 ring-border transition-transform group-hover:scale-105">
+                      <img
+                        src={card.thumbnailUrl}
+                        alt={card.altText || card.title}
+                        loading="lazy"
+                        decoding="async"
+                        className="size-full object-cover"
+                      />
+                    </span>
+                    <span className="mt-1.5 block truncate text-xs text-muted group-hover:text-fg">{card.title}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {related.length > 0 ? (
+          <section className="mt-12" aria-labelledby="more-banners">
+            <div className="mb-4 flex items-end justify-between gap-3">
+              <h2 id="more-banners" className="font-display text-2xl text-fg">
+                Related banners
+              </h2>
+              <a
+                href={bannerCategoryPath(banner.categorySlug)}
+                className="inline-flex min-h-11 items-center text-sm text-muted hover:text-fg"
+              >
+                More {banner.categoryName}
               </a>
             </div>
             <BannerGrid items={related} />
@@ -180,7 +274,25 @@ function BannerPage() {
 
         <SiteFooter />
       </main>
-      <BottomNav />
+
+      {/* Phones: download stays in reach while scrolling. */}
+      <div className="mw-glass mw-glass-nav fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 sm:hidden">
+        <div className="mx-auto flex max-w-md items-center gap-2">
+          <Button className="h-12 min-w-0 flex-1 rounded-full" onClick={() => setMode("full")}>
+            <Download className="size-4 shrink-0" />
+            <span className="flex min-w-0 flex-col items-start leading-tight">
+              <span>Download</span>
+              <span className="truncate text-[11px] font-normal opacity-70">
+                {usePhone ? "Phone size" : "Full size"} · {chosenSize}
+              </span>
+            </span>
+          </Button>
+          <Button variant="secondary" className="h-12 shrink-0 rounded-full px-4" onClick={() => setMode("tiles")}>
+            <LayoutGrid className="size-4" />
+            3 tiles
+          </Button>
+        </div>
+      </div>
 
       <DownloadSheet
         open={mode !== null}
@@ -189,7 +301,36 @@ function BannerPage() {
         deviceType={banner.deviceType}
         splitTiles={mode === "tiles"}
         variant="banner"
+        kind="banner"
+        phoneWidth={usePhone ? PHONE_BANNER_WIDTH : null}
       />
     </>
+  );
+}
+
+function SizeChoice({
+  checked,
+  onSelect,
+  label,
+  detail,
+}: {
+  checked: boolean;
+  onSelect: () => void;
+  label: string;
+  detail: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={checked}
+      onClick={onSelect}
+      className={`min-h-14 rounded-2xl px-3 py-2 text-left ring-1 transition-colors ${
+        checked ? "bg-fg/10 ring-fg/60" : "bg-elevated ring-border hover:ring-fg/30"
+      }`}
+    >
+      <span className="block text-sm font-medium text-fg">{label}</span>
+      <span className="block text-[11px] leading-snug text-subtle">{detail}</span>
+    </button>
   );
 }

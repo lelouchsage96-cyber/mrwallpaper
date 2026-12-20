@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { showActionToast } from "@/components/action-toast";
 import { Button } from "@/components/ui/button";
-import { trackEvent } from "@/lib/analytics";
+import { trackEvent, type DownloadKind } from "@/lib/analytics";
 import { brand } from "@/lib/brand";
+import { resizedDownloadUrl } from "@/lib/image-resize";
 import { splitBannerIntoTiles } from "@/lib/banner-tiles";
 import { t } from "@/lib/i18n/en";
 import { injectLiveJpeg, injectLiveMov, liveAssetId, zipStore } from "@/lib/live-photo";
@@ -175,6 +176,38 @@ async function resizeFile(file: DownloadFile, size: DownloadSize): Promise<Downl
   }
 }
 
+/** "name.jpg" -> "name-phone.jpg". */
+function phoneFilename(filename: string): string {
+  const stem = filename.replace(/\.[^.]+$/, "") || "mrwallpaper";
+  return `${stem}-phone.jpg`;
+}
+
+/**
+ * Fallback for the phone-size banner when the image service can't help:
+ * scale the full file down to `width` in the browser, keeping its shape.
+ * Returns null when it is already that narrow.
+ */
+async function resizeToWidth(file: DownloadFile, width: number): Promise<DownloadFile | null> {
+  if (typeof createImageBitmap !== "function") return null;
+  const bitmap = await createImageBitmap(new Blob([new Uint8Array(file.data)], { type: file.mime }));
+  try {
+    if (bitmap.width <= width) return null;
+    const height = Math.round((bitmap.height * width) / bitmap.width);
+    const target: DownloadSize = {
+      id: `${width}x${height}`,
+      label: "Phone size",
+      hint: "",
+      width,
+      height,
+      original: false,
+    };
+    const sized = await resizeFile(file, target);
+    return sized ? { ...sized, filename: phoneFilename(file.filename) } : null;
+  } finally {
+    bitmap.close();
+  }
+}
+
 function haptic() {
   try {
     navigator.vibrate?.(12);
@@ -247,6 +280,8 @@ export function DownloadSheet({
   variant = "wallpaper",
   size = null,
   previewedScreen = null,
+  kind,
+  phoneWidth = null,
 }: {
   open: boolean;
   onClose: () => void;
@@ -261,6 +296,14 @@ export function DownloadSheet({
   size?: DownloadSize | null;
   /** The screen the visitor previewed it on, so the steps can point there. */
   previewedScreen?: "lock" | "home" | null;
+  /** What is being downloaded, for analytics. Defaults from `variant`. */
+  kind?: "wallpaper" | "pfp" | "banner";
+  /**
+   * Banners: a smaller "phone size" copy this many pixels wide, made by the
+   * host's image service so the visitor downloads only the small file.
+   * Falls back to the full file, resized in the browser.
+   */
+  phoneWidth?: number | null;
 }) {
   const navigate = useNavigate();
   const [phase, setPhase] = useState<"idle" | "saving" | "ready" | "done" | "guide" | "auth" | "error">("idle");
@@ -272,15 +315,21 @@ export function DownloadSheet({
   const [stage, setStage] = useState<"fetch" | "resize">("fetch");
   const resize = size && !size.original ? size : null;
 
+  const baseKind = kind ?? (variant === "banner" ? "banner" : "wallpaper");
+  const downloadKind: DownloadKind = baseKind === "banner" && splitTiles ? "banner_tiles" : baseKind;
+
   function recordDownload(delivery: "ios" | "mobile" | "browser", live = false, pack = false) {
     trackEvent("download", {
       wallpaperId,
+      downloadKind,
       metadata: {
         device: deviceType,
         live,
         pack,
         delivery,
-        size: size ? (size.original ? "original" : `${size.width}x${size.height}`) : "original",
+        size: phoneWidth
+          ? `phone-${phoneWidth}w`
+          : size ? (size.original ? "original" : `${size.width}x${size.height}`) : "original",
       },
     });
   }
@@ -381,12 +430,22 @@ export function DownloadSheet({
         return;
       }
 
-      const bytes = await fetchBytes([res.cdnUrl, res.url], 2, setProgress);
+      // Phone-size banners: ask the image service for the small copy first,
+      // so a phone downloads a few hundred KB instead of the full original.
+      let small: Uint8Array | null = null;
+      const smallUrl = phoneWidth ? resizedDownloadUrl(res.cdnUrl, phoneWidth) : null;
+      if (smallUrl) small = await fetchBytes(smallUrl, 1, setProgress).catch(() => null);
+      const bytes = small ?? (await fetchBytes([res.cdnUrl, res.url], 2, setProgress));
       let file: DownloadFile = {
         data: bytes,
-        filename: res.filename,
-        mime: res.mime || "image/jpeg",
+        filename: small && phoneWidth ? phoneFilename(res.filename) : res.filename,
+        mime: small ? "image/jpeg" : res.mime || "image/jpeg",
       };
+      if (!small && phoneWidth) {
+        setStage("resize");
+        const sized = await resizeToWidth(file, phoneWidth).catch(() => null);
+        if (sized) file = sized;
+      }
       if (resize) {
         setStage("resize");
         const sized = await resizeFile(file, resize).catch(() => null);

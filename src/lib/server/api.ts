@@ -26,6 +26,7 @@ import {
   fetchCollectionNeighbors,
   fetchSimilarPfpCards,
   fetchMatchingKindCards,
+  fetchMatchingKindCardsFilled,
   fetchSitemapEntries,
   lookupPfpRef,
   lookupWallpaperRef,
@@ -581,8 +582,8 @@ export const getWallpaper = createServerFn({ method: "GET" })
           )
         : Promise.resolve(none),
       settle("detail:neighbors", fetchCollectionNeighbors(context.userId, detail), noNeighbors),
-      settle("detail:look-pfp", fetchMatchingKindCards(detail, "pfp", 4), none),
-      settle("detail:look-banner", fetchMatchingKindCards(detail, "banner", 2), none),
+      settle("detail:look-pfp", fetchMatchingKindCardsFilled(detail, "pfp", 4), none),
+      settle("detail:look-banner", fetchMatchingKindCardsFilled(detail, "banner", 2), none),
     ]);
     const sections = buildRelatedSections({
       currentId: detail.id,
@@ -811,14 +812,23 @@ export const getBanner = createServerFn({ method: "GET" })
   .handler(async ({ context, data }) => {
     const run = async () => {
       const ref = await lookupPfpRef(data.id, "banner");
-      if (!ref) return { banner: null, related: [] as WallpaperCard[], status: "missing" as const };
+      if (!ref) return { banner: null, related: [] as WallpaperCard[], pfps: [] as WallpaperCard[], status: "missing" as const };
       if (ref.status === "removed" || ref.status === "rejected") {
-        return { banner: null, related: [] as WallpaperCard[], status: "gone" as const };
+        return { banner: null, related: [] as WallpaperCard[], pfps: [] as WallpaperCard[], status: "gone" as const };
       }
       const banner = await fetchPfpDetail(ref.id, context.userId, "banner");
-      if (!banner) return { banner: null, related: [] as WallpaperCard[], status: "missing" as const };
-      const related = await fetchSimilarPfpCards(context.userId, banner, 6, "banner");
-      return { banner, related, status: "ok" as const, canonicalSlug: ref.slug || ref.id };
+      if (!banner) {
+        return { banner: null, related: [] as WallpaperCard[], pfps: [] as WallpaperCard[], status: "missing" as const };
+      }
+      // Related = banners sharing its tags, then its category, so each banner
+      // gets its own list; matching PFPs the same way. Both top up with
+      // popular items so the page always links onward.
+      const none: WallpaperCard[] = [];
+      const [related, pfps] = await Promise.all([
+        settle("banner:related", fetchMatchingKindCardsFilled(banner, "banner", 6), none),
+        settle("banner:pfps", fetchMatchingKindCardsFilled(banner, "pfp", 4), none),
+      ]);
+      return { banner, related, pfps, status: "ok" as const, canonicalSlug: ref.slug || ref.id };
     };
     return context.userId ? run() : cachedPublicRead(`banner:${data.id}`, PUBLIC_READ_TTL_MS, run);
   });

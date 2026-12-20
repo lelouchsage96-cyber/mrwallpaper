@@ -793,6 +793,29 @@ export async function fetchMatchingKindCards(
   return rows.map((row) => mapPfpCard(row, premiumOn, kind));
 }
 
+/**
+ * Matching items first (shared tags, then same category), topped up with the
+ * kind's most downloaded items so every page links to at least `limit`.
+ */
+export async function fetchMatchingKindCardsFilled(
+  source: WallpaperDetail,
+  kind: CatalogKind,
+  limit = 4,
+): Promise<WallpaperCard[]> {
+  const matches = await fetchMatchingKindCards(source, kind, limit);
+  if (matches.length >= limit) return matches;
+  const extra = await fetchSimilarPfpCards(null, source, limit + matches.length, kind);
+  const seen = new Set(matches.map((card) => card.id));
+  const filled = [...matches];
+  for (const card of extra) {
+    if (filled.length >= limit) break;
+    if (seen.has(card.id)) continue;
+    seen.add(card.id);
+    filled.push(card);
+  }
+  return filled;
+}
+
 export async function fetchCategories(): Promise<Category[]> {
   const sql = await getSql();
   type CatRow = {

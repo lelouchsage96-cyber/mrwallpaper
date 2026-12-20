@@ -23,6 +23,15 @@ export const COLOURS: Colour[] = [
   { id: "silver", label: "Silver", hex: "#b8bcc6", query: "silver" },
 ];
 
+/**
+ * Colours offered on TikTok banners: the ones with at least a few matching
+ * banners (checked Dec 20, 2026: black 52, white 30, purple 24, blue, pink
+ * and red 12 each; the rest 0 to 2).
+ */
+export const BANNER_COLOURS: Colour[] = ["black", "white", "purple", "blue", "pink", "red"]
+  .map((id) => COLOURS.find((colour) => colour.id === id))
+  .filter((colour): colour is Colour => Boolean(colour));
+
 /** The colour whose search word is exactly this query, if any. */
 export function colourForQuery(q: string | undefined | null): Colour | undefined {
   const value = (q ?? "").trim().toLowerCase();

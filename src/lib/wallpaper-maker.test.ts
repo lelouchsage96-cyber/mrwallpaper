@@ -139,3 +139,15 @@ test("a share code keeps a dragged spot, the photo softening and the new text st
   assert.equal(back?.textStyle, "chrome");
   assert.equal(decodeDesign(encodeDesign({ ...state, textStyle: "glow" }))?.textStyle, "glow");
 });
+
+test("credit sits inside the 3-tile strip on banners and inside the circle on PFPs", async () => {
+  const { creditSpot } = await import("./wallpaper-maker.ts");
+  const { tileRects } = await import("./banner-tiles.ts");
+  const [tile] = tileRects(3240, 1920);
+  const banner = creditSpot(3240, 1920);
+  assert.ok(banner.y > tile!.y && banner.y + banner.size / 2 < tile!.y + tile!.h);
+  const pfp = creditSpot(1080, 1080);
+  // Distance from the centre stays inside the round crop.
+  assert.ok(Math.abs(pfp.y - 540) + pfp.size < 540);
+  assert.equal(creditSpot(1179, 2556).y, 2556 * 0.935);
+});

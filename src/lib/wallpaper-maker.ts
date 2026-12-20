@@ -106,6 +106,20 @@ const POSITION_Y: Record<MakerPosition, number> = { upper: 0.43, middle: 0.55, l
 
 export type MakerScreen = { id: string; label: string; width: number; height: number };
 
+/** What the maker is making: a phone wallpaper, a TikTok banner or a PFP. */
+export type MakerFormat = "phone" | "banner" | "pfp";
+
+export function isMakerFormat(value: unknown): value is MakerFormat {
+  return value === "phone" || value === "banner" || value === "pfp";
+}
+
+/** Fixed output sizes for the non-phone formats. The banner matches the
+ * site's TikTok banners, and its 3-tile cut uses the same guide. */
+export const MAKER_FORMAT_SCREENS: Record<Exclude<MakerFormat, "phone">, MakerScreen> = {
+  banner: { id: "tiktok-banner", label: "TikTok banner", width: 3240, height: 1920 },
+  pfp: { id: "pfp", label: "Profile picture", width: 1080, height: 1080 },
+};
+
 export const MAKER_SCREENS: MakerScreen[] = [
   { id: "iphone", label: "iPhone (14 Pro–16)", width: 1179, height: 2556 },
   { id: "iphone-max", label: "iPhone Pro Max / Plus", width: 1290, height: 2796 },
@@ -113,6 +127,27 @@ export const MAKER_SCREENS: MakerScreen[] = [
   { id: "android", label: "Android (most phones)", width: 1080, height: 2400 },
   { id: "android-qhd", label: "Android QHD+", width: 1440, height: 3200 },
 ];
+
+/**
+ * Where the small mrwallpaper.org credit goes. Phones: near the bottom.
+ * Banners: just inside the bottom of the 3-tile strip, so the pinned-post
+ * version keeps it too. Square PFPs: low but inside the round crop.
+ */
+export function creditSpot(w: number, h: number): { y: number; size: number } {
+  if (w > h) {
+    let tileW = Math.floor(w / 3);
+    let tileH = Math.round((tileW * 4) / 3);
+    if (tileH > h) {
+      tileH = h;
+      tileW = Math.floor((tileH * 3) / 4);
+    }
+    const stripBottom = (h - tileH) / 2 + tileH;
+    const size = h * 0.034;
+    return { y: stripBottom - size * 1.6, size };
+  }
+  if (w === h) return { y: h * 0.885, size: w * 0.03 };
+  return { y: h * 0.935, size: w * 0.022 };
+}
 
 export type MakerDesign = {
   mode: MakerMode;
@@ -385,12 +420,13 @@ export function drawWallpaper(
   }
 
   if (design.credit) {
+    const spot = creditSpot(w, h);
     ctx.shadowColor = "transparent";
     ctx.textAlign = "center";
-    ctx.font = `400 ${Math.round(w * 0.022)}px Outfit, system-ui, sans-serif`;
-    setTracking(ctx, w * 0.002);
+    ctx.font = `400 ${Math.round(spot.size)}px Outfit, system-ui, sans-serif`;
+    setTracking(ctx, spot.size * 0.09);
     ctx.globalAlpha = 0.45;
-    ctx.fillText("mrwallpaper.org", w / 2, h * 0.935);
+    ctx.fillText("mrwallpaper.org", w / 2, spot.y);
     ctx.globalAlpha = 1;
   }
   ctx.restore();

@@ -13,15 +13,40 @@ function optimizedImage(url: string, width: number, quality: 75 | 85): string {
   return resizedImageUrl(url, width, quality);
 }
 
+const CDN_THUMB = /^https:\/\/cdn\.mrwallpaper\.org\/thumbs\/[^?#]+\.(?:jpe?g|png)$/i;
+
+/** Width of the sharp grid image. One width for every grid keeps the number
+ * of distinct resized images (Cloudflare's free allowance is 5,000 a month)
+ * at about two per item. */
+export const SHARP_GRID_WIDTH = 960;
+
+/**
+ * Grid images from the CDN, re-encoded by Cloudflare as WebP or AVIF for
+ * browsers that take them (format=auto), at a fixed width. Elsewhere (Vercel,
+ * local) the plain JPEG is used.
+ */
+const CDN_IMAGE = /^https:\/\/cdn\.mrwallpaper\.org\/(?:thumbs|previews)\/[^?#]+\.(?:jpe?g|png)$/i;
+
+function cdnWebp(url: string, width: number): string | null {
+  if (typeof __DEPLOY_TARGET__ === "undefined" || __DEPLOY_TARGET__ !== "cloudflare") return null;
+  if (!CDN_IMAGE.test(url)) return null;
+  return `/cdn-cgi/image/width=${width},quality=75,format=auto/${url}`;
+}
+
 export function cardSource(wallpaper: Card): string {
   const url = wallpaper.thumbnailUrl;
   if (url && isLegacyOriginal(url)) return optimizedImage(url, 480, 75);
-  return url;
+  return (url && cdnWebp(url, 480)) || url;
 }
 
 export function highQualityPreview(wallpaper: Card, source: string, width: number): string | null {
   const original = wallpaper.thumbnailUrl;
   if (original && isLegacyOriginal(original)) return optimizedImage(original, width, 85);
+  // CDN thumbs have a same-named preview beside them (checked for all 1,554).
+  if (original && CDN_THUMB.test(original)) {
+    const sharp = cdnWebp(original.replace("/thumbs/", "/previews/"), SHARP_GRID_WIDTH);
+    if (sharp) return sharp;
+  }
   if (!source) return null;
 
   let path = source;

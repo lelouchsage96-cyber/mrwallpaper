@@ -322,6 +322,7 @@ function PfpDetailPage() {
         onClose={() => setDownloadOpen(false)}
         wallpaperId={pfp.id}
         deviceType={pfp.deviceType}
+        kind="pfp"
       />
       </main>
     </>

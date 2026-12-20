@@ -17,11 +17,31 @@ export type ClientAnalyticsEvent =
 
 type EventData = {
   wallpaperId?: string;
+  /** Downloads: what was downloaded. Picks the Google Analytics event name. */
+  downloadKind?: DownloadKind;
   categorySlug?: string;
   searchQuery?: string;
   source?: string;
   metadata?: Record<string, string | number | boolean | null>;
 };
+
+export type DownloadKind = "wallpaper" | "pfp" | "banner" | "banner_tiles";
+
+/**
+ * Google Analytics gets one event name per kind of download, so each can be
+ * marked as a key event on its own. The site's own table keeps "download".
+ */
+const GA_DOWNLOAD_EVENT: Record<DownloadKind, string> = {
+  wallpaper: "wallpaper_download",
+  pfp: "pfp_download",
+  banner: "banner_download",
+  banner_tiles: "banner_tiles_download",
+};
+
+export function gaEventName(eventName: ClientAnalyticsEvent, kind?: DownloadKind): string {
+  if (eventName === "download") return GA_DOWNLOAD_EVENT[kind ?? "wallpaper"];
+  return eventName;
+}
 
 type Attribution = {
   source: string;
@@ -165,6 +185,7 @@ export function trackEvent(eventName: ClientAnalyticsEvent, data: EventData = {}
     ...(attribution.medium ? { utm_medium: attribution.medium } : {}),
     ...(attribution.campaign ? { utm_campaign: attribution.campaign } : {}),
     ...(attribution.content ? { utm_content: attribution.content } : {}),
+    ...(data.downloadKind ? { kind: data.downloadKind } : {}),
     ...data.metadata,
   };
 
@@ -213,16 +234,18 @@ export function trackEvent(eventName: ClientAnalyticsEvent, data: EventData = {}
   }
 
   try {
-    window.gtag?.("event", eventName, {
+    // Google Analytics reads the visit's source itself, from the page address
+    // (utm_ tags) and the referrer. Parameters named source, medium or
+    // campaign would compete with that, so the placement goes as "placement".
+    window.gtag?.("event", gaEventName(eventName, data.downloadKind), {
       page_path: `${window.location.pathname}${window.location.search}`,
       page_location: window.location.href,
       page_title: document.title,
       content_id: data.wallpaperId,
       content_group: data.categorySlug,
+      content_type: data.downloadKind,
       search_term: data.searchQuery,
-      source: data.source || attribution.source,
-      medium: attribution.medium,
-      campaign: attribution.campaign,
+      placement: data.source,
       ...data.metadata,
     });
   } catch {

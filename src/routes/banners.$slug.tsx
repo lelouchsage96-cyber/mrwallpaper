@@ -2,6 +2,8 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import { HOME_PATH } from "@/lib/brand";
 import { BannerGrid, BannerGridSkeleton } from "@/components/banner-grid";
 import { BannerNav } from "@/components/banner-nav";
+import { ColourRow } from "@/components/colour-row";
+import { BANNER_COLOURS, colourForQuery } from "@/lib/colours";
 import { BannerSearch } from "@/components/banner-search";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
 import { Breadcrumbs } from "@/components/breadcrumbs";
@@ -91,6 +93,16 @@ function BannerCategoryPage() {
         <BannerSearch q={q} path={base} sort={sort} themeName={name} />
 
         <BannerNav categories={categories} activeSlug={slug} sort={sort} q={q} />
+
+        <ColourRow
+          className="mt-4"
+          label="By colour"
+          ariaLabel="TikTok banners by colour"
+          colours={BANNER_COLOURS}
+          activeId={colourForQuery(q)?.id}
+          hrefFor={(colour) => catalogHref(base, { sort, q: colour.query })}
+          clearHref={catalogHref(base, { sort })}
+        />
 
         {q && correctedQuery && list.items.length > 0 ? (
           <SpellingNotice q={q} corrected={correctedQuery} href={catalogHref(base, { sort, q: correctedQuery })} />

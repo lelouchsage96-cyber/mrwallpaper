@@ -11,6 +11,9 @@ export function ColourRow({
   activeId,
   label = "Browse by colour",
   className,
+  colours = COLOURS,
+  clearHref,
+  ariaLabel = "Wallpapers by colour",
 }: {
   hrefFor: (colour: Colour) => string;
   /** Optional in-app navigation; the link's href stays the fallback. */
@@ -18,6 +21,11 @@ export function ColourRow({
   activeId?: string;
   label?: string | null;
   className?: string;
+  /** Only these colours (for catalogues where some colours have no matches). */
+  colours?: Colour[];
+  /** When given, tapping the active colour goes here (clears the filter). */
+  clearHref?: string;
+  ariaLabel?: string;
 }) {
   return (
     <div className={cn("min-w-0", className)}>
@@ -25,19 +33,19 @@ export function ColourRow({
         <p className="mb-2 text-xs font-medium tracking-[0.18em] text-subtle uppercase">{label}</p>
       ) : null}
       <nav
-        aria-label="Wallpapers by colour"
+        aria-label={ariaLabel}
         className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden"
       >
-        {COLOURS.map((colour) => {
+        {colours.map((colour) => {
           const active = colour.id === activeId;
           return (
             <a
               key={colour.id}
-              href={hrefFor(colour)}
+              href={active && clearHref ? clearHref : hrefFor(colour)}
               rel="nofollow"
               aria-current={active ? "page" : undefined}
               onClick={
-                onPick
+                onPick && !(active && clearHref)
                   ? (event) => {
                       if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
                       event.preventDefault();

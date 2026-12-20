@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Check, ChevronDown, Download, ImagePlus, Link2, Palette, Shuffle, X } from "lucide-react";
+import { Check, ChevronDown, Download, ImagePlus, LayoutGrid, Link2, Palette, Shuffle, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
 import { DevicePreview, type PreviewMode } from "@/components/device-preview";
+import { splitBannerIntoTiles, tileRects } from "@/lib/banner-tiles";
 import { SiteFooter } from "@/components/site-footer";
 import { Button } from "@/components/ui/button";
 import { trackEvent } from "@/lib/analytics";
@@ -15,11 +16,13 @@ import {
   decodeDesign,
   drawWallpaper,
   encodeDesign,
+  isMakerFormat,
   isMakerMode,
   MAKER_FONTS_HREF,
   MAKER_BACKGROUNDS,
   MAKER_FONTS,
   MAKER_INKS,
+  MAKER_FORMAT_SCREENS,
   MAKER_SCREENS,
   QUOTE_PRESETS,
   randomLook,
@@ -27,6 +30,7 @@ import {
   type MakerAlign,
   type MakerBackground,
   type MakerDesign,
+  type MakerFormat,
   type MakerMode,
   type MakerPosition,
   type MakerPlace,
@@ -37,13 +41,14 @@ import {
 
 /** Promo links open the page on a mode and say where they were (`from`), so
  * the admin panel can show which link leads to wallpapers being made. */
-type CreateSearch = { mode?: MakerMode; from?: string; d?: string };
+type CreateSearch = { mode?: MakerMode; from?: string; d?: string; format?: MakerFormat };
 
 export const Route = createFileRoute("/create")({
   validateSearch: (search: Record<string, unknown>): CreateSearch => ({
     mode: isMakerMode(search.mode) ? search.mode : undefined,
     from: typeof search.from === "string" && /^[a-z_]{1,24}$/.test(search.from) ? search.from : undefined,
     d: typeof search.d === "string" && /^[A-Za-z0-9_-]{1,2000}$/.test(search.d) ? search.d : undefined,
+    format: isMakerFormat(search.format) && search.format !== "phone" ? search.format : undefined,
   }),
   headers: () => publicDocumentHeaders(),
   head: () => {
@@ -57,6 +62,20 @@ export const Route = createFileRoute("/create")({
   },
   component: CreatePage,
 });
+
+const FORMATS: Array<{ id: MakerFormat; label: string }> = [
+  { id: "phone", label: "Wallpaper" },
+  { id: "banner", label: "TikTok banner" },
+  { id: "pfp", label: "PFP" },
+];
+
+/** Unscaled width of the preview frame, phones below lg and from lg up. The
+ * frame is then scaled to fit, as the phone mockup always was. */
+const FRAME_WIDTH: Record<MakerFormat, { sm: number; lg: number }> = {
+  phone: { sm: 260, lg: 320 },
+  banner: { sm: 520, lg: 360 },
+  pfp: { sm: 280, lg: 320 },
+};
 
 const MODES: Array<{ id: MakerMode; label: string }> = [
   { id: "verse", label: "Bible verse" },
@@ -124,6 +143,7 @@ function CreatePage() {
   const [showHow, setShowHow] = useState(false);
   const [shareNote, setShareNote] = useState("");
   const [screenId, setScreenId] = useState("iphone");
+  const [format, setFormat] = useState<MakerFormat>(search.format ?? "phone");
   const [previewMode, setPreviewMode] = useState<PreviewMode>("lock");
   const [previewUrl, setPreviewUrl] = useState("");
   // While someone types on a phone the keyboard takes half the screen, so the
@@ -142,7 +162,17 @@ function CreatePage() {
     const fit = () => {
       const share = typing ? 0.22 : 0.44;
       const height = document.documentElement.clientHeight || window.innerHeight;
-      setPreviewZoom(Math.min(1, Math.max(0.25, (height * share) / 563)));
+      if (format === "phone") {
+        setPreviewZoom(Math.min(1, Math.max(0.25, (height * share) / 563)));
+        return;
+      }
+      // Banners and PFPs: as wide as the screen allows, and no taller than
+      // the same share of its height.
+      const frame = FRAME_WIDTH[format].sm;
+      const frameHeight = format === "banner" ? (frame * 1920) / 3240 : frame;
+      const byWidth = (window.innerWidth - 32) / frame;
+      const byHeight = (height * share) / frameHeight;
+      setPreviewZoom(Math.min(1, Math.max(0.25, Math.min(byWidth, byHeight))));
     };
     const onResize = () => {
       if (window.innerWidth === width) return;
@@ -152,7 +182,7 @@ function CreatePage() {
     fit();
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
-  }, [typing]);
+  }, [typing, format]);
   useEffect(() => {
     // The scaled phone keeps its natural height, so the box around it is sized
     // from that height times the scale.
@@ -195,7 +225,8 @@ function CreatePage() {
         ? custom
         : MAKER_BACKGROUNDS.find((bg) => bg.id === backgroundId)) ?? MAKER_BACKGROUNDS[0]!;
   const font = MAKER_FONTS.find((f) => f.id === fontId) ?? MAKER_FONTS[0]!;
-  const screen = MAKER_SCREENS.find((s) => s.id === screenId) ?? MAKER_SCREENS[0]!;
+  const phoneScreen = MAKER_SCREENS.find((s) => s.id === screenId) ?? MAKER_SCREENS[0]!;
+  const screen = format === "phone" ? phoneScreen : MAKER_FORMAT_SCREENS[format];
 
   const design: MakerDesign = useMemo(
     () => ({
@@ -266,7 +297,7 @@ function CreatePage() {
   }
 
   async function shareDesign() {
-    const url = `${window.location.origin}/create?d=${encodeDesign(shareState())}`;
+    const url = `${window.location.origin}/create?d=${encodeDesign(shareState())}${format === "phone" ? "" : `&format=${format}`}`;
     trackEvent("share", { source: "maker", metadata: { mode, font: font.id, background: background.id } });
     const touch = window.matchMedia("(pointer: coarse)").matches;
     if (touch && navigator.share) {
@@ -379,7 +410,7 @@ function CreatePage() {
     };
   }, [design, screen, fontsReady, photoReady, background]);
 
-  async function download() {
+  async function download(tiles = false) {
     setSaving(true);
     try {
       const canvas = document.createElement("canvas");
@@ -389,31 +420,51 @@ function CreatePage() {
       drawWallpaper(canvas, design, photo);
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
       if (!blob) return;
-      const filename = `mrwallpaper-${mode}-${screen.width}x${screen.height}.png`;
-      trackEvent("maker_download", { source: mode, metadata: { screen: screen.id, font: font.id, background: background.id, from: search.from ?? "direct" } });
+      const kind = format === "phone" ? mode : format === "banner" ? `banner-${mode}` : `pfp-${mode}`;
+      const filename = `mrwallpaper-${kind}-${screen.width}x${screen.height}.png`;
+      trackEvent("maker_download", {
+        source: mode,
+        metadata: { format, tiles, screen: screen.id, font: font.id, background: background.id, from: search.from ?? "direct" },
+      });
+      // Banners as three 3:4 tiles for a pinned 3-post banner, like the site's own.
+      const files = tiles
+        ? (await splitBannerIntoTiles(new Uint8Array(await blob.arrayBuffer()), "image/png", filename)).map(
+            (tile) => new File([new Uint8Array(tile.data)], tile.filename, { type: tile.mime }),
+          )
+        : [new File([blob], filename, { type: "image/png" })];
       // Phones save to Photos from the share sheet; a plain download lands in Files.
-      const file = new File([blob], filename, { type: "image/png" });
       const touch = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
-      if (touch && navigator.canShare?.({ files: [file] })) {
+      if (touch && navigator.canShare?.({ files })) {
         try {
-          await navigator.share({ files: [file] });
+          await navigator.share({ files });
           return;
         } catch (err) {
           if ((err as Error)?.name === "AbortError") return;
         }
       }
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      for (const file of files) {
+        const url = URL.createObjectURL(file);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = file.name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      }
     } finally {
       setSaving(false);
     }
   }
+
+  function pickFormat(next: MakerFormat) {
+    setFormat(next);
+    // Drop a dragged text spot: it was placed for the old shape.
+    setPlace(null);
+  }
+
+  const frame = FRAME_WIDTH[format];
+  const what = format === "phone" ? "wallpaper" : format === "banner" ? "banner" : "PFP";
 
   const textInputClass =
     "w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-fg outline-none placeholder:text-subtle focus:border-fg/30";
@@ -452,16 +503,28 @@ function CreatePage() {
               under it always stays on screen. */}
           <div className="sticky top-0 z-30 -mx-4 border-b border-border bg-bg px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-3 [transform:translateZ(0)] lg:top-24 lg:mx-0 lg:self-start lg:border-0 lg:bg-transparent lg:p-0 lg:[transform:none]">
             <div
-              className="mx-auto max-lg:h-[calc(var(--preview-zoom)*var(--phone-height))] max-lg:w-[calc(var(--preview-zoom)*260px)] max-lg:transition-[width,height] max-lg:duration-200 max-lg:ease-out lg:h-[calc(var(--desk-zoom)*var(--phone-height))] lg:w-[calc(var(--desk-zoom)*320px)]"
-              style={{ "--preview-zoom": previewZoom, "--desk-zoom": deskZoom, "--phone-height": `${phoneHeight}px` } as CSSProperties}
+              className="mx-auto max-lg:h-[calc(var(--preview-zoom)*var(--phone-height))] max-lg:w-[calc(var(--preview-zoom)*var(--frame-w))] max-lg:transition-[width,height] max-lg:duration-200 max-lg:ease-out lg:h-[calc(var(--desk-zoom)*var(--phone-height))] lg:w-[calc(var(--desk-zoom)*var(--frame-w-lg))]"
+              style={
+                {
+                  "--preview-zoom": previewZoom,
+                  "--desk-zoom": deskZoom,
+                  "--phone-height": `${phoneHeight}px`,
+                  "--frame-w": `${frame.sm}px`,
+                  "--frame-w-lg": `${frame.lg}px`,
+                } as CSSProperties
+              }
             >
               <div
                 ref={phoneRef}
-                className="relative w-full max-lg:w-[260px] lg:w-[320px] lg:origin-top-left lg:[transform:scale(var(--desk-zoom))] max-lg:origin-top-left max-lg:[transform:scale(var(--preview-zoom))] max-lg:transition-transform max-lg:duration-200 max-lg:ease-out max-lg:[will-change:transform]"
+                className="relative w-full max-lg:w-[var(--frame-w)] lg:w-[var(--frame-w-lg)] lg:origin-top-left lg:[transform:scale(var(--desk-zoom))] max-lg:origin-top-left max-lg:[transform:scale(var(--preview-zoom))] max-lg:transition-transform max-lg:duration-200 max-lg:ease-out max-lg:[will-change:transform]"
               >
                 {previewUrl ? (
                   <>
-                    <DevicePreview src={previewUrl} alt="Your wallpaper on a phone" mode={previewMode} hideToggle />
+                    {format === "phone" ? (
+                      <DevicePreview src={previewUrl} alt="Your wallpaper on a phone" mode={previewMode} hideToggle />
+                    ) : (
+                      <FramePreview src={previewUrl} format={format} />
+                    )}
                     <TextHandle
                       phoneRef={phoneRef}
                       box={textBox}
@@ -475,14 +538,20 @@ function CreatePage() {
                     />
                   </>
                 ) : (
-                  <div className="aspect-[9/19.5] w-full animate-pulse rounded-[2.5rem] bg-elevated" />
+                  <div
+                    className={cn(
+                      "w-full animate-pulse bg-elevated",
+                      format === "phone" ? "aspect-[9/19.5] rounded-[2.5rem]" : format === "banner" ? "aspect-[27/16] rounded-2xl" : "aspect-square rounded-full",
+                    )}
+                  />
                 )}
               </div>
             </div>
             <div
               className={cn(
                 "mx-auto mt-2 grid max-w-[200px] grid-cols-2 gap-1.5 lg:mt-5 lg:max-w-xs lg:gap-2",
-                typing && "max-lg:hidden",
+                (typing || format !== "phone") && "max-lg:hidden",
+                format !== "phone" && "hidden",
               )}
             >
               {(["lock", "home"] as const).map((m) => (
@@ -500,10 +569,16 @@ function CreatePage() {
                 </button>
               ))}
             </div>
-            <Button className="mt-5 hidden h-12 w-full lg:flex" onClick={download} disabled={saving}>
+            <Button className="mt-5 hidden h-12 w-full lg:flex" onClick={() => void download()} disabled={saving}>
               <Download className="size-4" />
               Download {screen.width} × {screen.height}
             </Button>
+            {format === "banner" ? (
+              <Button variant="secondary" className="mt-2 hidden h-11 w-full lg:flex" onClick={() => void download(true)} disabled={saving}>
+                <LayoutGrid className="size-4" />
+                Download as 3 tiles
+              </Button>
+            ) : null}
             <div className="mt-3 hidden gap-2 lg:flex">
               <SecondaryButton onClick={shareDesign} icon={<Link2 className="size-4" aria-hidden="true" />}>
                 Share design
@@ -528,6 +603,17 @@ function CreatePage() {
               if (isTypingField(event.target)) setTyping(false);
             }}
           >
+            <Field label="What are you making?">
+              <Segmented items={FORMATS} value={format} onChange={pickFormat} />
+              {format !== "phone" ? (
+                <p className="mt-2 text-xs text-subtle">
+                  {format === "banner"
+                    ? "3240 × 1920 for your TikTok profile background. Dashed lines show the 3-tile cut for a pinned 3-post banner."
+                    : "1080 × 1080. The circle shows what TikTok, Instagram and most apps keep."}
+                </p>
+              ) : null}
+            </Field>
+
             <Field label="What should it say?">
               <Segmented items={MODES} value={mode} onChange={setMode} />
               {mode === "verse" ? (
@@ -809,7 +895,8 @@ function CreatePage() {
               </Field>
             </div>
 
-            <Field label="Phone size">
+            <Field label={format === "phone" ? "Phone size" : "Credit"}>
+              {format === "phone" ? (
               <select
                 value={screenId}
                 onChange={(event) => setScreenId(event.target.value)}
@@ -822,17 +909,24 @@ function CreatePage() {
                   </option>
                 ))}
               </select>
-              <label className="mt-4 flex min-h-11 items-center gap-3 text-sm text-muted">
+              ) : null}
+              <label className={cn("flex min-h-11 items-center gap-3 text-sm text-muted", format === "phone" && "mt-4")}>
                 <input type="checkbox" checked={credit} onChange={(event) => setCredit(event.target.checked)} className="size-4 accent-[var(--color-fg)]" />
                 Add a small mrwallpaper.org credit
               </label>
             </Field>
 
             <div className="space-y-2 lg:hidden">
-              <Button className="h-12 w-full" onClick={download} disabled={saving}>
+              <Button className="h-12 w-full" onClick={() => void download()} disabled={saving}>
                 <Download className="size-4" />
-                Download wallpaper
+                Download {what}
               </Button>
+              {format === "banner" ? (
+                <Button variant="secondary" className="h-11 w-full" onClick={() => void download(true)} disabled={saving}>
+                  <LayoutGrid className="size-4" />
+                  Download as 3 tiles
+                </Button>
+              ) : null}
               <div className="flex gap-2">
                 <SecondaryButton onClick={shareDesign} icon={<Link2 className="size-4" aria-hidden="true" />}>
                   Share design
@@ -853,6 +947,44 @@ function CreatePage() {
       </main>
       <BottomNav />
     </>
+  );
+}
+
+/**
+ * Preview for TikTok banners and PFPs: the design itself, with the banner's
+ * 3-tile cut lines or the round crop that profile pictures get.
+ */
+function FramePreview({ src, format }: { src: string; format: Exclude<MakerFormat, "phone"> }) {
+  if (format === "pfp") {
+    return (
+      <div className="relative aspect-square w-full overflow-hidden rounded-2xl">
+        <img src={src} alt="Your profile picture" className="block size-full object-cover" draggable={false} />
+        {/* Corners outside the circle are dimmed: most apps crop PFPs round. */}
+        <div
+          className="pointer-events-none absolute inset-0 rounded-full shadow-[0_0_0_999px_rgb(0_0_0_/_0.55)] ring-1 ring-white/50"
+          aria-hidden="true"
+        />
+      </div>
+    );
+  }
+  const W = MAKER_FORMAT_SCREENS.banner.width;
+  const H = MAKER_FORMAT_SCREENS.banner.height;
+  const [first] = tileRects(W, H);
+  const pct = (value: number, total: number) => `${(value / total) * 100}%`;
+  return (
+    <div className="relative w-full overflow-hidden rounded-2xl ring-1 ring-border" style={{ aspectRatio: `${W} / ${H}` }}>
+      <img src={src} alt="Your TikTok banner" className="block size-full object-cover" draggable={false} />
+      {first ? (
+        <div
+          className="pointer-events-none absolute border border-dashed border-white/60"
+          style={{ left: pct(first.x, W), top: pct(first.y, H), width: pct(first.w * 3, W), height: pct(first.h, H) }}
+          aria-hidden="true"
+        >
+          <div className="absolute inset-y-0 left-1/3 border-l border-dashed border-white/60" />
+          <div className="absolute inset-y-0 left-2/3 border-l border-dashed border-white/60" />
+        </div>
+      ) : null}
+    </div>
   );
 }
 
