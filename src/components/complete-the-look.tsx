@@ -1,5 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SoftLink } from "@/components/soft-link";
 import { cardSource, fallBackToThumbnail } from "@/lib/wallpaper-card-media";
 import { trackEvent } from "@/lib/analytics";
@@ -80,7 +80,7 @@ export function CompleteTheLook({
               onClick={() => trackEvent("shop_click", { source: "complete_the_look", wallpaperId: wallpaper.id })}
             >
               <span className="block size-24 shrink-0 overflow-hidden rounded-xl bg-white ring-1 ring-border">
-                <img src={product.image} alt={`${product.name} ${product.style} iPhone case`} loading="lazy" decoding="async" className="size-full object-contain" />
+                <NearImage src={product.image} alt={`${product.name} ${product.style} iPhone case`} />
               </span>
               <span className="min-w-0">
                 <span className="block text-sm font-medium text-fg">{product.name}</span>
@@ -106,5 +106,39 @@ function LookPanel({ label, children }: { label: string; children: ReactNode }) 
       <p className="mb-3 text-xs font-medium tracking-wide text-subtle uppercase">{label}</p>
       {children}
     </div>
+  );
+}
+
+/**
+ * The shop's case pictures are large files on Fourthwall's servers that we
+ * cannot resize, so the picture is only fetched once the visitor scrolls
+ * close to it, and never as part of the first page load.
+ */
+function NearImage({ src, alt }: { src: string; alt: string }) {
+  const ref = useRef<HTMLSpanElement | null>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || near) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setNear(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          observer.disconnect();
+          setNear(true);
+        }
+      },
+      { rootMargin: "200px 0px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [near]);
+  return (
+    <span ref={ref} className="block size-full">
+      {near ? <img src={src} alt={alt} decoding="async" className="size-full object-contain" /> : null}
+    </span>
   );
 }
