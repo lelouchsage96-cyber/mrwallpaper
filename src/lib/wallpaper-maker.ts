@@ -38,7 +38,7 @@ export const MAKER_FONTS: MakerFont[] = [
   { id: "chunky", label: "Chunky", family: '"Archivo Black", Impact, sans-serif', weight: 400, upper: true, tracking: 0.01, scale: 0.84, web: true },
   // Open-licence (OFL) fonts, each fetched only when picked.
   { id: "gothic", label: "Gothic", family: '"Pirata One", Georgia, serif', weight: 400, scale: 1.2, lazyHref: `${GOOGLE_FONTS}Pirata+One` },
-  { id: "spiked", label: "Spiked", family: '"Metal Mania", Georgia, serif', weight: 400, upper: true, tracking: 0.01, scale: 1.02, lazyHref: `${GOOGLE_FONTS}Metal+Mania` },
+  { id: "spiked", label: "Spiked", family: '"Grenze Gotisch", Georgia, serif', weight: 800, upper: true, tracking: 0.01, scale: 1.08, lazyHref: `${GOOGLE_FONTS}Grenze+Gotisch:wght@800` },
   { id: "rounded", label: "Rounded", family: "Fredoka, Outfit, system-ui, sans-serif", weight: 700, upper: true, tracking: 0.02, scale: 0.92, lazyHref: `${GOOGLE_FONTS}Fredoka:wght@700` },
   { id: "poster", label: "Poster", family: '"Barlow Semi Condensed", Outfit, system-ui, sans-serif', weight: 700, upper: true, tracking: 0.01, scale: 1.02, lazyHref: `${GOOGLE_FONTS}Barlow+Semi+Condensed:wght@700` },
   { id: "retro", label: "Retro", family: 'Shrikhand, "Archivo Black", cursive', weight: 400, scale: 0.92, lazyHref: `${GOOGLE_FONTS}Shrikhand` },
@@ -436,7 +436,7 @@ export function drawWallpaper(
   if (textStyle === "fill") {
     drawPictureFill(ctx, placed, x, size, w, h, bg, photo, design.ink);
   } else if (textStyle === "fold") {
-    drawFoldBlock(ctx, placed, x, size, w, h, design.ink);
+    drawFoldBlock(ctx, placed, x, size, align, design.ink);
   } else if (textStyle === "liquid") {
     drawLiquidBlock(ctx, placed, x, size, w, h);
     const first = placed[0];
@@ -444,8 +444,8 @@ export function drawWallpaper(
     if (first && last) {
       const firstWidth = ctx.measureText(first.line).width;
       const lastWidth = ctx.measureText(last.line).width;
-      drawSparkle(ctx, lineCenter(first.line) - firstWidth * 0.44, first.y - size * 0.52, size * 0.42);
-      drawSparkle(ctx, lineCenter(last.line) + lastWidth * 0.5 + size * 0.05, last.y - size * 0.12, size * 0.55);
+      drawSparkle(ctx, lineCenter(first.line) - firstWidth * 0.42, first.y - size * 0.55, size * 0.3);
+      drawSparkle(ctx, lineCenter(last.line) + lastWidth * 0.5 + size * 0.32, last.y - size * 0.42, size * 0.38);
     }
   } else {
     for (const { line, y: lineY } of placed) {
@@ -583,35 +583,57 @@ function drawEchoLine(ctx: Ctx, line: string, x: number, y: number, size: number
   ctx.restore();
 }
 
-/** Bold letters with soft shadows falling across them, as if folded. */
-function drawFoldBlock(ctx: Ctx, placed: PlacedLine[], x: number, size: number, w: number, h: number, ink: string) {
-  const layer = scratchCanvas(w, h, ctx);
-  if (!layer) {
-    for (const { line, y } of placed) ctx.fillText(line, x, y);
-    return;
-  }
-  layer.fillStyle = ink;
-  for (const { line, y } of placed) layer.fillText(line, x, y);
-  // Soft bands of shade, only where there are letters.
-  layer.globalCompositeOperation = "source-atop";
-  const shade = isLight(ink) ? "rgba(0,0,0,0.62)" : "rgba(255,255,255,0.5)";
-  const step = size * 0.66;
-  const band = size * 0.42;
-  for (let bx = (w % step) / 2 - step * 0.3; bx < w; bx += step) {
-    const gradient = layer.createLinearGradient(bx, 0, bx + band, 0);
-    gradient.addColorStop(0, "rgba(0,0,0,0)");
-    gradient.addColorStop(0.55, shade);
-    gradient.addColorStop(1, "rgba(0,0,0,0)");
-    layer.fillStyle = gradient;
-    layer.fillRect(bx, 0, band, h);
-  }
+/** Bold letters, each casting a soft shadow onto the next, as if folded. */
+function drawFoldBlock(ctx: Ctx, placed: PlacedLine[], x: number, size: number, align: MakerAlign, ink: string) {
   ctx.save();
-  ctx.shadowColor = "rgba(0,0,0,0.5)";
-  ctx.shadowBlur = size * 0.14;
-  ctx.shadowOffsetX = size * 0.05;
-  ctx.shadowOffsetY = size * 0.03;
-  ctx.drawImage(layer.canvas, 0, 0);
+  ctx.shadowColor = "rgba(0,0,0,0.45)";
+  ctx.shadowBlur = size * 0.12;
+  ctx.shadowOffsetX = size * 0.04;
+  ctx.shadowOffsetY = size * 0.02;
+  ctx.fillStyle = ink;
+  for (const { line, y } of placed) ctx.fillText(line, x, y);
   ctx.restore();
+
+  const shade = isLight(ink) ? "rgba(0,0,0,0.78)" : "rgba(255,255,255,0.6)";
+  const far = 10000;
+  const pad = Math.ceil(size * 0.6);
+  const boxH = Math.ceil(size * 1.8);
+  for (const { line, y } of placed) {
+    const chars = Array.from(line);
+    // Long verses keep the simple drop shadow; one pass per letter would be slow.
+    if (chars.length > 60) continue;
+    const lineWidth = ctx.measureText(line).width;
+    const left = align === "left" ? x : x - lineWidth / 2;
+    let prefix = "";
+    const starts = chars.map((char) => {
+      const start = ctx.measureText(prefix).width;
+      prefix += char;
+      return start;
+    });
+    for (let i = 1; i < chars.length; i++) {
+      const char = chars[i]!;
+      if (!char.trim() || !chars[i - 1]!.trim()) continue;
+      const charWidth = ctx.measureText(char).width;
+      const piece = document.createElement("canvas");
+      piece.width = Math.ceil(charWidth + pad * 2);
+      piece.height = boxH;
+      const pctx = piece.getContext("2d") as Ctx | null;
+      if (!pctx) continue;
+      pctx.font = ctx.font;
+      pctx.textAlign = "left";
+      pctx.textBaseline = "middle";
+      pctx.fillStyle = ink;
+      pctx.fillText(char, pad, boxH / 2);
+      // The letter before casts its shadow only onto this letter.
+      pctx.globalCompositeOperation = "source-atop";
+      pctx.shadowColor = shade;
+      pctx.shadowBlur = size * 0.16;
+      pctx.shadowOffsetX = far + size * 0.07;
+      pctx.fillStyle = "#000";
+      pctx.fillText(chars[i - 1]!, pad + (starts[i - 1]! - starts[i]!) - far, boxH / 2);
+      ctx.drawImage(piece, left + starts[i]! - pad, y - boxH / 2);
+    }
+  }
 }
 
 /** Glossy liquid chrome in white and blue, with a bright beveled edge. */
@@ -646,9 +668,16 @@ function drawLiquidBlock(ctx: Ctx, placed: PlacedLine[], x: number, size: number
     layer.fillStyle = base;
     layer.fillRect(0, top, w, bottom - top);
     // Swirls of light running across the letters.
-    const swirl = layer.createLinearGradient(0, top, w, bottom);
-    for (let i = 0; i <= 10; i++) swirl.addColorStop(i / 10, i % 2 ? "rgba(255,255,255,0.55)" : "rgba(8,28,60,0.35)");
+    const swirl = layer.createLinearGradient(w * 0.15, top - size, w * 0.85, bottom + size);
+    const stops = ["rgba(255,255,255,0.8)", "rgba(20,60,120,0.55)", "rgba(255,255,255,0.15)", "rgba(110,180,240,0.6)", "rgba(255,255,255,0.85)", "rgba(10,30,70,0.6)", "rgba(220,240,255,0.7)"];
+    stops.forEach((color, i) => swirl.addColorStop(i / (stops.length - 1), color));
     layer.fillStyle = swirl;
+    layer.fillRect(0, top, w, bottom - top);
+    // A soft bright blob, like light caught in the chrome.
+    const glint = layer.createRadialGradient(w * 0.42, y - size * 0.15, 0, w * 0.42, y - size * 0.15, size * 1.4);
+    glint.addColorStop(0, "rgba(255,255,255,0.75)");
+    glint.addColorStop(1, "rgba(255,255,255,0)");
+    layer.fillStyle = glint;
     layer.fillRect(0, top, w, bottom - top);
   }
   ctx.drawImage(layer.canvas, 0, 0);
@@ -693,7 +722,15 @@ function drawPictureFill(
   for (const { line, y } of placed) layer.fillText(line, x, y);
   layer.globalCompositeOperation = "source-in";
   if (bg.kind === "photo" && photo && photo.complete && photo.naturalWidth > 0) {
-    drawCover(layer, photo, w, h);
+    // Fit the whole picture across the words, so every letter shows part of it.
+    const widest = Math.max(...placed.map(({ line }) => layer.measureText(line).width));
+    const top = (placed[0]?.y ?? h / 2) - size * 0.6;
+    const bottom = (placed[placed.length - 1]?.y ?? h / 2) + size * 0.6;
+    const left = layer.textAlign === "left" ? x : x - widest / 2;
+    layer.save();
+    layer.translate(left, top);
+    drawCover(layer, photo, widest, bottom - top);
+    layer.restore();
   } else if (bg.kind === "gradient") {
     const gradient = layer.createLinearGradient(0, 0, w * 0.4, h);
     bg.colors.forEach((color, i) => gradient.addColorStop(i / (bg.colors.length - 1), color));
@@ -739,9 +776,9 @@ function drawMetalLine(ctx: Ctx, line: string, x: number, y: number, size: numbe
   ctx.shadowColor = "transparent";
   ctx.fillStyle = gradient;
   ctx.fillText(line, x, y);
-  ctx.strokeStyle = "rgba(255,255,255,0.6)";
-  ctx.lineWidth = Math.max(0.8, size * 0.014);
-  ctx.strokeText(line, x - size * 0.01, y - size * 0.012);
+  ctx.strokeStyle = "rgba(255,255,255,0.45)";
+  ctx.lineWidth = Math.max(0.6, size * 0.008);
+  ctx.strokeText(line, x - size * 0.008, y - size * 0.01);
   ctx.restore();
 }
 
@@ -761,7 +798,7 @@ function drawArcLine(ctx: Ctx, line: string, cx: number, y: number, size: number
   // Lift the arch by half its bend so it stays centred where the line was.
   const sag = radius * (1 - Math.cos(total / radius / 2));
   y -= sag / 2;
-  const sides = ["#1a1466", "#2d3fb3", "#16a3d9", "#3b2a8f", "#0f6e5a", "#5be08a"];
+  const sides = ["#24208a", "#3550d6", "#1fb6ef", "#5a3fd0", "#1b8f70", "#62e88f"];
 
   const drawAt = (offset: number, paint: (char: string, i: number) => void) => {
     let angle = -total / radius / 2;
@@ -787,7 +824,7 @@ function drawArcLine(ctx: Ctx, line: string, cx: number, y: number, size: number
   ctx.save();
   ctx.shadowColor = "rgba(120,255,140,0.55)";
   ctx.shadowBlur = size * 0.2;
-  ctx.fillStyle = "#123a2a";
+  ctx.fillStyle = "#1b5e3f";
   drawAt(depth * step, (char) => ctx.fillText(char, 0, 0));
   ctx.restore();
   // The face: icy blue fading to lime, with a dark rim.
