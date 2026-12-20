@@ -66,6 +66,7 @@ export const Route = createFileRoute("/banner/$id")({
       image: banner.previewUrl,
       imageAlt: banner.altText || `${banner.title} TikTok banner`,
       robots: banner.robots,
+      preloadImage: originalSafeImage(banner.previewUrl),
       jsonLd: [
         breadcrumbJsonLd([
           { name: "Home", path: "/" },

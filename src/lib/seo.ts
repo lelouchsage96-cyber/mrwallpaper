@@ -20,6 +20,8 @@ export type SeoPage = {
   noindex?: boolean;
   prev?: string;
   next?: string;
+  /** The page's main picture, fetched first so it shows sooner. */
+  preloadImage?: string;
 };
 
 export function absUrl(path: string): string {
@@ -312,6 +314,9 @@ export function pageHead(page: SeoPage) {
   const links: Array<Record<string, string>> = [{ rel: "canonical", href: url }];
   if (page.prev) links.push({ rel: "prev", href: absUrl(canonicalPath(page.prev)) });
   if (page.next) links.push({ rel: "next", href: absUrl(canonicalPath(page.next)) });
+  if (page.preloadImage) {
+    links.push({ rel: "preload", as: "image", href: page.preloadImage, fetchPriority: "high" });
+  }
   const imageDimensions = !page.image || page.image === "/og-v2.jpg"
     ? [
         { property: "og:image:width", content: "1200" },
