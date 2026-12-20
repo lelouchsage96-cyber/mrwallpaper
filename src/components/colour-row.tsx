@@ -11,6 +11,7 @@ export function ColourRow({
   activeId,
   label = "Browse by colour",
   className,
+  labelClassName,
   colours = COLOURS,
   clearHref,
   ariaLabel = "Wallpapers by colour",
@@ -21,6 +22,8 @@ export function ColourRow({
   activeId?: string;
   label?: string | null;
   className?: string;
+  /** Extra classes for the label, e.g. to hide it on phones where the swatches speak for themselves. */
+  labelClassName?: string;
   /** Only these colours (for catalogues where some colours have no matches). */
   colours?: Colour[];
   /** When given, tapping the active colour goes here (clears the filter). */
@@ -30,7 +33,7 @@ export function ColourRow({
   return (
     <div className={cn("min-w-0", className)}>
       {label ? (
-        <p className="mb-2 text-xs font-medium tracking-[0.18em] text-subtle uppercase">{label}</p>
+        <p className={cn("mb-2 text-xs font-medium tracking-[0.18em] text-subtle uppercase", labelClassName)}>{label}</p>
       ) : null}
       <nav
         aria-label={ariaLabel}

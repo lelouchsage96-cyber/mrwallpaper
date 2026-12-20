@@ -32,12 +32,12 @@ export function BannerNav({
 
   const chip = "grid h-11 shrink-0 place-items-center rounded-full px-4 text-sm transition-colors lg:h-9";
   return (
-    <div className="mt-6 space-y-4">
+    <div className="mt-4 space-y-3 sm:mt-6 sm:space-y-4">
       {categories.length > 0 ? (
         <nav
           ref={strip}
           aria-label="Banner themes"
-          className="relative -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:flex-wrap sm:px-0"
+          className="relative -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [mask-image:linear-gradient(to_right,black_88%,transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:flex-wrap sm:px-0 sm:[mask-image:none]"
         >
           <SoftLink
             href={catalogHref("/banners", { sort, q })}

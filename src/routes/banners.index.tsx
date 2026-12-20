@@ -91,10 +91,13 @@ function BannersPage() {
       <DesktopNav />
       <main className="mx-auto max-w-7xl px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:pb-20 lg:px-6 lg:pt-6 xl:px-8">
         <Breadcrumbs items={[{ name: "Home", href: HOME_PATH }, { name: "TikTok banners" }]} />
-        <h1 className="mt-4 font-display text-4xl text-fg sm:text-5xl">TikTok banners</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">
-          Wide banners for your TikTok profile background. Every banner also downloads as three tiles for a pinned
-          3-post banner, if your account doesn’t have the background option yet.
+        <h1 className="mt-3 font-display text-3xl text-fg sm:mt-4 sm:text-5xl">TikTok banners</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted sm:mt-3 sm:text-base">
+          Wide banners for your TikTok profile background.
+          <span className="hidden sm:inline">
+            {" "}Every banner also downloads as three tiles for a pinned 3-post banner, if your account doesn’t have the
+            background option yet.
+          </span>
         </p>
 
         <BannerSearch q={q} sort={sort} />
@@ -102,8 +105,9 @@ function BannersPage() {
         <BannerNav categories={categories} sort={sort} q={q} />
 
         <ColourRow
-          className="mt-4"
+          className="mt-3 sm:mt-4"
           label="By colour"
+          labelClassName="hidden sm:block"
           ariaLabel="TikTok banners by colour"
           colours={BANNER_COLOURS}
           activeId={colourForQuery(q)?.id}
@@ -114,7 +118,7 @@ function BannersPage() {
         {q && correctedQuery && list.items.length > 0 ? (
           <SpellingNotice q={q} corrected={correctedQuery} href={catalogHref("/banners", { sort, q: correctedQuery })} />
         ) : null}
-        <p className="mt-6 text-sm text-muted empty:hidden" aria-live="polite">
+        <p className="mt-4 text-sm text-muted empty:hidden sm:mt-6" aria-live="polite">
           {q && correctedQuery && list.items.length > 0 ? null : q ? (
             list.items.length > 0 ? (
               <>Banners matching “<span className="text-fg">{q}</span>”</>

@@ -2,6 +2,8 @@ import { createFileRoute, notFound, redirect, useNavigate } from "@tanstack/reac
 import { publicDocumentHeaders } from "@/lib/cache-headers";
 import { ChevronDown, ChevronLeft, Coffee, Download, Share2 } from "lucide-react";
 import { useState } from "react";
+import { HomeButton, KeepBrowsing } from "@/components/item-nav";
+import { SoftLink } from "@/components/soft-link";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { DownloadSheet } from "@/components/download-sheet";
 import { SaveToBoardButton } from "@/components/save-to-board";
@@ -159,6 +161,9 @@ function PfpDetailPage() {
             >
               <ChevronLeft className="size-5" />
             </button>
+            <div className="mr-auto pl-1">
+              <HomeButton />
+            </div>
             <div className="flex items-center gap-1">
               <button
                 type="button"
@@ -202,12 +207,12 @@ function PfpDetailPage() {
         <aside className="lg:sticky lg:top-6">
           <p className="text-xs font-medium tracking-[0.18em] text-subtle uppercase">Profile picture</p>
           <h1 className="mt-2 font-display text-3xl leading-tight text-fg lg:text-4xl">{pfp.title}</h1>
-          <a
+          <SoftLink
             href={pfpCategoryPath(pfp.categorySlug)}
-            className="mt-2 inline-flex text-sm text-muted hover:text-fg"
+            className="mt-1 inline-flex min-h-11 items-center text-sm text-muted hover:text-fg"
           >
             {pfp.categoryName} PFPs
-          </a>
+          </SoftLink>
 
           <div className="mt-6 rounded-2xl bg-elevated p-5 ring-1 ring-border/70">
             <p className="text-xs font-medium tracking-[0.16em] text-subtle uppercase">Profile preview</p>
@@ -278,17 +283,18 @@ function PfpDetailPage() {
           <div className="mb-4 flex items-end justify-between gap-3">
             <div>
               <p className="text-xs font-medium tracking-[0.18em] text-subtle uppercase">More like this</p>
-              <h2 className="mt-1 font-display text-3xl text-fg">Related PFPs</h2>
+              <h2 className="mt-1 font-display text-2xl text-fg lg:text-3xl">Related PFPs</h2>
             </div>
-            <a href={pfpCategoryPath(pfp.categorySlug)} className="text-sm text-muted hover:text-fg">
+            <SoftLink href={pfpCategoryPath(pfp.categorySlug)} className="inline-flex min-h-11 items-center text-sm text-muted hover:text-fg">
               View category
-            </a>
+            </SoftLink>
           </div>
           <PfpGrid items={related} eager={2} />
         </section>
       ) : null}
 
       <div className="px-4 lg:px-6">
+        <KeepBrowsing />
         <SiteFooter faqHref="/app/faq" />
       </div>
 

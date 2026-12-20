@@ -1,5 +1,6 @@
 import { ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
+import { SoftLink } from "@/components/soft-link";
 import { trackEvent } from "@/lib/analytics";
 import { bannerPath, pfpPath } from "@/lib/seo";
 import { matchShopProducts, shopProductUrl } from "@/lib/shop-products";
@@ -36,13 +37,13 @@ export function CompleteTheLook({
             <ul className="flex flex-wrap gap-3">
               {pfps.map((card) => (
                 <li key={card.id}>
-                  <a
+                  <SoftLink
                     href={pfpPath(card.slug || card.id)}
                     className="block size-16 overflow-hidden rounded-full bg-surface ring-1 ring-border transition-transform hover:scale-105 sm:size-[4.5rem]"
                     title={card.title}
                   >
                     <img src={card.thumbnailUrl} alt={card.altText || card.title} loading="lazy" decoding="async" className="size-full object-cover" />
-                  </a>
+                  </SoftLink>
                 </li>
               ))}
             </ul>
@@ -54,14 +55,14 @@ export function CompleteTheLook({
             <ul className="grid gap-2">
               {banners.map((card) => (
                 <li key={card.id}>
-                  <a
+                  <SoftLink
                     href={bannerPath(card.slug || card.id)}
                     className="block overflow-hidden rounded-xl bg-surface ring-1 ring-border transition-opacity hover:opacity-90"
                     style={{ aspectRatio: card.width > 0 && card.height > 0 ? `${card.width} / ${card.height}` : "3 / 1" }}
                     title={card.title}
                   >
                     <img src={card.thumbnailUrl} alt={card.altText || card.title} loading="lazy" decoding="async" className="size-full object-cover" />
-                  </a>
+                  </SoftLink>
                 </li>
               ))}
             </ul>

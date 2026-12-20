@@ -29,7 +29,7 @@ export function BannerSearch({
       action={path}
       method="get"
       role="search"
-      className="relative mt-6 max-w-xl lg:hidden"
+      className="relative mt-4 max-w-xl sm:mt-6 lg:hidden"
       onSubmit={(event) => {
         event.preventDefault();
         const value = new FormData(event.currentTarget).get("q");

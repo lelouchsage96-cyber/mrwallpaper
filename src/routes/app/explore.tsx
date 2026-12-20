@@ -47,6 +47,26 @@ const vibeChips = ["cute", "minimal", "calm", "faith", "discipline", "space"] as
 // Same twelve colours as the catalogue and homepage.
 const colorChips = COLOURS.map((c) => ({ query: c.query, label: c.label, swatch: c.hex }));
 
+/**
+ * What Explore last showed for each set of filters, for this tab only. Back from
+ * a wallpaper then shows the same results at once, every page that was loaded,
+ * so the scroll position lands on the wallpaper you came from instead of the
+ * list loading again from the top.
+ */
+type SavedResults = {
+  items: WallpaperCard[];
+  offset: number;
+  hasMore: boolean;
+  showingSuggestions: boolean;
+  correctedQuery: string | null;
+};
+const savedResults = new Map<string, SavedResults>();
+let savedMeta: { categories: Category[]; popular: string[] } | null = null;
+
+function resultsKey(search: ExploreSearch): string {
+  return JSON.stringify([search.q ?? "", search.category ?? "", search.access ?? "", search.sort ?? "", search.device ?? "", search.shape ?? ""]);
+}
+
 function fallbackTerms(value: string): string[] {
   return [...new Set(value.toLowerCase().replace(/[^a-z0-9]+/g, " ").split(" ").map((term) => term.trim()).filter((term) => term.length >= 2 && !SEARCH_FILLER.has(term)))]
     // Two fallback terms, not three: this fires in parallel after a search
@@ -72,19 +92,21 @@ function ExplorePage() {
   const navigate = useNavigate();
   const [q, setQ] = useState(search.q ?? "");
   const [debounced, setDebounced] = useState(search.q ?? "");
-  const [categories, setCategories] = useState<Category[]>([]);
+  const [restored] = useState(() => savedResults.get(resultsKey(search)) ?? null);
+  const skipFirstLoad = useRef(Boolean(restored));
+  const [categories, setCategories] = useState<Category[]>(() => savedMeta?.categories ?? []);
   // True once the category list has been fetched (or failed to). Until then a
   // `?category=` value cannot be checked, so the grid waits for it.
-  const [categoriesReady, setCategoriesReady] = useState(false);
-  const [popular, setPopular] = useState<string[]>([]);
-  const [items, setItems] = useState<WallpaperCard[]>([]);
-  const [offset, setOffset] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [categoriesReady, setCategoriesReady] = useState(() => Boolean(savedMeta));
+  const [popular, setPopular] = useState<string[]>(() => savedMeta?.popular ?? []);
+  const [items, setItems] = useState<WallpaperCard[]>(() => restored?.items ?? []);
+  const [offset, setOffset] = useState(() => restored?.offset ?? 0);
+  const [hasMore, setHasMore] = useState(() => restored?.hasMore ?? false);
+  const [loading, setLoading] = useState(!restored);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(false);
-  const [showingSuggestions, setShowingSuggestions] = useState(false);
-  const [correctedQuery, setCorrectedQuery] = useState<string | null>(null);
+  const [showingSuggestions, setShowingSuggestions] = useState(() => restored?.showingSuggestions ?? false);
+  const [correctedQuery, setCorrectedQuery] = useState<string | null>(() => restored?.correctedQuery ?? null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [barHidden, setBarHidden] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
@@ -155,7 +177,11 @@ function ExplorePage() {
 
   useEffect(() => {
     void getSearchMetaV2()
-      .then((meta) => { setCategories(meta.categories); setPopular(meta.popular); })
+      .then((meta) => {
+        savedMeta = { categories: meta.categories, popular: meta.popular };
+        setCategories(meta.categories);
+        setPopular(meta.popular);
+      })
       .catch(() => undefined)
       .finally(() => setCategoriesReady(true));
     void getAppConfig().then((config) => {
@@ -273,8 +299,21 @@ function ExplorePage() {
 
   useEffect(() => {
     if (categoryPending) return;
+    if (skipFirstLoad.current) {
+      // Came back to results already on screen: keep them as they are.
+      skipFirstLoad.current = false;
+      return;
+    }
     load(true);
   }, [debounced, access, sort, categorySlug, device, shape, categoryPending]);
+
+  useEffect(() => {
+    if (loading || error || items.length === 0) return;
+    const key = resultsKey({ q: debounced || undefined, category: search.category, access, sort: search.sort, device: search.device, shape: search.shape });
+    savedResults.delete(key);
+    savedResults.set(key, { items, offset, hasMore, showingSuggestions, correctedQuery });
+    if (savedResults.size > 12) savedResults.delete(savedResults.keys().next().value!);
+  }, [items, offset, hasMore, loading]);
   useEffect(() => {
     if (debounced === (search.q ?? "")) return;
     setSearch({ q: debounced || undefined, category: categorySlug, access, sort, device: search.device });

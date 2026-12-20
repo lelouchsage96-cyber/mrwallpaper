@@ -53,9 +53,9 @@ export const Route = createFileRoute("/create")({
   headers: () => publicDocumentHeaders(),
   head: () => {
     const head = pageHead({
-      title: "Make Your Own Wallpaper – Bible Verse, Quote & Name Wallpaper Maker | MrWallpaper",
+      title: "Make Your Own Wallpaper, PFP or TikTok Banner – Free Maker | MrWallpaper",
       description:
-        "Make a free phone wallpaper with your own Bible verse, quote or name. Pick a background, your own colours or your own photo, choose from nine fonts, preview it on a lock screen and download it sized for your iPhone or Android.",
+        "Make a free phone wallpaper, profile picture or TikTok banner with your own Bible verse, quote or name. Pick a background, your own colours or photo, choose from nine fonts, preview it and download it. No sign-up.",
       path: "/create",
     });
     return { ...head, links: [...(head.links ?? []), { rel: "stylesheet", href: MAKER_FONTS_HREF }] };
@@ -63,10 +63,11 @@ export const Route = createFileRoute("/create")({
   component: CreatePage,
 });
 
-const FORMATS: Array<{ id: MakerFormat; label: string }> = [
-  { id: "phone", label: "Wallpaper" },
-  { id: "banner", label: "TikTok banner" },
-  { id: "pfp", label: "PFP" },
+/** The three things the maker makes, shown as cards at the top of the page. */
+const FORMAT_CARDS: Array<{ id: MakerFormat; label: string; hint: string }> = [
+  { id: "phone", label: "Wallpaper", hint: "Lock and home screen" },
+  { id: "pfp", label: "PFP", hint: "Round profile picture" },
+  { id: "banner", label: "TikTok banner", hint: "Profile background" },
 ];
 
 /** Unscaled width of the preview frame, phones below lg and from lg up. The
@@ -474,9 +475,30 @@ function CreatePage() {
       <DesktopNav />
       <main className="mx-auto max-w-6xl px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:px-6 lg:pb-20 lg:pt-5">
         <div className="max-w-2xl lg:mt-6">
-          <p className="hidden text-xs font-medium tracking-[0.18em] text-subtle uppercase lg:block">Wallpaper maker</p>
-          <h1 className="font-display text-3xl text-fg lg:mt-2 lg:text-5xl">Make your own wallpaper</h1>
-          <p className="mt-2 text-sm text-muted sm:text-base">Free, private and made right on your device.</p>
+          <p className="hidden text-xs font-medium tracking-[0.18em] text-subtle uppercase lg:block">Maker</p>
+          <h1 className="font-display text-3xl text-fg lg:mt-2 lg:text-5xl">Make your own {what}</h1>
+          <p className="mt-2 text-sm text-muted sm:text-base">
+            Wallpapers, profile pictures and TikTok banners with your own words. Free, private and made right on your
+            device.
+          </p>
+          <div role="group" aria-label="What are you making?" className="mt-4 grid grid-cols-3 gap-2 sm:max-w-xl">
+            {FORMAT_CARDS.map((card) => (
+              <button
+                key={card.id}
+                type="button"
+                aria-pressed={card.id === format}
+                onClick={() => pickFormat(card.id)}
+                className={cn(
+                  "flex min-h-[4.25rem] flex-col items-start justify-center rounded-2xl px-3 py-2 text-left ring-1 transition-colors",
+                  card.id === format ? "bg-fg/10 ring-fg/60" : "bg-elevated ring-border hover:ring-fg/30",
+                )}
+              >
+                <FormatIcon format={card.id} active={card.id === format} />
+                <span className="mt-1.5 block text-sm font-medium leading-tight text-fg">{card.label}</span>
+                <span className="block text-[11px] leading-snug text-subtle max-[380px]:hidden">{card.hint}</span>
+              </button>
+            ))}
+          </div>
           <button
             type="button"
             onClick={() => setShowHow((v) => !v)}
@@ -490,8 +512,8 @@ function CreatePage() {
             <ol className="mt-2 grid gap-1 text-sm text-muted">
               <li>1. Pick a verse, a quote or a name.</li>
               <li>2. Choose a background, your own colours or a photo.</li>
-              <li>3. Drag the text on the phone to move it, pinch to resize.</li>
-              <li>4. Download it sized for your phone. No sign-up needed.</li>
+              <li>3. Drag the text on the preview to move it, pinch to resize.</li>
+              <li>4. Download it at the right size for your phone, profile picture or TikTok banner. No sign-up needed.</li>
             </ol>
           ) : null}
         </div>
@@ -603,16 +625,15 @@ function CreatePage() {
               if (isTypingField(event.target)) setTyping(false);
             }}
           >
-            <Field label="What are you making?">
-              <Segmented items={FORMATS} value={format} onChange={pickFormat} />
-              {format !== "phone" ? (
-                <p className="mt-2 text-xs text-subtle">
+            {format !== "phone" ? (
+              <Field label={format === "banner" ? "TikTok banner size" : "PFP size"}>
+                <p className="text-xs text-subtle">
                   {format === "banner"
                     ? "3240 × 1920 for your TikTok profile background. Dashed lines show the 3-tile cut for a pinned 3-post banner."
                     : "1080 × 1080. The circle shows what TikTok, Instagram and most apps keep."}
                 </p>
-              ) : null}
-            </Field>
+              </Field>
+            ) : null}
 
             <Field label="What should it say?">
               <Segmented items={MODES} value={mode} onChange={setMode} />
@@ -1151,6 +1172,14 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
       {children}
     </section>
   );
+}
+
+/** Small drawn shape for each format card: a phone, a circle or a wide strip. */
+function FormatIcon({ format, active }: { format: MakerFormat; active: boolean }) {
+  const tone = active ? "border-fg" : "border-subtle";
+  if (format === "phone") return <span aria-hidden="true" className={cn("block h-5 w-3 rounded-[4px] border-[1.5px]", tone)} />;
+  if (format === "pfp") return <span aria-hidden="true" className={cn("block size-5 rounded-full border-[1.5px]", tone)} />;
+  return <span aria-hidden="true" className={cn("mt-1 block h-3 w-7 rounded-[3px] border-[1.5px]", tone)} />;
 }
 
 function Segmented<T extends string>({

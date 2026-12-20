@@ -41,6 +41,7 @@ import type { WallpaperCard, WallpaperDetail } from "@/lib/types";
 import { rememberRecentlyViewed } from "@/lib/recently-viewed";
 import { getExploreCategoryUrl } from "@/lib/explore-links";
 import { SoftLink } from "@/components/soft-link";
+import { HomeButton, KeepBrowsing } from "@/components/item-nav";
 
 export const Route = createFileRoute("/wallpaper/$id")({
   loader: async ({ params }) => {
@@ -388,6 +389,9 @@ function DetailsPage() {
           >
             <ChevronLeft className="size-5" />
           </button>
+          <div className="mr-auto pl-1">
+            <HomeButton />
+          </div>
           <div className="flex items-center gap-1">
             <button
               type="button"
@@ -753,19 +757,21 @@ function DetailsPage() {
             <ul className="mb-4 flex flex-wrap gap-2">
               {relatedCategories.map((category) => (
                 <li key={category.slug}>
-                  <a
+                  <SoftLink
                     href={categoryPath(category.slug)}
                     className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-elevated px-4 text-sm text-fg hover:bg-surface"
                   >
                     {category.name}
                     <ArrowRight className="size-3.5 text-muted" aria-hidden="true" />
-                  </a>
+                  </SoftLink>
                 </li>
               ))}
             </ul>
           ) : null}
         </BrowseSection>
       ) : null}
+
+      <KeepBrowsing className="px-4 lg:px-6" />
 
       <div className="mw-glass mw-glass-nav fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 lg:hidden">
         <div className="mx-auto flex max-w-md items-center gap-2">

@@ -8,6 +8,22 @@ import { useCallback, useEffect, useRef, useState } from "react";
  * the automatic loading until `retry` is called, instead of firing again on
  * every render.
  */
+type Saved = { firstId: string | undefined; items: unknown[]; page: number; hasMore: boolean };
+
+/**
+ * Pages already loaded, per list address, for this tab only. Coming back to a
+ * list (Back from a wallpaper, banner or PFP) shows every page you had scrolled
+ * through, so the scroll position lands where you left it instead of near the
+ * end of a shorter list.
+ */
+const savedLists = new Map<string, Saved>();
+const MAX_SAVED_LISTS = 12;
+
+function listKey(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.location.pathname + window.location.search;
+}
+
 export function usePagedItems<T extends { id: string }>({
   items,
   page,
@@ -19,9 +35,17 @@ export function usePagedItems<T extends { id: string }>({
   hasMore: boolean;
   fetchPage: (page: number) => Promise<{ items: T[]; page: number; hasMore: boolean }>;
 }) {
-  const [loaded, setLoaded] = useState(items);
-  const [loadedPage, setLoadedPage] = useState(page);
-  const [more, setMore] = useState(hasMore);
+  // Restore only when the saved list starts with the same first item, so a
+  // list that changed since (new uploads, another sort) starts fresh.
+  const [restored] = useState(() => {
+    const key = listKey();
+    const saved = key ? savedLists.get(key) : undefined;
+    return saved && saved.firstId === items[0]?.id && saved.page > page ? { key: key!, saved } : null;
+  });
+  const [loaded, setLoaded] = useState<T[]>(restored ? (restored.saved.items as T[]) : items);
+  const [loadedPage, setLoadedPage] = useState(restored ? restored.saved.page : page);
+  const [more, setMore] = useState(restored ? restored.saved.hasMore : hasMore);
+  const skipReset = useRef(Boolean(restored));
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const generation = useRef(0);
@@ -30,6 +54,10 @@ export function usePagedItems<T extends { id: string }>({
   fetchRef.current = fetchPage;
 
   useEffect(() => {
+    if (skipReset.current) {
+      skipReset.current = false;
+      return;
+    }
     generation.current += 1;
     busy.current = false;
     setLoaded(items);
@@ -64,6 +92,15 @@ export function usePagedItems<T extends { id: string }>({
         setLoading(false);
       });
   }, [failed, loadedPage, more]);
+
+  useEffect(() => {
+    // Remember the list only once more than its first page is loaded.
+    const key = listKey();
+    if (!key || loadedPage <= page) return;
+    savedLists.delete(key);
+    savedLists.set(key, { firstId: items[0]?.id, items: loaded, page: loadedPage, hasMore: more });
+    if (savedLists.size > MAX_SAVED_LISTS) savedLists.delete(savedLists.keys().next().value!);
+  }, [loaded, loadedPage, more]);
 
   const retry = useCallback(() => setFailed(false), []);
 

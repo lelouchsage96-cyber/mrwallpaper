@@ -1,7 +1,11 @@
-import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
-import { Download, LayoutGrid } from "lucide-react";
+import { createFileRoute, notFound, redirect, useNavigate } from "@tanstack/react-router";
+import { ChevronLeft, Download, LayoutGrid, Share2 } from "lucide-react";
 import { useState } from "react";
+import { showActionToast } from "@/components/action-toast";
 import { BannerGrid } from "@/components/banner-grid";
+import { HomeButton, KeepBrowsing } from "@/components/item-nav";
+import { SoftLink } from "@/components/soft-link";
+import { bannerHeroSrcSet } from "@/lib/wallpaper-card-media";
 import { DesktopNav } from "@/components/bottom-nav";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { DownloadSheet } from "@/components/download-sheet";
@@ -104,7 +108,39 @@ function BannerPage() {
   const H = banner?.height || 1920;
   const hasPhoneSize = W > PHONE_SIZE_FROM_WIDTH;
   const [fileSize, setFileSize] = useState<"phone" | "full">(hasPhoneSize ? "phone" : "full");
+  const navigate = useNavigate();
   if (!banner) return null;
+
+  function goBack() {
+    // Step back only within this site; a visitor from a search or a shared
+    // link goes to the banner's theme instead of leaving the site.
+    let inSite = false;
+    try {
+      inSite = Boolean(document.referrer) && new URL(document.referrer).origin === window.location.origin;
+    } catch {
+      inSite = false;
+    }
+    const index = (window.history.state as { __TSR_index?: number } | null)?.__TSR_index;
+    if (window.history.length > 1 && (inSite || (typeof index === "number" && index > 0))) {
+      window.history.back();
+      return;
+    }
+    void navigate({ href: bannerCategoryPath(banner!.categorySlug) });
+  }
+
+  async function share() {
+    const url = `${window.location.origin}${window.location.pathname}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: banner!.title, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      showActionToast("Link copied");
+    } catch {
+      // A cancelled share stays quiet.
+    }
+  }
 
   // Where the three tiles are cut, as percentages of the preview.
   const rects = tileRects(W, H);
@@ -124,7 +160,30 @@ function BannerPage() {
   return (
     <>
       <DesktopNav />
-      <main className="mx-auto max-w-6xl px-4 pb-32 pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:pb-20 lg:pt-6">
+      <main className="mx-auto max-w-6xl px-4 pb-32 pt-[calc(env(safe-area-inset-top)+0.75rem)] sm:pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:pb-20 lg:pt-6">
+        {/* Phones: the same Back, Home and Share buttons as wallpaper and PFP pages. */}
+        <div className="flex items-center gap-1 sm:hidden">
+          <button
+            type="button"
+            onClick={goBack}
+            aria-label="Back"
+            className="mw-glass-button grid size-11 place-items-center rounded-full text-fg"
+          >
+            <ChevronLeft className="size-5" />
+          </button>
+          <div className="mr-auto pl-1">
+            <HomeButton />
+          </div>
+          <button
+            type="button"
+            onClick={() => void share()}
+            aria-label="Share banner"
+            className="mw-glass-button grid size-11 place-items-center rounded-full text-fg"
+          >
+            <Share2 className="size-5" strokeWidth={1.75} />
+          </button>
+        </div>
+        <div className="hidden sm:block">
         <Breadcrumbs
           items={[
             { name: "Home", href: HOME_PATH },
@@ -133,11 +192,12 @@ function BannerPage() {
             { name: banner.title },
           ]}
         />
+        </div>
 
         {/* Title and download first, as on wallpaper and PFP pages. */}
-        <div className="mt-4 lg:flex lg:items-end lg:justify-between lg:gap-10">
+        <div className="mt-3 sm:mt-4 lg:flex lg:items-end lg:justify-between lg:gap-10">
           <div className="min-w-0 max-w-2xl">
-            <h1 className="font-display text-3xl text-fg sm:text-4xl">{banner.title}</h1>
+            <h1 className="font-display text-[1.75rem] leading-tight text-fg sm:text-4xl">{banner.title}</h1>
             <p className="mt-1 text-sm text-subtle">
               {banner.categoryName} · {W} × {H}
               {banner.fileSizeBytes ? ` · ${formatBytes(banner.fileSizeBytes)}` : ""}
@@ -152,13 +212,15 @@ function BannerPage() {
                   checked={fileSize === "phone"}
                   onSelect={() => setFileSize("phone")}
                   label="Phone size"
-                  detail={`${PHONE_BANNER_WIDTH} × ${phoneH} · about ${formatBytes(phoneBytes)}`}
+                  detail={`About ${formatBytes(phoneBytes)}`}
+                  sub={`${PHONE_BANNER_WIDTH} × ${phoneH}`}
                 />
                 <SizeChoice
                   checked={fileSize === "full"}
                   onSelect={() => setFileSize("full")}
                   label="Full size"
-                  detail={`${W} × ${H}${banner.fileSizeBytes ? ` · ${formatBytes(banner.fileSizeBytes)}` : ""}`}
+                  detail={banner.fileSizeBytes ? formatBytes(banner.fileSizeBytes) : "Original"}
+                  sub={`${W} × ${H}`}
                 />
               </div>
             ) : null}
@@ -179,6 +241,8 @@ function BannerPage() {
           <div className="relative overflow-hidden rounded-2xl bg-elevated ring-1 ring-border">
             <img
               src={banner.previewUrl}
+              srcSet={bannerHeroSrcSet(banner.previewUrl, banner.previewWidth) ?? undefined}
+              sizes="(min-width: 1152px) 1120px, calc(100vw - 2rem)"
               alt={banner.altText || `${banner.title} TikTok banner`}
               width={banner.previewWidth}
               height={banner.previewHeight}
@@ -201,9 +265,9 @@ function BannerPage() {
               </div>
             </div>
           </div>
-          <figcaption className="mt-2 text-xs text-subtle">
-            Dashed lines show where the 3-tile version is cut. On your profile, your photo and username sit over part of the
-            background, so keep the main subject clear of the centre-left.
+          <figcaption className="mt-2 text-xs leading-relaxed text-subtle">
+            Dashed lines show where the 3 tiles are cut.
+            <span className="hidden sm:inline"> On your profile, your photo and username sit over part of the background, so keep the main subject clear of the centre-left.</span>
           </figcaption>
         </figure>
 
@@ -224,20 +288,20 @@ function BannerPage() {
         </div>
 
         {pfps.length > 0 ? (
-          <section className="mt-12" aria-labelledby="matching-pfps">
+          <section className="mt-10 sm:mt-12" aria-labelledby="matching-pfps">
             <div className="mb-4 flex items-end justify-between gap-3">
               <div>
-                <h2 id="matching-pfps" className="font-display text-2xl text-fg">Matching profile pictures</h2>
+                <h2 id="matching-pfps" className="font-display text-xl text-fg sm:text-2xl">Matching profile pictures</h2>
                 <p className="mt-0.5 text-xs text-subtle">Pair this banner with a PFP in the same style</p>
               </div>
-              <a href="/pfps" className="inline-flex min-h-11 items-center text-sm text-muted hover:text-fg">
+              <SoftLink href="/pfps" className="inline-flex min-h-11 items-center text-sm text-muted hover:text-fg">
                 All PFPs
-              </a>
+              </SoftLink>
             </div>
-            <ul className="flex flex-wrap gap-4">
+            <ul className="grid grid-cols-4 gap-3 sm:flex sm:flex-wrap sm:gap-4">
               {pfps.map((card) => (
-                <li key={card.id} className="w-20 sm:w-24">
-                  <a href={pfpPath(card.slug || card.id)} className="group block text-center" title={card.title}>
+                <li key={card.id} className="min-w-0 sm:w-24">
+                  <SoftLink href={pfpPath(card.slug || card.id)} className="group block text-center" title={card.title}>
                     <span className="block aspect-square overflow-hidden rounded-full bg-surface ring-1 ring-border transition-transform group-hover:scale-105">
                       <img
                         src={card.thumbnailUrl}
@@ -248,7 +312,7 @@ function BannerPage() {
                       />
                     </span>
                     <span className="mt-1.5 block truncate text-xs text-muted group-hover:text-fg">{card.title}</span>
-                  </a>
+                  </SoftLink>
                 </li>
               ))}
             </ul>
@@ -256,21 +320,23 @@ function BannerPage() {
         ) : null}
 
         {related.length > 0 ? (
-          <section className="mt-12" aria-labelledby="more-banners">
+          <section className="mt-10 sm:mt-12" aria-labelledby="more-banners">
             <div className="mb-4 flex items-end justify-between gap-3">
-              <h2 id="more-banners" className="font-display text-2xl text-fg">
+              <h2 id="more-banners" className="font-display text-xl text-fg sm:text-2xl">
                 Related banners
               </h2>
-              <a
+              <SoftLink
                 href={bannerCategoryPath(banner.categorySlug)}
-                className="inline-flex min-h-11 items-center text-sm text-muted hover:text-fg"
+                className="inline-flex min-h-11 shrink-0 items-center text-sm text-muted hover:text-fg"
               >
-                More {banner.categoryName}
-              </a>
+                More
+              </SoftLink>
             </div>
             <BannerGrid items={related} />
           </section>
         ) : null}
+
+        <KeepBrowsing />
 
         <SiteFooter />
       </main>
@@ -313,11 +379,13 @@ function SizeChoice({
   onSelect,
   label,
   detail,
+  sub,
 }: {
   checked: boolean;
   onSelect: () => void;
   label: string;
   detail: string;
+  sub: string;
 }) {
   return (
     <button
@@ -330,7 +398,8 @@ function SizeChoice({
       }`}
     >
       <span className="block text-sm font-medium text-fg">{label}</span>
-      <span className="block text-[11px] leading-snug text-subtle">{detail}</span>
+      <span className="block text-xs leading-snug text-muted">{detail}</span>
+      <span className="block text-xs leading-snug text-subtle">{sub}</span>
     </button>
   );
 }
