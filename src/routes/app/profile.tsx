@@ -158,7 +158,7 @@ function ProfilePage() {
       {user && downloads.length > 0 ? (
         <section className="mt-7">
           <div className="mb-2.5 flex items-end justify-between px-1">
-            <h2 className="text-sm font-medium text-muted">Recent downloads</h2>
+            <h2 className="font-sans text-sm font-medium text-muted">Recent downloads</h2>
             <Link to="/app/downloads" className="text-sm text-muted hover:text-fg" aria-label="See all downloads">
               {t.profile.seeHistory}
             </Link>
@@ -167,7 +167,7 @@ function ProfilePage() {
         </section>
       ) : null}
 
-      <SettingsGroup title={t.profile.appearance}>
+      <SettingsGroup title={t.profile.appearance} plain>
         <div className="p-2">
           <div role="radiogroup" aria-label="Theme" className="grid grid-cols-3 gap-1 rounded-[14px] bg-surface p-1">
             {themes.map((opt) => (
@@ -371,11 +371,12 @@ function RowIcon({ icon: Icon }: { icon: LucideIcon }) {
   );
 }
 
-function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
+function SettingsGroup({ title, plain, children }: { title: string; plain?: boolean; children: ReactNode }) {
+  const box = "divide-y divide-border overflow-hidden rounded-[18px] bg-elevated ring-1 ring-border";
   return (
     <section className="mt-7">
-      <h2 className="mb-2 px-1 text-sm font-medium text-muted">{title}</h2>
-      <ul className="divide-y divide-border overflow-hidden rounded-[18px] bg-elevated ring-1 ring-border">{children}</ul>
+      <h2 className="mb-2 px-1 font-sans text-sm font-medium text-muted">{title}</h2>
+      {plain ? <div className={box}>{children}</div> : <ul className={box}>{children}</ul>}
     </section>
   );
 }
