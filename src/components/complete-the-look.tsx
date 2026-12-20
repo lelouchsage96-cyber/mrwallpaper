@@ -1,7 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { SoftLink } from "@/components/soft-link";
-import { cardSource } from "@/lib/wallpaper-card-media";
+import { cardSource, fallBackToThumbnail } from "@/lib/wallpaper-card-media";
 import { trackEvent } from "@/lib/analytics";
 import { bannerPath, pfpPath } from "@/lib/seo";
 import { matchShopProducts, shopProductUrl } from "@/lib/shop-products";
@@ -43,7 +43,7 @@ export function CompleteTheLook({
                     className="block size-16 overflow-hidden rounded-full bg-surface ring-1 ring-border transition-transform hover:scale-105 sm:size-[4.5rem]"
                     title={card.title}
                   >
-                    <img src={cardSource(card)} alt={card.altText || card.title} loading="lazy" decoding="async" className="size-full object-cover" />
+                    <img src={cardSource(card)} onError={(event) => fallBackToThumbnail(event.currentTarget, card.thumbnailUrl)} alt={card.altText || card.title} loading="lazy" decoding="async" className="size-full object-cover" />
                   </SoftLink>
                 </li>
               ))}
@@ -62,7 +62,7 @@ export function CompleteTheLook({
                     style={{ aspectRatio: card.width > 0 && card.height > 0 ? `${card.width} / ${card.height}` : "3 / 1" }}
                     title={card.title}
                   >
-                    <img src={cardSource(card)} alt={card.altText || card.title} loading="lazy" decoding="async" className="size-full object-cover" />
+                    <img src={cardSource(card)} onError={(event) => fallBackToThumbnail(event.currentTarget, card.thumbnailUrl)} alt={card.altText || card.title} loading="lazy" decoding="async" className="size-full object-cover" />
                   </SoftLink>
                 </li>
               ))}

@@ -5,7 +5,7 @@ import { showActionToast } from "@/components/action-toast";
 import { BannerGrid } from "@/components/banner-grid";
 import { HomeButton, KeepBrowsing } from "@/components/item-nav";
 import { SoftLink } from "@/components/soft-link";
-import { bannerHeroSrcSet, cardSource, originalSafeImage } from "@/lib/wallpaper-card-media";
+import { bannerHeroSrcSet, cardSource, originalSafeImage, fallBackToThumbnail } from "@/lib/wallpaper-card-media";
 import { DesktopNav } from "@/components/bottom-nav";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { DownloadSheet } from "@/components/download-sheet";
@@ -305,6 +305,7 @@ function BannerPage() {
                     <span className="block aspect-square overflow-hidden rounded-full bg-surface ring-1 ring-border transition-transform group-hover:scale-105">
                       <img
                         src={cardSource(card)}
+                        onError={(event) => fallBackToThumbnail(event.currentTarget, card.thumbnailUrl)}
                         alt={card.altText || card.title}
                         loading="lazy"
                         decoding="async"

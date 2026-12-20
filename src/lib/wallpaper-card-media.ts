@@ -107,3 +107,8 @@ export function originalSafeImage(previewUrl: string): string {
   if (typeof __DEPLOY_TARGET__ === "undefined" || __DEPLOY_TARGET__ !== "cloudflare") return previewUrl;
   return optimizedImage(previewUrl, 2048, 85);
 }
+
+/** onError for a small resized picture: switch once to the plain thumbnail. */
+export function fallBackToThumbnail(img: HTMLImageElement, thumbnailUrl: string): void {
+  if (thumbnailUrl && img.getAttribute("src") !== thumbnailUrl) img.src = thumbnailUrl;
+}
