@@ -566,7 +566,19 @@ function CreatePage() {
                   "--frame-w-lg": `${frame.lg}px`,
                 } as CSSProperties
               }
+              data-format={format}
+              data-frame={frame.sm}
             >
+              {/* Size the phone preview for this screen before the page first
+                  paints, the same way the resize code below does, so the
+                  starting picture shows at its final size straight away. */}
+              <script
+                suppressHydrationWarning
+                dangerouslySetInnerHTML={{
+                  __html:
+                    "(function(){var e=document.currentScript&&document.currentScript.parentElement;if(!e||innerWidth>=1024)return;var h=document.documentElement.clientHeight||innerHeight,f=e.getAttribute('data-format'),w=+e.getAttribute('data-frame'),z;if(f==='phone')z=h*.44/563;else{var fh=f==='banner'?w*1920/3240:w;z=Math.min((innerWidth-32)/w,h*.44/fh)}e.style.setProperty('--preview-zoom',String(Math.min(1,Math.max(.25,z))))})()",
+                }}
+              />
               <div
                 ref={phoneRef}
                 className="relative w-full max-lg:w-[var(--frame-w)] lg:w-[var(--frame-w-lg)] lg:origin-top-left lg:[transform:scale(var(--desk-zoom))] max-lg:origin-top-left max-lg:[transform:scale(var(--preview-zoom))] max-lg:transition-transform max-lg:duration-200 max-lg:ease-out max-lg:[will-change:transform]"
