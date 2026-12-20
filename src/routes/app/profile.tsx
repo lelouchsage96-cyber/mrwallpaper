@@ -55,6 +55,9 @@ function ProfilePage() {
   const sessionRecheckAttempted = useRef(false);
 
   const userId = user?.id ?? null;
+  // Until the one extra session check has run for a signed-out visitor, keep
+  // showing the placeholder, so the card never flashes Guest and then a user.
+  const checking = isPending || sessionRechecking || (!user && !sessionRecheckAttempted.current);
 
   useEffect(() => {
     if (isPending || user || sessionRecheckAttempted.current) return;
@@ -121,10 +124,10 @@ function ProfilePage() {
       <p className="mt-1 text-sm leading-snug text-muted lg:hidden">Your saved picks, downloads and settings, all in one place.</p>
 
       <section className="mt-5 overflow-hidden rounded-[22px] bg-elevated p-5 ring-1 ring-border lg:mt-0">
-        {isPending || sessionRechecking ? (
+        {checking ? (
           // Same height as the signed-out card, which most visitors see, so nothing jumps when it fills in.
           <div aria-hidden>
-            <div className="flex items-center gap-3.5">
+            <div className="flex h-14 items-center gap-3.5">
               <span className="size-14 shrink-0 animate-pulse rounded-full bg-surface" />
               <span className="flex-1 space-y-2">
                 <span className="block h-4 w-24 animate-pulse rounded bg-surface" />
@@ -134,7 +137,7 @@ function ProfilePage() {
             <div className="mt-4 h-11 animate-pulse rounded-[12px] bg-surface" />
           </div>
         ) : user ? (
-          <div className="flex min-w-0 items-center gap-3.5">
+          <div className="flex h-14 min-w-0 items-center gap-3.5">
             <span className="grid size-14 shrink-0 place-items-center rounded-full bg-brand/15 text-lg font-semibold text-fg ring-2 ring-brand/40">
               {(user.displayName ?? user.primaryEmail ?? "M").charAt(0).toUpperCase()}
             </span>
@@ -144,15 +147,15 @@ function ProfilePage() {
             </div>
           </div>
         ) : (
-          <div className="flex items-center gap-3.5">
+          <div className="flex h-14 items-center gap-3.5">
             <MwMark className="size-14 shrink-0" />
             <div className="min-w-0 flex-1">
-              <p className="font-medium text-fg">{t.profile.guest}</p>
-              <p className="mt-0.5 text-sm leading-snug text-muted">{t.profile.guestHint}</p>
+              <p className="truncate font-medium text-fg">{t.profile.guest}</p>
+              <p className="mt-0.5 truncate text-sm text-muted">{t.profile.guestHint}</p>
             </div>
           </div>
         )}
-        {!isPending && !sessionRechecking && !user ? (
+        {!checking && !user ? (
           <Button className="mt-4 w-full" onClick={() => navigate({ to: "/login", search: { next: "/app/profile" } })}>
             {t.auth.signIn}
           </Button>

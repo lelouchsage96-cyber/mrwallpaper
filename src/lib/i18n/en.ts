@@ -191,7 +191,7 @@ export const t = {
   profile: {
     title: "Profile",
     guest: "Guest",
-    guestHint: "Sign in to save favorites, downloads, and Premium.",
+    guestHint: "Sign in to keep your saves.",
     downloads: "Download History",
     favorites: "Saved",
     settings: "Settings",
