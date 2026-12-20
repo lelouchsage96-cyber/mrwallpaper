@@ -326,8 +326,8 @@ function ShelfHeader({ title, subtitle, moreHref }: { title: string; subtitle?: 
         {subtitle ? <p className="mt-0.5 text-xs text-muted">{subtitle}</p> : null}
       </div>
       {moreHref ? (
-        <SoftLink href={moreHref} aria-label={`More ${title.toLowerCase()}`} className="inline-flex min-h-11 shrink-0 items-center gap-0.5 text-sm font-medium text-muted hover:text-fg">
-          More
+        <SoftLink href={moreHref} aria-label={`See all ${title.toLowerCase()}`} className="inline-flex min-h-11 shrink-0 items-center gap-0.5 text-sm font-medium text-muted hover:text-fg">
+          See all
           <ChevronRight className="size-4" />
         </SoftLink>
       ) : null}
