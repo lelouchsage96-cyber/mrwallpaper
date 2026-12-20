@@ -118,10 +118,21 @@ function ProfilePage() {
   return (
     <div className="mx-auto max-w-2xl px-4 pb-8 pt-5 lg:px-0 lg:pt-6">
       <h1 className="font-display text-3xl text-fg lg:hidden">{t.profile.title}</h1>
+      <p className="mt-1 text-sm leading-snug text-muted lg:hidden">Your saved picks, downloads and settings, all in one place.</p>
 
       <section className="mt-5 overflow-hidden rounded-[22px] bg-elevated p-5 ring-1 ring-border lg:mt-0">
         {isPending || sessionRechecking ? (
-          <div className="h-14 animate-pulse rounded-[12px] bg-surface" />
+          // Same height as the signed-out card, which most visitors see, so nothing jumps when it fills in.
+          <div aria-hidden>
+            <div className="flex items-center gap-3.5">
+              <span className="size-14 shrink-0 animate-pulse rounded-full bg-surface" />
+              <span className="flex-1 space-y-2">
+                <span className="block h-4 w-24 animate-pulse rounded bg-surface" />
+                <span className="block h-3.5 w-48 max-w-full animate-pulse rounded bg-surface" />
+              </span>
+            </div>
+            <div className="mt-4 h-11 animate-pulse rounded-[12px] bg-surface" />
+          </div>
         ) : user ? (
           <div className="flex min-w-0 items-center gap-3.5">
             <span className="grid size-14 shrink-0 place-items-center rounded-full bg-brand/15 text-lg font-semibold text-fg ring-2 ring-brand/40">
