@@ -19,7 +19,12 @@ export type MakerFont = {
   scale: number;
   /** Loaded from MAKER_FONTS_HREF rather than the site-wide stylesheet. */
   web?: boolean;
+  /** Its own stylesheet, fetched only when the font is picked, so the maker
+   * page doesn't download fonts nobody uses. */
+  lazyHref?: string;
 };
+
+const GOOGLE_FONTS = "https://fonts.googleapis.com/css2?display=swap&family=";
 
 export const MAKER_FONTS: MakerFont[] = [
   { id: "elegant", label: "Elegant", family: '"Instrument Serif", Georgia, serif', weight: 400, scale: 1.18 },
@@ -31,6 +36,12 @@ export const MAKER_FONTS: MakerFont[] = [
   { id: "handwritten", label: "Handwritten", family: "Caveat, cursive", weight: 500, scale: 1.3, web: true },
   { id: "luxe", label: "Luxe", family: '"Playfair Display", Georgia, serif', weight: 500, style: "italic", scale: 1.02, web: true },
   { id: "chunky", label: "Chunky", family: '"Archivo Black", Impact, sans-serif', weight: 400, upper: true, tracking: 0.01, scale: 0.84, web: true },
+  // Open-licence (OFL) fonts, each fetched only when picked.
+  { id: "gothic", label: "Gothic", family: '"Pirata One", Georgia, serif', weight: 400, scale: 1.2, lazyHref: `${GOOGLE_FONTS}Pirata+One` },
+  { id: "spiked", label: "Spiked", family: '"Metal Mania", Georgia, serif', weight: 400, upper: true, tracking: 0.01, scale: 1.02, lazyHref: `${GOOGLE_FONTS}Metal+Mania` },
+  { id: "rounded", label: "Rounded", family: "Fredoka, Outfit, system-ui, sans-serif", weight: 700, upper: true, tracking: 0.02, scale: 0.92, lazyHref: `${GOOGLE_FONTS}Fredoka:wght@700` },
+  { id: "poster", label: "Poster", family: '"Barlow Semi Condensed", Outfit, system-ui, sans-serif', weight: 700, upper: true, tracking: 0.01, scale: 1.02, lazyHref: `${GOOGLE_FONTS}Barlow+Semi+Condensed:wght@700` },
+  { id: "retro", label: "Retro", family: 'Shrikhand, "Archivo Black", cursive', weight: 400, scale: 0.92, lazyHref: `${GOOGLE_FONTS}Shrikhand` },
 ];
 
 /** The Google Fonts stylesheet for the maker's extra fonts. Only the maker
@@ -96,7 +107,29 @@ function toHex(rgb: [number, number, number]): string {
 export type MakerAlign = "center" | "left";
 
 /** How the text sits on the background: bare, or on a soft rounded card. */
-export type MakerTextStyle = "plain" | "card" | "outline" | "chrome" | "glow";
+export type MakerTextStyle =
+  | "plain"
+  | "card"
+  | "outline"
+  | "chrome"
+  | "glow"
+  | "echo"
+  | "fold"
+  | "liquid"
+  | "fill"
+  | "arc"
+  | "metal";
+
+/** The font each newer style looks best in. Picking the style switches to it;
+ * the visitor can still pick any other font afterwards. */
+export const STYLE_FONTS: Partial<Record<MakerTextStyle, string>> = {
+  echo: "rounded",
+  fold: "poster",
+  liquid: "chunky",
+  fill: "chunky",
+  arc: "retro",
+  metal: "spiked",
+};
 
 export type MakerPosition = "upper" | "middle" | "lower";
 
@@ -335,7 +368,8 @@ export function drawWallpaper(
     start,
     min: w * 0.035,
     maxWidth,
-    maxHeight: h * (design.mode === "name" ? 0.3 : 0.36) * Math.max(1, sizeScale),
+    // Echo stacks faded copies above the words, so it gets less room per line.
+    maxHeight: h * (design.mode === "name" ? 0.3 : 0.36) * Math.max(1, sizeScale) * (textStyle === "echo" ? 0.7 : 1),
     lineHeight,
     measureAt,
   });
@@ -343,7 +377,9 @@ export function drawWallpaper(
   const reference = design.mode === "verse" ? design.reference.trim().toUpperCase() : "";
   const refSize = Math.max(w * 0.026, Math.min(w * 0.034, size * 0.45));
   const refGap = reference ? size * 0.9 : 0;
-  const blockHeight = lines.length * size * lineHeight + (reference ? refGap + refSize : 0);
+  // Room above the first line for the echo copies.
+  const extraTop = textStyle === "echo" ? size * ECHO_STEP * ECHO_COPIES : 0;
+  const blockHeight = extraTop + lines.length * size * lineHeight + (reference ? refGap + refSize : 0);
   const widest = Math.max(...lines.map((line) => measureAt(line, size)), reference ? w * 0.3 : 0);
   const padX = w * 0.07;
   const padY = size * 0.9;
@@ -361,7 +397,7 @@ export function drawWallpaper(
     centerX = boxW + mx * 2 >= w ? w / 2 : clampRange(place.x * w, boxW / 2 + mx, w - boxW / 2 - mx);
     centerY = boxH + my * 2 >= h ? h / 2 : clampRange(place.y * h, boxH / 2 + my, h - boxH / 2 - my);
   }
-  let y = centerY - blockHeight / 2 + size * lineHeight * 0.5;
+  let y = centerY - blockHeight / 2 + extraTop + size * lineHeight * 0.5;
 
   const lightInk = isLight(design.ink);
   const x = place ? (align === "left" ? centerX - widest / 2 : centerX) : align === "left" ? (w - maxWidth) / 2 : w / 2;
@@ -391,23 +427,61 @@ export function drawWallpaper(
   }
   ctx.font = fontString(font, size);
   setTracking(ctx, (font.tracking ?? 0) * size);
-  for (const line of lines) {
-    if (textStyle === "chrome") drawChromeLine(ctx, line, x, y, size);
-    else if (textStyle === "glow") drawGlowLine(ctx, line, x, y, size, design.ink);
-    else {
-      if (textStyle === "outline") ctx.strokeText(line, x, y);
-      ctx.fillText(line, x, y);
+
+  // Where each line sits, so styles that paint the whole block at once
+  // (picture fill, folds, liquid) can reach every line.
+  const placed = lines.map((line, i) => ({ line, y: y + i * size * lineHeight }));
+  const lineCenter = (line: string) => (align === "left" ? x + ctx.measureText(line).width / 2 : x);
+
+  if (textStyle === "fill") {
+    drawPictureFill(ctx, placed, x, size, w, h, bg, photo, design.ink);
+  } else if (textStyle === "fold") {
+    drawFoldBlock(ctx, placed, x, size, w, h, design.ink);
+  } else if (textStyle === "liquid") {
+    drawLiquidBlock(ctx, placed, x, size, w, h);
+    const first = placed[0];
+    const last = placed[placed.length - 1];
+    if (first && last) {
+      const firstWidth = ctx.measureText(first.line).width;
+      const lastWidth = ctx.measureText(last.line).width;
+      drawSparkle(ctx, lineCenter(first.line) - firstWidth * 0.44, first.y - size * 0.52, size * 0.42);
+      drawSparkle(ctx, lineCenter(last.line) + lastWidth * 0.5 + size * 0.05, last.y - size * 0.12, size * 0.55);
     }
-    y += size * lineHeight;
+  } else {
+    for (const { line, y: lineY } of placed) {
+      if (textStyle === "chrome") drawChromeLine(ctx, line, x, lineY, size);
+      else if (textStyle === "glow") drawGlowLine(ctx, line, x, lineY, size, design.ink);
+      else if (textStyle === "echo") drawEchoLine(ctx, line, x, lineY, size, design.ink);
+      else if (textStyle === "metal") drawMetalLine(ctx, line, x, lineY, size);
+      else if (textStyle === "arc") drawArcLine(ctx, line, lineCenter(line), lineY, size, (font.tracking ?? 0) * size);
+      else {
+        if (textStyle === "outline") ctx.strokeText(line, x, lineY);
+        ctx.fillText(line, x, lineY);
+      }
+    }
   }
+  y += lines.length * size * lineHeight;
+
+  // The verse reference and credit after a styled block: plain, readable ink.
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 0;
   if (textStyle === "chrome") {
     ctx.shadowColor = "rgba(0,0,0,0.35)";
     ctx.shadowBlur = w * 0.01;
-    ctx.shadowOffsetY = 0;
     ctx.fillStyle = "#e4e0f0";
   } else if (textStyle === "glow") {
     ctx.shadowColor = "rgba(168,85,247,0.9)";
     ctx.shadowBlur = size * 0.3;
+  } else if (textStyle === "liquid") {
+    ctx.fillStyle = "#d6e9fb";
+  } else if (textStyle === "metal" || textStyle === "fill") {
+    ctx.fillStyle = "#e6e6ea";
+  } else if (textStyle === "arc") {
+    ctx.fillStyle = "#dff3ff";
+  } else {
+    ctx.fillStyle = design.ink;
   }
 
   if (reference) {
@@ -472,6 +546,263 @@ function drawGlowLine(ctx: Ctx, line: string, x: number, y: number, size: number
   ctx.shadowColor = "rgba(196,140,255,0.9)";
   ctx.shadowBlur = size * 0.18;
   ctx.fillText(line, x, y);
+  ctx.restore();
+}
+
+const ECHO_COPIES = 4;
+const ECHO_STEP = 0.24;
+
+type PlacedLine = { line: string; y: number };
+
+/** A canvas the size of the wallpaper, for effects that need the letters'
+ * shape as a mask. */
+function scratchCanvas(w: number, h: number, ctx: Ctx): Ctx | null {
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const out = canvas.getContext("2d") as Ctx | null;
+  if (!out) return null;
+  out.font = ctx.font;
+  out.textAlign = ctx.textAlign;
+  out.textBaseline = ctx.textBaseline;
+  if ("letterSpacing" in ctx && "letterSpacing" in out) out.letterSpacing = ctx.letterSpacing ?? "0px";
+  return out;
+}
+
+/** The words repeated above themselves in fading copies. */
+function drawEchoLine(ctx: Ctx, line: string, x: number, y: number, size: number, ink: string) {
+  ctx.save();
+  ctx.shadowColor = "transparent";
+  ctx.fillStyle = ink;
+  for (let i = ECHO_COPIES; i >= 1; i--) {
+    ctx.globalAlpha = 0.16 + (ECHO_COPIES - i) * 0.15;
+    ctx.fillText(line, x, y - i * size * ECHO_STEP);
+  }
+  ctx.globalAlpha = 1;
+  ctx.fillText(line, x, y);
+  ctx.restore();
+}
+
+/** Bold letters with soft shadows falling across them, as if folded. */
+function drawFoldBlock(ctx: Ctx, placed: PlacedLine[], x: number, size: number, w: number, h: number, ink: string) {
+  const layer = scratchCanvas(w, h, ctx);
+  if (!layer) {
+    for (const { line, y } of placed) ctx.fillText(line, x, y);
+    return;
+  }
+  layer.fillStyle = ink;
+  for (const { line, y } of placed) layer.fillText(line, x, y);
+  // Soft bands of shade, only where there are letters.
+  layer.globalCompositeOperation = "source-atop";
+  const shade = isLight(ink) ? "rgba(0,0,0,0.62)" : "rgba(255,255,255,0.5)";
+  const step = size * 0.66;
+  const band = size * 0.42;
+  for (let bx = (w % step) / 2 - step * 0.3; bx < w; bx += step) {
+    const gradient = layer.createLinearGradient(bx, 0, bx + band, 0);
+    gradient.addColorStop(0, "rgba(0,0,0,0)");
+    gradient.addColorStop(0.55, shade);
+    gradient.addColorStop(1, "rgba(0,0,0,0)");
+    layer.fillStyle = gradient;
+    layer.fillRect(bx, 0, band, h);
+  }
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.5)";
+  ctx.shadowBlur = size * 0.14;
+  ctx.shadowOffsetX = size * 0.05;
+  ctx.shadowOffsetY = size * 0.03;
+  ctx.drawImage(layer.canvas, 0, 0);
+  ctx.restore();
+}
+
+/** Glossy liquid chrome in white and blue, with a bright beveled edge. */
+function drawLiquidBlock(ctx: Ctx, placed: PlacedLine[], x: number, size: number, w: number, h: number) {
+  ctx.save();
+  ctx.shadowColor = "transparent";
+  ctx.lineJoin = "round";
+  // Dark rim, then a pale blue edge just inside it.
+  ctx.strokeStyle = "#06101f";
+  ctx.lineWidth = Math.max(3, size * 0.13);
+  for (const { line, y } of placed) ctx.strokeText(line, x, y);
+  ctx.strokeStyle = "#a9d4ff";
+  ctx.lineWidth = Math.max(1.5, size * 0.055);
+  for (const { line, y } of placed) ctx.strokeText(line, x, y);
+  ctx.restore();
+
+  const layer = scratchCanvas(w, h, ctx);
+  if (!layer) return;
+  layer.fillStyle = "#ffffff";
+  for (const { line, y } of placed) layer.fillText(line, x, y);
+  layer.globalCompositeOperation = "source-atop";
+  for (const { y } of placed) {
+    const top = y - size * 0.55;
+    const bottom = y + size * 0.5;
+    const base = layer.createLinearGradient(0, top, 0, bottom);
+    base.addColorStop(0, "#f7fbff");
+    base.addColorStop(0.3, "#bcdcff");
+    base.addColorStop(0.5, "#0e2f57");
+    base.addColorStop(0.62, "#3d78b5");
+    base.addColorStop(0.82, "#e9f4ff");
+    base.addColorStop(1, "#7aa9d8");
+    layer.fillStyle = base;
+    layer.fillRect(0, top, w, bottom - top);
+    // Swirls of light running across the letters.
+    const swirl = layer.createLinearGradient(0, top, w, bottom);
+    for (let i = 0; i <= 10; i++) swirl.addColorStop(i / 10, i % 2 ? "rgba(255,255,255,0.55)" : "rgba(8,28,60,0.35)");
+    layer.fillStyle = swirl;
+    layer.fillRect(0, top, w, bottom - top);
+  }
+  ctx.drawImage(layer.canvas, 0, 0);
+}
+
+/** A four-pointed star of light. */
+function drawSparkle(ctx: Ctx, cx: number, cy: number, r: number) {
+  ctx.save();
+  ctx.shadowColor = "rgba(190,225,255,0.9)";
+  ctx.shadowBlur = r * 0.6;
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  const thin = r * 0.09;
+  ctx.moveTo(cx, cy - r);
+  ctx.quadraticCurveTo(cx + thin, cy - thin, cx + r, cy);
+  ctx.quadraticCurveTo(cx + thin, cy + thin, cx, cy + r);
+  ctx.quadraticCurveTo(cx - thin, cy + thin, cx - r, cy);
+  ctx.quadraticCurveTo(cx - thin, cy - thin, cx, cy - r);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** The letters as windows onto the picture; everything else goes dark. With
+ * a colour background, the letters show the gradient instead. */
+function drawPictureFill(
+  ctx: Ctx,
+  placed: PlacedLine[],
+  x: number,
+  size: number,
+  w: number,
+  h: number,
+  bg: MakerBackground,
+  photo: HTMLImageElement | null | undefined,
+  ink: string,
+) {
+  const layer = scratchCanvas(w, h, ctx);
+  if (!layer) {
+    for (const { line, y } of placed) ctx.fillText(line, x, y);
+    return;
+  }
+  layer.fillStyle = "#ffffff";
+  for (const { line, y } of placed) layer.fillText(line, x, y);
+  layer.globalCompositeOperation = "source-in";
+  if (bg.kind === "photo" && photo && photo.complete && photo.naturalWidth > 0) {
+    drawCover(layer, photo, w, h);
+  } else if (bg.kind === "gradient") {
+    const gradient = layer.createLinearGradient(0, 0, w * 0.4, h);
+    bg.colors.forEach((color, i) => gradient.addColorStop(i / (bg.colors.length - 1), color));
+    layer.fillStyle = gradient;
+    layer.fillRect(0, 0, w, h);
+  } else {
+    layer.fillStyle = ink;
+    layer.fillRect(0, 0, w, h);
+  }
+  ctx.save();
+  ctx.shadowColor = "transparent";
+  ctx.fillStyle = "#050507";
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(layer.canvas, 0, 0);
+  // A faint edge so dark parts of the picture still read as letters.
+  ctx.strokeStyle = "rgba(255,255,255,0.22)";
+  ctx.lineWidth = Math.max(1, size * 0.018);
+  ctx.lineJoin = "round";
+  for (const { line, y } of placed) ctx.strokeText(line, x, y);
+  ctx.restore();
+}
+
+/** Engraved silver with hard bands of light, for sharp gothic letters. */
+function drawMetalLine(ctx: Ctx, line: string, x: number, y: number, size: number) {
+  const top = y - size * 0.5;
+  const bottom = y + size * 0.45;
+  const gradient = ctx.createLinearGradient(0, top, 0, bottom);
+  gradient.addColorStop(0, "#ffffff");
+  gradient.addColorStop(0.16, "#9a9aa3");
+  gradient.addColorStop(0.3, "#f6f6fa");
+  gradient.addColorStop(0.48, "#34343c");
+  gradient.addColorStop(0.6, "#e2e2e8");
+  gradient.addColorStop(0.78, "#707079");
+  gradient.addColorStop(1, "#fbfbfd");
+  ctx.save();
+  ctx.lineJoin = "miter";
+  ctx.shadowColor = "rgba(0,0,0,0.55)";
+  ctx.shadowBlur = size * 0.12;
+  ctx.shadowOffsetY = size * 0.03;
+  ctx.strokeStyle = "#0a0a0c";
+  ctx.lineWidth = Math.max(2, size * 0.08);
+  ctx.strokeText(line, x, y);
+  ctx.shadowColor = "transparent";
+  ctx.fillStyle = gradient;
+  ctx.fillText(line, x, y);
+  ctx.strokeStyle = "rgba(255,255,255,0.6)";
+  ctx.lineWidth = Math.max(0.8, size * 0.014);
+  ctx.strokeText(line, x - size * 0.01, y - size * 0.012);
+  ctx.restore();
+}
+
+/** The words curved into an arch, with a deep shiny side under each letter. */
+function drawArcLine(ctx: Ctx, line: string, cx: number, y: number, size: number, tracking: number) {
+  const chars = Array.from(line);
+  ctx.save();
+  if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+  ctx.textAlign = "center";
+  ctx.shadowColor = "transparent";
+  const widths = chars.map((char) => ctx.measureText(char).width + tracking);
+  const total = widths.reduce((sum, value) => sum + value, 0);
+  // A gentle arch: the wider the line, the bigger the circle it sits on.
+  const radius = Math.max(total * 0.95, size * 3.2);
+  const depth = Math.max(4, Math.round(size * 0.16));
+  const step = Math.max(1, size * 0.012);
+  // Lift the arch by half its bend so it stays centred where the line was.
+  const sag = radius * (1 - Math.cos(total / radius / 2));
+  y -= sag / 2;
+  const sides = ["#1a1466", "#2d3fb3", "#16a3d9", "#3b2a8f", "#0f6e5a", "#5be08a"];
+
+  const drawAt = (offset: number, paint: (char: string, i: number) => void) => {
+    let angle = -total / radius / 2;
+    chars.forEach((char, i) => {
+      const half = widths[i]! / radius / 2;
+      angle += half;
+      ctx.save();
+      ctx.translate(cx, y + radius + offset);
+      ctx.rotate(angle);
+      ctx.translate(0, -radius);
+      paint(char, i);
+      ctx.restore();
+      angle += half;
+    });
+  };
+
+  // The side: copies stepping down, shifting through blue, violet and green.
+  for (let d = depth; d >= 1; d--) {
+    ctx.fillStyle = sides[Math.floor(((depth - d) / depth) * sides.length) % sides.length]!;
+    drawAt(d * step, (char) => ctx.fillText(char, 0, 0));
+  }
+  // A green glow along the bottom edge.
+  ctx.save();
+  ctx.shadowColor = "rgba(120,255,140,0.55)";
+  ctx.shadowBlur = size * 0.2;
+  ctx.fillStyle = "#123a2a";
+  drawAt(depth * step, (char) => ctx.fillText(char, 0, 0));
+  ctx.restore();
+  // The face: icy blue fading to lime, with a dark rim.
+  const face = ctx.createLinearGradient(0, -size * 0.5, 0, size * 0.45);
+  face.addColorStop(0, "#d9f4ff");
+  face.addColorStop(0.45, "#c9f0e8");
+  face.addColorStop(1, "#e8ff7a");
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#0b1030";
+  ctx.lineWidth = Math.max(1.5, size * 0.04);
+  drawAt(0, (char) => {
+    ctx.strokeText(char, 0, 0);
+    ctx.fillStyle = face;
+    ctx.fillText(char, 0, 0);
+  });
   ctx.restore();
 }
 
@@ -582,7 +913,7 @@ export type MakerShareState = {
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const POSITIONS: MakerPosition[] = ["upper", "middle", "lower"];
-const TEXT_STYLES: MakerTextStyle[] = ["plain", "card", "outline", "chrome", "glow"];
+const TEXT_STYLES: MakerTextStyle[] = ["plain", "card", "outline", "chrome", "glow", "echo", "fold", "liquid", "fill", "arc", "metal"];
 const TEXT_LIMIT: Record<MakerMode, number> = { verse: 240, quote: 200, name: 24 };
 
 function toBase64Url(text: string): string {

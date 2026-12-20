@@ -26,6 +26,7 @@ import {
   MAKER_SCREENS,
   QUOTE_PRESETS,
   randomLook,
+  STYLE_FONTS,
   VERSE_PRESETS,
   type MakerAlign,
   type MakerBackground,
@@ -55,7 +56,7 @@ export const Route = createFileRoute("/create")({
     const head = pageHead({
       title: "Make Your Own Wallpaper, PFP or TikTok Banner – Free Maker | MrWallpaper",
       description:
-        "Make a free phone wallpaper, profile picture or TikTok banner with your own Bible verse, quote or name. Pick a background, your own colours or photo, choose from nine fonts, preview it and download it. No sign-up.",
+        "Make a free phone wallpaper, profile picture or TikTok banner with your own Bible verse, quote or name. Pick a background, your own colours or photo, choose from 14 fonts and 11 text styles, preview it and download it. No sign-up.",
       path: "/create",
     });
     return { ...head, links: [...(head.links ?? []), { rel: "stylesheet", href: MAKER_FONTS_HREF }] };
@@ -95,7 +96,24 @@ const TEXT_STYLES: Array<{ id: MakerTextStyle; label: string }> = [
   { id: "outline", label: "Outline" },
   { id: "chrome", label: "Chrome" },
   { id: "glow", label: "Glow" },
+  { id: "liquid", label: "Liquid" },
+  { id: "metal", label: "Metal" },
+  { id: "echo", label: "Echo" },
+  { id: "fold", label: "Fold" },
+  { id: "arc", label: "Arch 3D" },
+  { id: "fill", label: "Picture fill" },
 ];
+
+/** Add a font's own stylesheet once, the first time the font is picked. */
+function ensureFontSheet(href: string) {
+  if (typeof document === "undefined") return;
+  if (document.querySelector(`link[data-maker-font="${href}"]`)) return;
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = href;
+  link.dataset.makerFont = href;
+  document.head.appendChild(link);
+}
 
 const POSITIONS: Array<{ id: MakerPosition; label: string }> = [
   { id: "upper", label: "Upper" },
@@ -254,7 +272,7 @@ function CreatePage() {
     if (typeof document === "undefined" || !document.fonts) return;
     let cancelled = false;
     void Promise.all(
-      MAKER_FONTS.map((f) => document.fonts.load(`${f.style ?? "normal"} ${f.weight} 40px ${f.family}`).catch(() => [])),
+      MAKER_FONTS.filter((f) => !f.lazyHref).map((f) => document.fonts.load(`${f.style ?? "normal"} ${f.weight} 40px ${f.family}`).catch(() => [])),
     ).then(() => {
       if (!cancelled) setFontsReady((n) => n + 1);
     });
@@ -271,11 +289,19 @@ function CreatePage() {
   // Ask for the chosen font straight away, in case it hasn't loaded yet.
   useEffect(() => {
     if (typeof document === "undefined" || !document.fonts) return;
+    if (font.lazyHref) ensureFontSheet(font.lazyHref);
     void document.fonts.load(`${font.style ?? "normal"} ${font.weight} 40px ${font.family}`).then(
       () => setFontsReady((n) => n + 1),
       () => undefined,
     );
   }, [font]);
+
+  // Picking one of the newer styles also picks the font it was made for.
+  function pickTextStyle(next: MakerTextStyle) {
+    setTextStyle(next);
+    const suggested = STYLE_FONTS[next];
+    if (suggested) setFontId(suggested);
+  }
 
   function shareState(): MakerShareState {
     return {
@@ -859,7 +885,14 @@ function CreatePage() {
             </Field>
 
             <Field label="Text style">
-              <Segmented items={TEXT_STYLES} value={textStyle} onChange={setTextStyle} wrap />
+              <Segmented items={TEXT_STYLES} value={textStyle} onChange={pickTextStyle} wrap />
+              {textStyle === "fill" ? (
+                <p className="mt-2.5 text-xs text-muted">
+                  Your letters show the background picture and the rest turns black. Upload your own photo or pick a picture background.
+                </p>
+              ) : STYLE_FONTS[textStyle] ? (
+                <p className="mt-2.5 text-xs text-muted">This style picked a font that suits it. You can change the font above.</p>
+              ) : null}
             </Field>
             <Field label="Alignment">
               <Segmented items={ALIGNS} value={align} onChange={setAlign} />

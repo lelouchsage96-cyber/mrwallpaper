@@ -10,6 +10,7 @@ import {
   MAKER_FONTS,
   MAKER_SCREENS,
   makerModeFor,
+  STYLE_FONTS,
   randomLook,
   wrapText,
 } from "./wallpaper-maker.ts";
@@ -150,4 +151,25 @@ test("credit sits inside the 3-tile strip on banners and inside the circle on PF
   // Distance from the centre stays inside the round crop.
   assert.ok(Math.abs(pfp.y - 540) + pfp.size < 540);
   assert.equal(creditSpot(1179, 2556).y, 2556 * 0.935);
+});
+
+test("share codes keep the newer text styles", () => {
+  for (const style of ["echo", "fold", "liquid", "fill", "arc", "metal"] as const) {
+    const code = encodeDesign({
+      mode: "name", text: "Soul", reference: "", fontId: "rounded", backgroundId: "midnight",
+      ink: null, position: "middle", dim: 0.3, size: 1, align: "center", textStyle: style, credit: true,
+    });
+    const back = decodeDesign(code);
+    assert.equal(back?.textStyle, style);
+    assert.equal(back?.fontId, "rounded");
+  }
+});
+
+test("every style's suggested font exists and loads on its own", () => {
+  for (const fontId of Object.values(STYLE_FONTS)) {
+    assert.ok(MAKER_FONTS.some((f) => f.id === fontId), fontId);
+  }
+  for (const f of MAKER_FONTS.filter((f) => f.lazyHref)) {
+    assert.match(f.lazyHref!, /^https:\/\/fonts\.googleapis\.com\/css2\?/);
+  }
 });
