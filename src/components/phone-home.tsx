@@ -1,4 +1,4 @@
-import { BookOpen, ChevronRight, CircleUserRound, Image as ImageIcon, PanelTop, Sparkles } from "lucide-react";
+import { ChevronRight, CircleUserRound, Image as ImageIcon, PanelTop, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { LazyImage } from "@/components/lazy";
 import { SoftLink } from "@/components/soft-link";
@@ -20,7 +20,6 @@ const SHORTCUTS = [
   { href: "/pfps", label: "PFPs", icon: CircleUserRound },
   { href: "/banners", label: "Banners", icon: PanelTop },
   { href: "/create?from=home-shortcut", label: "Make your own", icon: Sparkles },
-  { href: "/wallpapers/bible-verse", label: "Bible verses", icon: BookOpen },
 ] as const;
 
 /** Round shortcuts under the header on phones, one tap to each part of the site. */
