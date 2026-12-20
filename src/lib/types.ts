@@ -184,6 +184,8 @@ export type OpsOverview = {
   downloadsAll: number;
   openReports: number;
   pendingSubmissions: number;
+  /** Feedback and wallpaper requests still marked open. */
+  openRequests: number;
   users: number;
   premiumSubs: number;
   favorites: number;

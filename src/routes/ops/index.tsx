@@ -7,6 +7,7 @@ import {
   Heart,
   Image,
   Inbox,
+  MessageSquarePlus,
   SearchX,
   Users,
   Eye,
@@ -62,7 +63,7 @@ function OpsOverviewPage() {
     );
   }
 
-  const needsAttention = data.pendingSubmissions + data.pending + data.openReports;
+  const needsAttention = data.pendingSubmissions + data.pending + data.openReports + (data.openRequests ?? 0);
 
   return (
     <div className="space-y-8 mw-enter">
@@ -95,7 +96,7 @@ function OpsOverviewPage() {
           )}
         </div>
 
-        <div className="mt-4 grid gap-2 sm:grid-cols-3">
+        <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <Link to="/ops/creators" className="flex items-center gap-3 rounded-lg bg-surface p-4 transition-colors hover:bg-bg">
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-elevated text-fg">
               <Inbox className="size-4" />
@@ -121,6 +122,18 @@ function OpsOverviewPage() {
             <span className="min-w-0">
               <span className="block text-sm font-medium text-fg">Reports</span>
               <span className="text-xs text-muted">{formatCount(data.openReports)} open</span>
+            </span>
+          </Link>
+          <Link to="/ops/requests" className="flex items-center gap-3 rounded-lg bg-surface p-4 transition-colors hover:bg-bg">
+            <span className="relative grid size-9 shrink-0 place-items-center rounded-full bg-elevated text-fg">
+              <MessageSquarePlus className="size-4" />
+              {data.openRequests > 0 ? (
+                <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-accent ring-2 ring-surface" aria-hidden />
+              ) : null}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-medium text-fg">Requests & feedback</span>
+              <span className="text-xs text-muted">{formatCount(data.openRequests ?? 0)} new</span>
             </span>
           </Link>
         </div>

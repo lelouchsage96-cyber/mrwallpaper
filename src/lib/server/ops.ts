@@ -159,7 +159,7 @@ export const getOpsOverview = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<OpsOverview> => {
     await requireOps(context.userId);
     const sql = await getSql();
-    const [wp, dl, rp, submissions, users, sub, fav, series, top, mix, adsToday, adsAll, adsNet] = await Promise.all([
+    const [wp, dl, rp, submissions, users, sub, fav, series, top, mix, adsToday, adsAll, adsNet, requestsOpen] = await Promise.all([
       sql.query<{ n: number; approved: number; premium: number; pending: number }>(
         `select count(*)::int as n,
                 count(*) filter (where status = 'approved')::int as approved,
@@ -252,6 +252,11 @@ export const getOpsOverview = createServerFn({ method: "GET" })
          where created_at >= current_date
          group by network`,
       ),
+      // Feedback and wallpaper requests nobody has handled yet. A missing
+      // table (an old database) shows as none rather than breaking the page.
+      sql
+        .query<{ n: number }>(`select count(*)::int as n from wallpaper_requests where status = 'open'`)
+        .catch(() => [{ n: 0 }]),
     ]);
     const mixMap = new Map(mix.map((r) => [r.download_type, r.n]));
     return {
@@ -264,6 +269,7 @@ export const getOpsOverview = createServerFn({ method: "GET" })
       downloadsAll: dl[0]?.all ?? 0,
       openReports: rp[0]?.n ?? 0,
       pendingSubmissions: submissions[0]?.n ?? 0,
+      openRequests: requestsOpen[0]?.n ?? 0,
       users: users[0]?.n ?? 0,
       premiumSubs: sub[0]?.n ?? 0,
       favorites: fav[0]?.n ?? 0,
