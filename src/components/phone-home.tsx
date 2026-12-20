@@ -61,8 +61,10 @@ const CHIPS: Array<{ id: ChipId; label: string; category?: string }> = [
   { id: "aesthetic", label: "Aesthetic", category: "aesthetic" },
 ];
 
-// Category results stay for the visit, so going back to a chip is instant.
+// Category results stay for the visit, so going back to a chip is instant,
+// and the chip you picked is still picked when you come back to the home.
 const chipCache = new Map<string, Card[]>();
+let lastChip: ChipId = "for-you";
 
 /**
  * Chips above the first grid. "For you", "New" and "Trending" switch between
@@ -81,8 +83,15 @@ export function FilterChipGrid({
   feature?: { id: string; label: string };
   newTags: Map<string, string>;
 }) {
-  const [active, setActive] = useState<ChipId>("for-you");
-  const [loaded, setLoaded] = useState<Card[] | null>(null);
+  const [active, setActiveState] = useState<ChipId>(() => lastChip);
+  const setActive = (next: ChipId) => {
+    lastChip = next;
+    setActiveState(next);
+  };
+  const [loaded, setLoaded] = useState<Card[] | null>(() => {
+    const slug = CHIPS.find((c) => c.id === lastChip)?.category;
+    return slug ? chipCache.get(slug) ?? null : null;
+  });
   const [failed, setFailed] = useState(false);
   const chip = CHIPS.find((c) => c.id === active)!;
 
@@ -127,6 +136,8 @@ export function FilterChipGrid({
   } else {
     items = loaded ?? [];
   }
+
+  const showsOnlyNew = active === "new" || (active === "for-you" && showsFreshByDefault);
 
   const seeAll = chip.category
     ? `/wallpapers/${chip.category}`
@@ -182,7 +193,8 @@ export function FilterChipGrid({
           eager={active === "for-you" ? 2 : 0}
           mobileLimit={8}
           feature={featureForGrid}
-          tags={newTags}
+          // A grid of only new wallpapers would say "New" on every tile.
+          tags={showsOnlyNew ? undefined : newTags}
         />
       )}
       {seeAll ? (
@@ -200,9 +212,13 @@ export function FilterChipGrid({
 /* ------------------------------------------------------------------ */
 
 let shelvesPromise: Promise<PhoneShelves> | null = null;
+let shelvesReady: PhoneShelves | null = null;
 function loadShelves(): Promise<PhoneShelves> {
   if (!shelvesPromise) {
-    shelvesPromise = getPhoneShelves().catch((error) => {
+    shelvesPromise = getPhoneShelves().then((next) => {
+      shelvesReady = next;
+      return next;
+    }).catch((error) => {
       shelvesPromise = null;
       throw error;
     });
@@ -213,10 +229,10 @@ function loadShelves(): Promise<PhoneShelves> {
 /** Loads the shelves only when the visitor scrolls near them, so the top of the home stays fast. */
 function useShelvesWhenNear() {
   const ref = useRef<HTMLDivElement | null>(null);
-  const [data, setData] = useState<PhoneShelves | null>(null);
+  const [data, setData] = useState<PhoneShelves | null>(() => shelvesReady);
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || shelvesReady) return;
     let cancelled = false;
     const start = () => {
       void loadShelves()
@@ -225,22 +241,35 @@ function useShelvesWhenNear() {
         })
         .catch(() => undefined);
     };
-    if (typeof IntersectionObserver === "undefined") {
+    // Start when the visitor nears the shelves, or once the page has gone
+    // quiet, whichever comes first, so they are usually ready on arrival.
+    let started = false;
+    const begin = () => {
+      if (started) return;
+      started = true;
       start();
-      return;
+    };
+    const idle = window.setTimeout(begin, 2500);
+    if (typeof IntersectionObserver === "undefined") {
+      begin();
+      return () => {
+        cancelled = true;
+        window.clearTimeout(idle);
+      };
     }
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
           observer.disconnect();
-          start();
+          begin();
         }
       },
-      { rootMargin: "600px 0px" },
+      { rootMargin: "800px 0px" },
     );
     observer.observe(el);
     return () => {
       cancelled = true;
+      window.clearTimeout(idle);
       observer.disconnect();
     };
   }, []);
@@ -251,7 +280,9 @@ export function HomeShelves() {
   const { ref, data } = useShelvesWhenNear();
   return (
     <div ref={ref} className="space-y-11 lg:space-y-14">
-      {data === null ? null : (
+      {data === null ? (
+        <ShelvesSkeleton />
+      ) : (
         <>
           {data.sets.length > 0 ? <MatchingSets sets={data.sets} /> : null}
           <Shelf title="Anime PFPs" moreHref="/pfps/anime" items={data.animePfps} kind="pfp" />
@@ -259,6 +290,30 @@ export function HomeShelves() {
           <Shelf title="Aesthetic PFPs" moreHref="/pfps/aesthetic" items={data.aestheticPfps} kind="pfp" />
         </>
       )}
+    </div>
+  );
+}
+
+/** Holds the shelves' space while they load, so nothing jumps as they arrive. */
+function ShelvesSkeleton() {
+  return (
+    <div aria-hidden className="space-y-11 lg:space-y-14">
+      <div>
+        <div className="mb-3 h-11 w-40 animate-pulse rounded-lg bg-elevated" />
+        <div className="-mx-4 flex gap-3 overflow-hidden px-4 lg:mx-0 lg:px-0">
+          {[0, 1].map((i) => (
+            <div key={i} className="h-[14.5rem] w-[19rem] shrink-0 animate-pulse rounded-[20px] bg-elevated" />
+          ))}
+        </div>
+      </div>
+      <div>
+        <div className="mb-3 h-11 w-32 animate-pulse rounded-lg bg-elevated" />
+        <div className="-mx-4 flex gap-3 overflow-hidden px-4 lg:mx-0 lg:px-0">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="aspect-square w-28 shrink-0 animate-pulse rounded-[20px] bg-elevated sm:w-32" />
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
