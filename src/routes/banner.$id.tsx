@@ -242,6 +242,13 @@ function BannerPage() {
             <img
               src={originalSafeImage(banner.previewUrl)}
               srcSet={bannerHeroSrcSet(banner.previewUrl, banner.previewWidth) ?? undefined}
+              onError={(event) => {
+                // A resized copy that failed: use the plain preview instead.
+                const img = event.currentTarget;
+                if (!img.srcset && img.getAttribute("src") === banner.previewUrl) return;
+                img.removeAttribute("srcset");
+                img.src = banner.previewUrl;
+              }}
               sizes="(min-width: 1152px) 1120px, calc(100vw - 2rem)"
               alt={banner.altText || `${banner.title} TikTok banner`}
               width={banner.previewWidth}
