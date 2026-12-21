@@ -2,8 +2,6 @@ import {
   Battery,
   Activity,
   Camera,
-  Cloud,
-  Navigation,
   Flashlight,
   Globe,
   Images,
@@ -63,23 +61,6 @@ function CalendarFace({ now }: { now: Date | null }) {
 
 /** A wide weather widget like the one on recent phones, with made-up sample
     temperatures (no location or weather data is fetched). */
-function WeatherWidget({ now }: { now: Date | null }) {
-  void now;
-  return (
-    <div className="mw-ios-widget mw-weather">
-      <p className="flex items-center gap-[1cqw] text-[3.4cqw] font-semibold">
-        Today <Navigation className="size-[2.4cqw] rotate-45" fill="currentColor" strokeWidth={0} />
-      </p>
-      <p className="mw-weather-temp">15°</p>
-      <div className="mt-auto text-[3cqw] font-semibold leading-tight">
-        <Cloud className="mb-[1cqw] size-[4cqw]" fill="currentColor" strokeWidth={0} />
-        <p>Mostly Cloudy</p>
-        <p>H:25° L:11°</p>
-      </div>
-    </div>
-  );
-}
-
 function HomeApp({
   label,
   children,
@@ -452,86 +433,22 @@ export function DevicePreview({
             >
               <div className="mw-home-shade" />
               <div className="mw-ios-widgets">
-                <WeatherWidget now={now} />
-                <div className="mw-ios-widget mw-ios-widget-glass">
-                  <AnalogClock now={now} />
-                </div>
+                <span className="mw-ios-widget mw-ios-widget-glass" />
+                <span className="mw-ios-widget mw-ios-widget-glass" />
               </div>
 
+              {/* Plain see-through glass tiles, like the reference: no symbols
+                  or names, so the wallpaper stays the star. */}
               <div className="mw-ios-grid">
-                <HomeApp label="Calendar">
-                  <CalendarFace now={now} />
-                </HomeApp>
-                <HomeApp label="Gallery">
-                  <GlassIcon tone="gallery">
-                    <Images className="size-5" strokeWidth={1.8} />
-                  </GlassIcon>
-                </HomeApp>
-                <HomeApp label="Camera">
-                  <GlassIcon tone="camera">
-                    <Camera className="size-5" strokeWidth={1.9} />
-                  </GlassIcon>
-                </HomeApp>
-                <HomeApp label="Clock">
-                  <GlassIcon tone="black">
-                    <AnalogClock now={now} />
-                  </GlassIcon>
-                </HomeApp>
-                <HomeApp label="Maps">
-                  <GlassIcon tone="maps">
-                    <MapPin className="size-5" strokeWidth={1.9} />
-                  </GlassIcon>
-                </HomeApp>
-                <HomeApp label="Wallet">
-                  <GlassIcon tone="black">
-                    <Wallet className="size-5" strokeWidth={1.8} />
-                  </GlassIcon>
-                </HomeApp>
-                <HomeApp label="Notes">
-                  <GlassIcon tone="notes">
-                    <NotebookPen className="size-5" strokeWidth={1.8} />
-                  </GlassIcon>
-                </HomeApp>
-                <HomeApp label="Settings">
-                  <GlassIcon tone="gray">
-                    <Settings className="size-5" strokeWidth={1.9} />
-                  </GlassIcon>
-                </HomeApp>
-                <HomeApp label="Mail">
-                  <GlassIcon tone="blue">
-                    <Mail className="size-5" strokeWidth={1.8} />
-                  </GlassIcon>
-                </HomeApp>
-                <HomeApp label="Contacts">
-                  <GlassIcon tone="gray">
-                    <Users className="size-5" strokeWidth={1.8} />
-                  </GlassIcon>
-                </HomeApp>
-                <HomeApp label="Recorder">
-                  <GlassIcon tone="black">
-                    <Mic className="size-5" strokeWidth={1.8} />
-                  </GlassIcon>
-                </HomeApp>
-                <HomeApp label="Fitness">
-                  <GlassIcon tone="green">
-                    <Activity className="size-5" strokeWidth={2} />
-                  </GlassIcon>
-                </HomeApp>
+                {Array.from({ length: 12 }, (_, i) => (
+                  <span key={i} className="mw-glass-tile" />
+                ))}
               </div>
 
               <div className="mw-ios-dock">
-                <GlassIcon tone="green">
-                  <Phone className="size-5" fill="currentColor" strokeWidth={1.4} />
-                </GlassIcon>
-                <GlassIcon tone="blue">
-                  <MessageCircle className="size-5" fill="currentColor" strokeWidth={1.6} />
-                </GlassIcon>
-                <GlassIcon tone="sky">
-                  <Globe className="size-5" strokeWidth={1.8} />
-                </GlassIcon>
-                <GlassIcon tone="music">
-                  <Music2 className="size-5" fill="currentColor" strokeWidth={1.6} />
-                </GlassIcon>
+                {Array.from({ length: 4 }, (_, i) => (
+                  <span key={i} className="mw-glass-tile" />
+                ))}
               </div>
             </div>
 
