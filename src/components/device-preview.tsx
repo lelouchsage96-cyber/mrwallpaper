@@ -2,7 +2,9 @@ import {
   Battery,
   Calculator,
   Camera,
+  Cloud,
   CloudSun,
+  Navigation,
   Flashlight,
   Folder,
   Globe,
@@ -16,6 +18,7 @@ import {
   Search,
   Settings,
   ShoppingBag,
+  Wallet,
   Wifi,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -57,6 +60,43 @@ function CalendarFace({ now }: { now: Date | null }) {
       </span>
       <span className="mw-cal-day">{d.getDate()}</span>
     </span>
+  );
+}
+
+/** A wide weather widget like the one on recent phones, with made-up sample
+    temperatures (no location or weather data is fetched). */
+function WeatherWidget({ now }: { now: Date | null }) {
+  const start = (now ?? new Date(2000, 0, 1, 21, 0)).getHours() + 1;
+  const temps = [15, 14, 14, 14, 13, 13];
+  const hours = temps.map((_, i) => {
+    const h = (start + i) % 24;
+    return `${h % 12 || 12}${h < 12 ? "AM" : "PM"}`;
+  });
+  return (
+    <div className="mw-weather">
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="flex items-center gap-1 text-[0.72rem] font-semibold">
+            Today <Navigation className="size-2.5 rotate-45" fill="currentColor" strokeWidth={0} />
+          </p>
+          <p className="mw-weather-temp">15°</p>
+        </div>
+        <div className="text-right text-[0.62rem] font-medium leading-tight">
+          <CloudSun className="mb-0.5 ml-auto size-3.5" strokeWidth={2} />
+          <p>Mostly Cloudy</p>
+          <p>H:25° L:11°</p>
+        </div>
+      </div>
+      <div className="mt-auto grid grid-cols-6 text-center text-[0.55rem] font-medium">
+        {hours.map((h, i) => (
+          <div key={h} className="flex flex-col items-center gap-[0.2rem]">
+            <span className="opacity-75">{h}</span>
+            <Cloud className="size-3" fill="currentColor" strokeWidth={0} />
+            <span>{temps[i]}°</span>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -187,13 +227,6 @@ export function DevicePreview({
   const date = now
     ? now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })
     : "Wednesday, August 26";
-  const weekday = now
-    ? now.toLocaleDateString(undefined, { weekday: "short" }).toUpperCase()
-    : "WED";
-  const monthLong = now
-    ? now.toLocaleDateString(undefined, { month: "long" })
-    : "August";
-  const dayNum = now ? String(now.getDate()) : "26";
 
   const plate = videoSrc ? (
               <video
@@ -455,15 +488,9 @@ export function DevicePreview({
                 </span>
               </div>
 
-              <div className="relative mw-home-widgets">
-                <div className="mw-widget">
-                  <p className="mw-widget-kicker">{weekday}</p>
-                  <p className="mw-widget-day">{dayNum}</p>
-                  <p className="mw-widget-sub">{monthLong}</p>
-                </div>
-                <div className="mw-widget mw-widget-clock">
-                  <AnalogClock now={now} />
-                </div>
+              <div className="relative px-[0.9rem]">
+                <WeatherWidget now={now} />
+                <p className="mw-app-label mt-1">Weather</p>
               </div>
 
               <div className="relative mw-home-apps">
@@ -490,9 +517,9 @@ export function DevicePreview({
                     <MapPin className="size-5" strokeWidth={1.9} />
                   </GlassIcon>
                 </HomeApp>
-                <HomeApp label="Weather">
-                  <GlassIcon tone="weather">
-                    <CloudSun className="size-5" strokeWidth={1.8} />
+                <HomeApp label="Wallet">
+                  <GlassIcon tone="black">
+                    <Wallet className="size-5" strokeWidth={1.8} />
                   </GlassIcon>
                 </HomeApp>
                 <HomeApp label="Notes">
