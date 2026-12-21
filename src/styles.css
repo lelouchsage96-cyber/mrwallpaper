@@ -698,23 +698,45 @@ html.light .mw-search-field {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.3),
-    inset 0 0 0 0.5px rgb(0 0 0 / 0.08),
-    0 1px 3px rgb(0 0 0 / 0.22);
+    inset 0 0.5px 0 rgb(255 255 255 / 0.45),
+    inset 0 -1px 1px rgb(0 0 0 / 0.08),
+    inset 0 0 0 0.5px rgb(0 0 0 / 0.06),
+    0 1px 2px rgb(0 0 0 / 0.18),
+    0 3px 8px rgb(0 0 0 / 0.14);
 }
-.mw-app-icon[data-tone]::after { opacity: 0.35; }
-.mw-app-icon[data-tone="white"] { background: linear-gradient(180deg, #ffffff, #ececf0); color: #1c1c1e; }
-.mw-app-icon[data-tone="gallery"] { background: linear-gradient(160deg, #ffb3c7, #f0607f 55%, #b84df0); color: #fff; }
-.mw-app-icon[data-tone="sky"] { background: linear-gradient(160deg, #8fe3ff, #3a8dff 60%, #4a4ff0); color: #fff; }
-.mw-app-icon[data-tone="green"] { background: linear-gradient(180deg, #7be69a, #1fb86a); color: #fff; }
-.mw-app-icon[data-tone="blue"] { background: linear-gradient(180deg, #8ab4ff, #5865f2); color: #fff; }
-.mw-app-icon[data-tone="music"] { background: linear-gradient(160deg, #ffa36c, #ff4f8b); color: #fff; }
-.mw-app-icon[data-tone="gray"] { background: linear-gradient(180deg, #a9adb8, #5b606b); color: #f5f5f7; }
-.mw-app-icon[data-tone="camera"] { background: linear-gradient(180deg, #4a4c55, #1e1f24); color: #f5f5f7; }
-.mw-app-icon[data-tone="black"] { background: #0c0c0e; color: #fff; }
-.mw-app-icon[data-tone="maps"] { background: linear-gradient(160deg, #6fe0c3, #19a88a); color: #fff; }
-.mw-app-icon[data-tone="weather"] { background: linear-gradient(180deg, #7cc7ff, #2f7be8); color: #fff; }
-.mw-app-icon[data-tone="notes"] { background: linear-gradient(160deg, #ffe08a, #f5a524); color: #fff; }
+/* A soft top light, as on real phone icons; strong sheen looks fake. */
+.mw-app-icon[data-tone]::after {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.16) 0%, transparent 46%);
+  opacity: 1;
+}
+/* Glyphs fill about half the tile, like real app icons. */
+.mw-app-icon[data-tone] > svg { width: 56%; height: 56%; }
+.mw-app-icon[data-tone] > svg { filter: drop-shadow(0 0.5px 0.5px rgb(0 0 0 / 0.12)); }
+.mw-app-icon[data-tone="white"] { background: linear-gradient(180deg, #ffffff 0%, #f2f2f5 100%); color: #3a3a3c; }
+.mw-app-icon[data-tone="gallery"] { background: linear-gradient(180deg, #ff8fb1 0%, #f2477a 52%, #c0369f 100%); color: #fff; }
+.mw-app-icon[data-tone="sky"] { background: linear-gradient(180deg, #74d0ff 0%, #2a8cff 55%, #1f5fe0 100%); color: #fff; }
+.mw-app-icon[data-tone="green"] { background: linear-gradient(180deg, #6ff08f 0%, #2fcf5d 55%, #1fb24c 100%); color: #fff; }
+.mw-app-icon[data-tone="blue"] { background: linear-gradient(180deg, #8ea6ff 0%, #6474ff 55%, #4b4fe6 100%); color: #fff; }
+.mw-app-icon[data-tone="music"] { background: linear-gradient(180deg, #ffb06b 0%, #ff6a6f 55%, #f23f86 100%); color: #fff; }
+.mw-app-icon[data-tone="gray"] { background: linear-gradient(180deg, #c9cad0 0%, #9a9ca5 55%, #7a7c86 100%); color: #fff; }
+.mw-app-icon[data-tone="camera"] { background: linear-gradient(180deg, #5d6070 0%, #3a3c46 55%, #23242b 100%); color: #f5f5f7; }
+.mw-app-icon[data-tone="black"] { background: linear-gradient(180deg, #2b2c31 0%, #0e0e11 100%); color: #fff; }
+.mw-app-icon[data-tone="maps"] { background: linear-gradient(180deg, #67e8c6 0%, #22c49b 55%, #12a382 100%); color: #fff; }
+.mw-app-icon[data-tone="weather"] { background: linear-gradient(180deg, #6ec3ff 0%, #3389f0 100%); color: #fff; }
+.mw-app-icon[data-tone="notes"] { background: linear-gradient(180deg, #ffd66b 0%, #ffb52e 55%, #f59a0c 100%); color: #fff; }
+
+/* Labels and the status bar use the phone's own system font, as a real
+   home screen does (San Francisco on iPhone, Roboto on Android). */
+.mw-app-label,
+.mw-home-status,
+.mw-home-search,
+.mw-weather {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+}
+.mw-app-label {
+  font-size: 0.64rem;
+  letter-spacing: 0.005em;
+}
 
 /* Clear icons: frosted glass, so the wallpaper shows through every icon.
    Only drawn when the Home view is open, so it costs nothing on page load. */
@@ -729,7 +751,9 @@ html.light .mw-search-field {
     inset 0 0 0 1px rgb(255 255 255 / 0.22),
     0 2px 6px rgb(0 0 0 / 0.14);
 }
-[data-icons="clear"] .mw-app-icon[data-tone]::after { opacity: 1; }
+[data-icons="clear"] .mw-app-icon[data-tone]::after {
+  background: linear-gradient(135deg, rgb(255 255 255 / 0.34) 0%, rgb(255 255 255 / 0.05) 34%, transparent 55%, rgb(255 255 255 / 0.12) 100%);
+}
 [data-icons="clear"] .mw-app-icon[data-tone] svg { filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.28)); }
 [data-icons="clear"] .mw-app-cal,
 [data-icons="clear"] .mw-app-cal .mw-cal-month { color: var(--color-on-photo); }
@@ -752,8 +776,10 @@ html.light .mw-search-field {
 }
 
 .mw-cal-day {
-  font-size: 1.15rem;
-  font-weight: 500;
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-size: 1.5rem;
+  font-weight: 400;
+  letter-spacing: -0.03em;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -833,7 +859,14 @@ html.light .mw-search-field {
   padding: 0.6rem 0.75rem 0.55rem;
   border-radius: 1.35rem;
   color: var(--color-on-photo);
-  background: rgb(30 28 40 / 0.3);
+  background: linear-gradient(180deg, #3d4a6e 0%, #252d48 100%);
+  box-shadow:
+    inset 0 0.5px 0 rgb(255 255 255 / 0.22),
+    0 3px 10px rgb(0 0 0 / 0.18);
+}
+
+[data-icons="clear"] .mw-weather {
+  background: rgb(30 28 40 / 0.28);
   backdrop-filter: blur(22px) saturate(1.6);
   -webkit-backdrop-filter: blur(22px) saturate(1.6);
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.2);

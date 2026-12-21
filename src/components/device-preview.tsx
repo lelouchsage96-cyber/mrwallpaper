@@ -130,7 +130,7 @@ type IconTone =
   | "notes"
   | "gallery";
 
-/** "clear" is frosted glass: the wallpaper shows through every icon. */
+/** "colour" looks like real app icons (default); "clear" is frosted glass, so the wallpaper shows through every icon. */
 export type IconStyle = "colour" | "clear";
 
 const ICON_STYLE_KEY = "mw-icon-style";
@@ -170,7 +170,7 @@ export function DevicePreview({
 }) {
   const [now, setNow] = useState<Date | null>(null);
   const [plateSrc, setPlateSrc] = useState(src);
-  const [iconStyle, setIconStyle] = useState<IconStyle>("clear");
+  const [iconStyle, setIconStyle] = useState<IconStyle>("colour");
 
   useEffect(() => {
     try {
@@ -504,7 +504,7 @@ export function DevicePreview({
                 </HomeApp>
                 <HomeApp label="Camera">
                   <GlassIcon tone="camera">
-                    <Camera className="size-5" fill="currentColor" strokeWidth={1.6} />
+                    <Camera className="size-5" strokeWidth={1.9} />
                   </GlassIcon>
                 </HomeApp>
                 <HomeApp label="Clock">
@@ -625,7 +625,7 @@ function PreviewToggle({
           aria-label="App icons"
           className="mx-auto mt-2.5 flex w-fit items-center gap-1 rounded-full bg-elevated p-1 text-xs"
         >
-          {(["clear", "colour"] as const).map((style) => (
+          {(["colour", "clear"] as const).map((style) => (
             <button
               key={style}
               type="button"
