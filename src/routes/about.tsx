@@ -16,7 +16,7 @@ export const Route = createFileRoute("/about")({
 
 function AboutPage() {
   return (
-    <main className="mx-auto max-w-5xl px-4 pb-20 pt-6 sm:pt-8">
+    <main className="mx-auto max-w-5xl px-4 pb-20 pt-[calc(env(safe-area-inset-top)+1.5rem)] sm:pt-[calc(env(safe-area-inset-top)+2rem)]">
       <InfoPageHeader
         eyebrow="About"
         title={`About ${brand.name}`}
