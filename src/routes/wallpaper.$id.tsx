@@ -43,6 +43,7 @@ import { getExploreCategoryUrl } from "@/lib/explore-links";
 import { SoftLink } from "@/components/soft-link";
 import { HomeButton, KeepBrowsing } from "@/components/item-nav";
 import { itemHeroImage, originalSafeImage } from "@/lib/wallpaper-card-media";
+import { depthMaskFor } from "@/lib/depth-masks";
 
 export const Route = createFileRoute("/wallpaper/$id")({
   loader: async ({ params }) => {
@@ -486,6 +487,7 @@ function DetailsPage() {
               mode={mode}
               onModeChange={setMode}
               variant={wallpaper.deviceType === "tablet" ? "tablet" : "phone"}
+              depthMask={depthMaskFor(wallpaper.slug)}
             />
           )}
           {neighbors.previous || neighbors.next ? (

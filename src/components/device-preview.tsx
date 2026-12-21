@@ -1,15 +1,12 @@
 import {
   Battery,
-  Calculator,
   Camera,
   Cloud,
   CloudSun,
   Navigation,
   Flashlight,
-  Folder,
   Globe,
   Images,
-  ListChecks,
   MapPin,
   MessageCircle,
   Music2,
@@ -17,7 +14,6 @@ import {
   Phone,
   Search,
   Settings,
-  ShoppingBag,
   Wallet,
   Wifi,
 } from "lucide-react";
@@ -133,7 +129,7 @@ type IconTone =
 /** "colour" looks like real app icons (default); "clear" is frosted glass, so the wallpaper shows through every icon. */
 export type IconStyle = "colour" | "clear";
 
-const ICON_STYLE_KEY = "mw-icon-style";
+
 
 function GlassIcon({ children, tone }: { children: ReactNode; tone?: IconTone }) {
   return (
@@ -154,8 +150,12 @@ export function DevicePreview({
   variant = "phone",
   landscape = false,
   onPreviewClick,
+  depthMask,
 }: {
   src: string;
+  /** A small mask of the wallpaper's subject. When set, the subject is drawn
+      again over the lock screen clock, so the clock sits behind it. */
+  depthMask?: string | null;
   /** Used when `src` (a resized copy) fails to load, e.g. where the image service is off. */
   fallbackSrc?: string;
   videoSrc?: string | null;
@@ -170,25 +170,8 @@ export function DevicePreview({
 }) {
   const [now, setNow] = useState<Date | null>(null);
   const [plateSrc, setPlateSrc] = useState(src);
-  const [iconStyle, setIconStyle] = useState<IconStyle>("colour");
-
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(ICON_STYLE_KEY);
-      if (saved === "colour" || saved === "clear") setIconStyle(saved);
-    } catch {
-      // Private mode: keep the default.
-    }
-  }, []);
-
-  function pickIconStyle(next: IconStyle) {
-    setIconStyle(next);
-    try {
-      window.localStorage.setItem(ICON_STYLE_KEY, next);
-    } catch {
-      // Ignore storage errors.
-    }
-  }
+  // Clear glass icons only: the wallpaper shows through every icon.
+  const iconStyle: IconStyle = "clear";
 
   useEffect(() => {
     setNow(new Date());
@@ -228,6 +211,10 @@ export function DevicePreview({
     ? now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })
     : "Wednesday, August 26";
 
+  const shortDate = now
+    ? now.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }).replace(/,/g, "")
+    : "Wed Aug 26";
+
   const plate = videoSrc ? (
               <video
                 src={videoSrc}
@@ -254,7 +241,7 @@ export function DevicePreview({
             );
 
   const toggle = hideToggle ? null : (
-    <PreviewToggle mode={mode} onModeChange={onModeChange} iconStyle={iconStyle} onIconStyle={pickIconStyle} />
+    <PreviewToggle mode={mode} onModeChange={onModeChange} />
   );
 
   if (variant === "laptop") {
@@ -362,14 +349,7 @@ export function DevicePreview({
                 aria-hidden={mode !== "home"}
               >
                 <div className="mw-home-shade" />
-                <div className="relative mw-home-status">
-                  <span className="text-xs font-semibold tabular-nums">{time}</span>
-                  <span />
-                  <span className="flex items-center justify-end gap-1">
-                    <Wifi className="size-3.5" strokeWidth={2.4} />
-                    <Battery className="size-4" strokeWidth={2.2} />
-                  </span>
-                </div>
+                <div className="h-6 shrink-0" aria-hidden />
                 <div className="relative mt-auto flex flex-col items-center gap-2.5 pb-3">
                   <div className="mw-dock">
                     <GlassIcon tone="sky">
@@ -446,13 +426,24 @@ export function DevicePreview({
               )}
               aria-hidden={mode !== "lock"}
             >
-              <p className="mw-lock-date mt-14 whitespace-nowrap px-3 text-center text-sm text-on-photo">
-                {date}
+              <p className="mw-lock-date mw-lock-date-glass relative z-[2] mt-[2.9rem] whitespace-nowrap px-3 text-center">
+                {shortDate}
               </p>
-              <p className="mw-lock-clock mt-1 whitespace-nowrap text-center font-sans text-7xl leading-none text-on-photo tabular-nums sm:text-8xl">
-                {time}
+              {/* Tall glass clock, stretched like the newest phone lock screens. */}
+              <p className="mw-lock-glass" aria-label={time}>
+                <span>{time}</span>
               </p>
-              <div className="mt-auto flex flex-col items-center gap-5 pb-3">
+              {depthMask && now && !videoSrc ? (
+                <img
+                  src={plateSrc}
+                  alt=""
+                  aria-hidden
+                  className="mw-depth"
+                  decoding="async"
+                  style={{ WebkitMaskImage: `url(${depthMask})`, maskImage: `url(${depthMask})` }}
+                />
+              ) : null}
+              <div className="relative z-[2] mt-auto flex flex-col items-center gap-5 pb-3">
                 <div className="flex w-full justify-between px-8">
                   <span className="mw-lock-btn size-12 rounded-full">
                     <Flashlight className="size-5" strokeWidth={1.6} />
@@ -473,20 +464,8 @@ export function DevicePreview({
               aria-hidden={mode !== "home"}
             >
               <div className="mw-home-shade" />
-              <div className="relative mw-home-status">
-                <span className="text-xs font-semibold tabular-nums">{time}</span>
-                <span />
-                <span className="flex items-center justify-end gap-1">
-                  <span className="flex items-end gap-px" aria-hidden>
-                    <span className="mw-status-glyph h-1 w-0.5 rounded-sm" />
-                    <span className="mw-status-glyph h-1.5 w-0.5 rounded-sm" />
-                    <span className="mw-status-glyph h-2 w-0.5 rounded-sm" />
-                    <span className="mw-status-glyph h-2.5 w-0.5 rounded-sm" />
-                  </span>
-                  <Wifi className="size-3.5" strokeWidth={2.4} />
-                  <Battery className="size-4" strokeWidth={2.2} />
-                </span>
-              </div>
+              {/* No status bar on the home screen: just the wallpaper and apps. */}
+              <div className="h-9 shrink-0" aria-hidden />
 
               <div className="relative px-[0.9rem]">
                 <WeatherWidget now={now} />
@@ -530,26 +509,6 @@ export function DevicePreview({
                 <HomeApp label="Settings">
                   <GlassIcon tone="gray">
                     <Settings className="size-5" strokeWidth={1.9} />
-                  </GlassIcon>
-                </HomeApp>
-                <HomeApp label="Files">
-                  <GlassIcon tone="sky">
-                    <Folder className="size-5" fill="currentColor" strokeWidth={1.6} />
-                  </GlassIcon>
-                </HomeApp>
-                <HomeApp label="Calculator">
-                  <GlassIcon tone="camera">
-                    <Calculator className="size-5" strokeWidth={1.8} />
-                  </GlassIcon>
-                </HomeApp>
-                <HomeApp label="Reminders">
-                  <GlassIcon tone="white">
-                    <ListChecks className="size-5" strokeWidth={1.9} />
-                  </GlassIcon>
-                </HomeApp>
-                <HomeApp label="Store">
-                  <GlassIcon tone="blue">
-                    <ShoppingBag className="size-5" strokeWidth={1.8} />
                   </GlassIcon>
                 </HomeApp>
               </div>
@@ -596,52 +555,23 @@ export function DevicePreview({
 function PreviewToggle({
   mode,
   onModeChange,
-  iconStyle,
-  onIconStyle,
 }: {
   mode: PreviewMode;
   onModeChange?: (mode: PreviewMode) => void;
-  iconStyle: IconStyle;
-  onIconStyle: (style: IconStyle) => void;
 }) {
   return (
-    <div className="mx-auto mt-5 max-w-xs">
-      <div className="grid grid-cols-2 gap-2">
-        {(["lock", "home"] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => onModeChange?.(m)}
-            aria-pressed={mode === m}
-            className={cn("h-11 rounded-full text-sm", mode === m ? "bg-fg text-bg" : "bg-elevated text-muted")}
-          >
-            {m === "lock" ? t.preview.lock : t.preview.home}
-          </button>
-        ))}
-      </div>
-      {mode === "home" ? (
-        <div
-          role="radiogroup"
-          aria-label="App icons"
-          className="mx-auto mt-2.5 flex w-fit items-center gap-1 rounded-full bg-elevated p-1 text-xs"
+    <div className="mx-auto mt-5 grid max-w-xs grid-cols-2 gap-2">
+      {(["lock", "home"] as const).map((m) => (
+        <button
+          key={m}
+          type="button"
+          onClick={() => onModeChange?.(m)}
+          aria-pressed={mode === m}
+          className={cn("h-11 rounded-full text-sm", mode === m ? "bg-fg text-bg" : "bg-elevated text-muted")}
         >
-          {(["colour", "clear"] as const).map((style) => (
-            <button
-              key={style}
-              type="button"
-              role="radio"
-              aria-checked={iconStyle === style}
-              onClick={() => onIconStyle(style)}
-              className={cn(
-                "inline-flex h-9 items-center rounded-full px-3.5 transition-colors",
-                iconStyle === style ? "bg-fg text-bg" : "text-muted hover:text-fg",
-              )}
-            >
-              {style === "clear" ? "Clear icons" : "Colour icons"}
-            </button>
-          ))}
-        </div>
-      ) : null}
+          {m === "lock" ? t.preview.lock : t.preview.home}
+        </button>
+      ))}
     </div>
   );
 }
