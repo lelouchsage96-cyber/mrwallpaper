@@ -391,7 +391,7 @@ export function DevicePreview({
               )}
               aria-hidden={mode !== "lock"}
             >
-              <p className="mw-lock-date mw-lock-date-glass relative z-[2] mt-[2.9rem] whitespace-nowrap px-3 text-center">
+              <p className="mw-lock-date-glass relative z-[2] whitespace-nowrap px-3 text-center">
                 {shortDate}
               </p>
               {/* Tall glass clock, stretched like the newest phone lock screens. */}

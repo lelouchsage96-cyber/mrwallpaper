@@ -534,19 +534,30 @@ html.light .mw-search-field {
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.16), 0 2px 22px rgb(0 0 0 / 0.2);
 }
 
-/* Lock screen: short date and a tall, see-through glass clock. Uses the
-   phone's own rounded system font, so nothing extra is downloaded. */
+/* Lock screen clock: tall, narrow digits in see-through glass, as on the
+   newest phones. The digits come from a free font (Antonio, SIL Open Font
+   Licence) cut down to 0-9 and ":" (1.7 KB), fetched only where a clock shows. */
+@font-face {
+  font-family: "MW Clock";
+  src: url("/fonts/clock-digits.woff2") format("woff2");
+  font-weight: 350;
+  font-display: swap;
+}
+
 .mw-lock-date-glass {
+  margin-top: 15.5cqw;
   font-family: ui-rounded, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  font-size: 1.05rem;
+  font-size: 5.6cqw;
   font-weight: 600;
-  color: rgb(225 238 255 / 0.92);
+  letter-spacing: 0.01em;
+  color: rgb(214 232 255 / 0.95);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
 }
 
 .mw-lock-glass {
   position: relative;
-  height: 13.5rem;
-  margin-top: 0.1rem;
+  height: 78cqw;
+  margin-top: 0.6cqw;
   text-align: center;
   white-space: nowrap;
   pointer-events: none;
@@ -554,20 +565,31 @@ html.light .mw-search-field {
 
 .mw-lock-glass > span {
   display: inline-block;
-  font-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  font-size: 6.6rem;
-  font-weight: 500;
+  font-family: "MW Clock", "Antonio", "Arial Narrow", sans-serif-condensed, sans-serif;
+  font-size: 45cqw;
+  font-weight: 350;
   line-height: 1;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
-  transform: scaleY(2.05);
+  transform: scaleY(1.92);
   transform-origin: 50% 0;
+  margin-top: -6.5cqw;
   color: transparent;
-  background: linear-gradient(180deg, rgb(205 226 255 / 0.82) 0%, rgb(170 205 255 / 0.62) 60%, rgb(150 190 255 / 0.5) 100%);
+  /* Light blue glass: brighter at the top like light on glass. */
+  background: linear-gradient(
+    175deg,
+    rgb(232 242 255 / 0.78) 0%,
+    rgb(186 214 255 / 0.6) 38%,
+    rgb(150 192 255 / 0.5) 70%,
+    rgb(176 208 255 / 0.62) 100%
+  );
   -webkit-background-clip: text;
   background-clip: text;
-  -webkit-text-stroke: 0.6px rgb(255 255 255 / 0.55);
-  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.12)) drop-shadow(0 4px 14px rgb(40 70 140 / 0.18));
+  /* The bright rim around each digit. */
+  -webkit-text-stroke: 0.3cqw rgb(255 255 255 / 0.5);
+  filter:
+    drop-shadow(0 0 0.5cqw rgb(255 255 255 / 0.22))
+    drop-shadow(0 1.2cqw 2.4cqw rgb(16 32 80 / 0.22));
 }
 
 /* The cut-out of the wallpaper's subject, laid over the clock for the depth
