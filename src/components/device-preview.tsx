@@ -1,14 +1,16 @@
 import {
   Battery,
   Camera,
-  FileText,
+  CloudSun,
   Flashlight,
-  Mail,
-  Map,
+  Globe,
+  Images,
+  MapPin,
+  MessageCircle,
   Music2,
+  NotebookPen,
   Phone,
   Settings,
-  Sun,
   Wifi,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -53,51 +55,6 @@ function CalendarFace({ now }: { now: Date | null }) {
   );
 }
 
-function PhotosGlyph() {
-  const petals = ["#ff375f", "#ff9f0a", "#ffd60a", "#30d158", "#64d2ff", "#0a84ff", "#5e5ce6", "#bf5af2"];
-  return (
-    <svg viewBox="0 0 32 32" className="relative z-[1] size-[70%]" aria-hidden>
-      <g transform="translate(16 16)">
-        {petals.map((c, i) => (
-          <ellipse
-            key={c}
-            cx="0"
-            cy="-6.6"
-            rx="3.2"
-            ry="6.8"
-            fill={c}
-            transform={`rotate(${i * 45})`}
-          />
-        ))}
-        <circle r="2.6" fill="white" />
-      </g>
-    </svg>
-  );
-}
-
-function SafariGlyph() {
-  return (
-    <svg viewBox="0 0 32 32" className="relative z-[1] size-[72%]" aria-hidden>
-      <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" strokeWidth="1.7" />
-      {Array.from({ length: 12 }, (_, i) => (
-        <rect
-          key={i}
-          x="15.35"
-          y="3.1"
-          width="1.3"
-          height={i % 3 === 0 ? 3.1 : 1.7}
-          rx="0.4"
-          fill="currentColor"
-          transform={`rotate(${i * 30} 16 16)`}
-        />
-      ))}
-      <polygon points="16,5 18.8,16 16,14.5 13.2,16" fill="#ff3b30" />
-      <polygon points="16,27 13.2,16 16,17.5 18.8,16" fill="currentColor" opacity="0.88" />
-      <circle cx="16" cy="16" r="1.35" fill="currentColor" />
-    </svg>
-  );
-}
-
 function HomeApp({
   label,
   children,
@@ -113,9 +70,10 @@ function HomeApp({
   );
 }
 
+/** Original MrWallpaper icon colours. No real app's logo or colours. */
 type IconTone =
   | "white"
-  | "safari"
+  | "sky"
   | "green"
   | "blue"
   | "music"
@@ -124,7 +82,13 @@ type IconTone =
   | "black"
   | "maps"
   | "weather"
-  | "notes";
+  | "notes"
+  | "gallery";
+
+/** "clear" is frosted glass: the wallpaper shows through every icon. */
+export type IconStyle = "colour" | "clear";
+
+const ICON_STYLE_KEY = "mw-icon-style";
 
 function GlassIcon({ children, tone }: { children: ReactNode; tone?: IconTone }) {
   return (
@@ -161,6 +125,25 @@ export function DevicePreview({
 }) {
   const [now, setNow] = useState<Date | null>(null);
   const [plateSrc, setPlateSrc] = useState(src);
+  const [iconStyle, setIconStyle] = useState<IconStyle>("clear");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(ICON_STYLE_KEY);
+      if (saved === "colour" || saved === "clear") setIconStyle(saved);
+    } catch {
+      // Private mode: keep the default.
+    }
+  }, []);
+
+  function pickIconStyle(next: IconStyle) {
+    setIconStyle(next);
+    try {
+      window.localStorage.setItem(ICON_STYLE_KEY, next);
+    } catch {
+      // Ignore storage errors.
+    }
+  }
 
   useEffect(() => {
     setNow(new Date());
@@ -233,18 +216,7 @@ export function DevicePreview({
             );
 
   const toggle = hideToggle ? null : (
-    <div className="mx-auto mt-5 grid max-w-xs grid-cols-2 gap-2">
-      {(["lock", "home"] as const).map((m) => (
-        <button
-          key={m}
-          type="button"
-          onClick={() => onModeChange?.(m)}
-          className={cn("h-11 rounded-full text-sm", mode === m ? "bg-fg text-bg" : "bg-elevated text-muted")}
-        >
-          {m === "lock" ? t.preview.lock : t.preview.home}
-        </button>
-      ))}
-    </div>
+    <PreviewToggle mode={mode} onModeChange={onModeChange} iconStyle={iconStyle} onIconStyle={pickIconStyle} />
   );
 
   if (variant === "laptop") {
@@ -253,7 +225,7 @@ export function DevicePreview({
         <div className="mx-auto w-full max-w-[640px] px-1">
           {/* Lid: thin bezel around a 16:10 screen. */}
           <div className="rounded-t-[18px] rounded-b-[6px] bg-[#0c0c0e] p-[1.6%] shadow-[0_30px_60px_-30px_rgba(0,0,0,0.8)] ring-1 ring-white/10">
-            <div className="relative aspect-[16/10] overflow-hidden rounded-[6px] bg-black">
+            <div className="relative aspect-[16/10] overflow-hidden rounded-[6px] bg-black" data-icons={iconStyle}>
               {plate}
               {mode === "lock" ? (
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center text-on-photo">
@@ -280,14 +252,14 @@ export function DevicePreview({
                   </div>
                   <div className="mt-auto mb-[2.5%] flex justify-center">
                     <div className="flex origin-bottom scale-[0.72] items-center gap-2 rounded-[20px] bg-white/15 p-2 ring-1 ring-white/20 backdrop-blur-xl sm:scale-90">
-                      <GlassIcon tone="safari">
-                        <SafariGlyph />
+                      <GlassIcon tone="sky">
+                        <Globe className="size-5" strokeWidth={1.8} />
                       </GlassIcon>
                       <GlassIcon tone="blue">
-                        <Mail className="size-5" fill="currentColor" strokeWidth={1.6} />
+                        <MessageCircle className="size-5" fill="currentColor" strokeWidth={1.6} />
                       </GlassIcon>
-                      <GlassIcon tone="white">
-                        <PhotosGlyph />
+                      <GlassIcon tone="gallery">
+                        <Images className="size-5" strokeWidth={1.8} />
                       </GlassIcon>
                       <GlassIcon tone="music">
                         <Music2 className="size-5" fill="currentColor" strokeWidth={1.6} />
@@ -324,7 +296,7 @@ export function DevicePreview({
       <div>
         <div className="px-3">
           <div className={landscape ? "mw-tablet" : "mw-tablet is-portrait"}>
-            <div className="mw-tablet-screen">
+            <div className="mw-tablet-screen" data-icons={iconStyle}>
               {plate}
               <span className="mw-tablet-cam" aria-hidden />
               <div
@@ -362,14 +334,14 @@ export function DevicePreview({
                 </div>
                 <div className="relative mt-auto flex flex-col items-center gap-2.5 pb-3">
                   <div className="mw-dock">
-                    <GlassIcon tone="safari">
-                      <SafariGlyph />
+                    <GlassIcon tone="sky">
+                      <Globe className="size-5" strokeWidth={1.8} />
                     </GlassIcon>
                     <GlassIcon tone="blue">
-                      <Mail className="size-5" fill="currentColor" strokeWidth={1.6} />
+                      <MessageCircle className="size-5" fill="currentColor" strokeWidth={1.6} />
                     </GlassIcon>
-                    <GlassIcon tone="white">
-                      <PhotosGlyph />
+                    <GlassIcon tone="gallery">
+                      <Images className="size-5" strokeWidth={1.8} />
                     </GlassIcon>
                     <GlassIcon tone="music">
                       <Music2 className="size-5" fill="currentColor" strokeWidth={1.6} />
@@ -389,23 +361,7 @@ export function DevicePreview({
             </div>
           </div>
         </div>
-        {hideToggle ? null : (
-          <div className="mx-auto mt-5 grid max-w-xs grid-cols-2 gap-2">
-            {(["lock", "home"] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => onModeChange?.(m)}
-                className={cn(
-                  "h-11 rounded-full text-sm",
-                  mode === m ? "bg-fg text-bg" : "bg-elevated text-muted",
-                )}
-              >
-                {m === "lock" ? t.preview.lock : t.preview.home}
-              </button>
-            ))}
-          </div>
-        )}
+        {toggle}
       </div>
     );
   }
@@ -418,7 +374,7 @@ export function DevicePreview({
           <span className="mw-phone-vol-up" aria-hidden />
           <span className="mw-phone-vol-down" aria-hidden />
           <span className="mw-phone-power" aria-hidden />
-          <div className="mw-phone-screen">
+          <div className="mw-phone-screen" data-icons={iconStyle}>
             {videoSrc ? (
               <video
                 src={videoSrc}
@@ -509,9 +465,9 @@ export function DevicePreview({
                 <HomeApp label="Calendar">
                   <CalendarFace now={now} />
                 </HomeApp>
-                <HomeApp label="Photos">
-                  <GlassIcon tone="white">
-                    <PhotosGlyph />
+                <HomeApp label="Gallery">
+                  <GlassIcon tone="gallery">
+                    <Images className="size-5" strokeWidth={1.8} />
                   </GlassIcon>
                 </HomeApp>
                 <HomeApp label="Camera">
@@ -526,17 +482,17 @@ export function DevicePreview({
                 </HomeApp>
                 <HomeApp label="Maps">
                   <GlassIcon tone="maps">
-                    <Map className="size-5" fill="currentColor" strokeWidth={1.6} />
+                    <MapPin className="size-5" strokeWidth={1.9} />
                   </GlassIcon>
                 </HomeApp>
                 <HomeApp label="Weather">
                   <GlassIcon tone="weather">
-                    <Sun className="size-5" fill="currentColor" strokeWidth={1.6} />
+                    <CloudSun className="size-5" strokeWidth={1.8} />
                   </GlassIcon>
                 </HomeApp>
                 <HomeApp label="Notes">
                   <GlassIcon tone="notes">
-                    <FileText className="size-5" strokeWidth={1.8} />
+                    <NotebookPen className="size-5" strokeWidth={1.8} />
                   </GlassIcon>
                 </HomeApp>
                 <HomeApp label="Settings">
@@ -556,10 +512,10 @@ export function DevicePreview({
                     <Phone className="size-5" fill="currentColor" strokeWidth={1.4} />
                   </GlassIcon>
                   <GlassIcon tone="blue">
-                    <Mail className="size-5" fill="currentColor" strokeWidth={1.6} />
+                    <MessageCircle className="size-5" fill="currentColor" strokeWidth={1.6} />
                   </GlassIcon>
-                  <GlassIcon tone="safari">
-                    <SafariGlyph />
+                  <GlassIcon tone="sky">
+                    <Globe className="size-5" strokeWidth={1.8} />
                   </GlassIcon>
                   <GlassIcon tone="music">
                     <Music2 className="size-5" fill="currentColor" strokeWidth={1.6} />
@@ -580,23 +536,60 @@ export function DevicePreview({
           </div>
         </div>
       </div>
-      {hideToggle ? null : (
-        <div className="mx-auto mt-5 grid max-w-xs grid-cols-2 gap-2">
-          {(["lock", "home"] as const).map((m) => (
+      {toggle}
+    </div>
+  );
+}
+
+function PreviewToggle({
+  mode,
+  onModeChange,
+  iconStyle,
+  onIconStyle,
+}: {
+  mode: PreviewMode;
+  onModeChange?: (mode: PreviewMode) => void;
+  iconStyle: IconStyle;
+  onIconStyle: (style: IconStyle) => void;
+}) {
+  return (
+    <div className="mx-auto mt-5 max-w-xs">
+      <div className="grid grid-cols-2 gap-2">
+        {(["lock", "home"] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            onClick={() => onModeChange?.(m)}
+            aria-pressed={mode === m}
+            className={cn("h-11 rounded-full text-sm", mode === m ? "bg-fg text-bg" : "bg-elevated text-muted")}
+          >
+            {m === "lock" ? t.preview.lock : t.preview.home}
+          </button>
+        ))}
+      </div>
+      {mode === "home" ? (
+        <div
+          role="radiogroup"
+          aria-label="App icons"
+          className="mx-auto mt-2.5 flex w-fit items-center gap-1 rounded-full bg-elevated p-1 text-xs"
+        >
+          {(["clear", "colour"] as const).map((style) => (
             <button
-              key={m}
+              key={style}
               type="button"
-              onClick={() => onModeChange?.(m)}
+              role="radio"
+              aria-checked={iconStyle === style}
+              onClick={() => onIconStyle(style)}
               className={cn(
-                "h-11 rounded-full text-sm",
-                mode === m ? "bg-fg text-bg" : "bg-elevated text-muted",
+                "inline-flex h-9 items-center rounded-full px-3.5 transition-colors",
+                iconStyle === style ? "bg-fg text-bg" : "text-muted hover:text-fg",
               )}
             >
-              {m === "lock" ? t.preview.lock : t.preview.home}
+              {style === "clear" ? "Clear icons" : "Colour icons"}
             </button>
           ))}
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

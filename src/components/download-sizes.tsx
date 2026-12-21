@@ -100,7 +100,7 @@ export function DownloadSizePicker({
         <div className="mx-auto -mt-2 mb-3 h-1 w-10 shrink-0 rounded-full bg-border sm:hidden" aria-hidden="true" />
         <div className="flex items-start justify-between gap-3 px-6">
           <div>
-            <h2 id="download-size-title" className="font-display text-2xl text-fg">
+            <h2 id="download-size-title" className="mw-ui-heading text-xl text-fg">
               Choose a size
             </h2>
             <p className="mt-1 text-xs text-subtle">Smaller sizes are cropped to fit and download faster.</p>

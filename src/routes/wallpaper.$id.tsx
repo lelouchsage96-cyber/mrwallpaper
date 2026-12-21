@@ -576,7 +576,7 @@ function DetailsPage() {
               <div className="lg:mt-5">
                 {/* Phones and tablets download from the sticky bar, whose sizes
                     button opens the same list; inline rows only on desktop. */}
-                <h2 id="download-heading" className="sr-only lg:not-sr-only lg:flex lg:items-center lg:gap-2 lg:text-sm lg:font-medium lg:text-fg">
+                <h2 id="download-heading" className="mw-ui-heading sr-only lg:not-sr-only lg:flex lg:items-center lg:gap-2 lg:text-[15px] lg:text-fg">
                   <Layers className="size-4 text-muted" aria-hidden="true" />
                   Download by size
                 </h2>
@@ -613,7 +613,7 @@ function DetailsPage() {
           {makerMode ? <MakerPromoCard mode={makerMode} /> : null}
 
           <section className="mt-4 border-t border-border pt-3 lg:mt-8 lg:pt-6" aria-labelledby="info-heading">
-            <h2 id="info-heading" className="text-sm font-medium text-fg">
+            <h2 id="info-heading" className="mw-ui-heading text-[15px] text-fg">
               <button
                 type="button"
                 aria-expanded={infoOpen}
@@ -648,7 +648,7 @@ function DetailsPage() {
 
             {wallpaper.tags.length > 0 ? (
               <div className="mt-5">
-                <h3 className="text-xs text-subtle">Tags</h3>
+                <h3 className="mw-ui-heading text-xs font-medium text-subtle">Tags</h3>
                 <ul className="mt-2 flex flex-wrap gap-2">
                   {wallpaper.tags.map((tag: string) => (
                     <li key={tag}>
