@@ -93,11 +93,23 @@ function recommendationDayKey(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-function dailyWallpaperOfDay(cards: WallpaperCard[]): WallpaperCard | null {
+// Wallpaper of the Day changes once a day, at midnight Nepal time, and never
+// because a new wallpaper was posted: it is picked from wallpapers published
+// before today began, so posting today cannot change today's pick.
+const NEPAL_OFFSET_MS = (5 * 60 + 45) * 60_000;
+
+function nepalDayNumber(now = Date.now()): number {
+  return Math.floor((now + NEPAL_OFFSET_MS) / 86_400_000);
+}
+
+function nepalDayStartIso(now = Date.now()): string {
+  return new Date(nepalDayNumber(now) * 86_400_000 - NEPAL_OFFSET_MS).toISOString();
+}
+
+function dailyWallpaperOfDay(cards: WallpaperCard[], now = Date.now()): WallpaperCard | null {
   const pool = [...cards.slice(0, 12)].sort((a, b) => a.id.localeCompare(b.id));
   if (pool.length === 0) return null;
-  const dayNumber = Math.floor(Date.now() / 86_400_000);
-  return pool[dayNumber % pool.length] ?? null;
+  return pool[nepalDayNumber(now) % pool.length] ?? null;
 }
 
 // Workers note: a promise made while serving one request cannot be awaited by
@@ -228,7 +240,7 @@ export const getHomeFeed = createServerFn({ method: "GET" })
     const none: WallpaperCard[] = [];
     const marketOn = await marketplaceEnabled();
     const creators: HomePayload["creators"] = [];
-    const [categories, trendingRaw, freshRaw, tabletRaw, editorIds, loved, categoryStats] =
+    const [categories, trendingRaw, freshRaw, tabletRaw, editorIds, loved, categoryStats, wotdPool] =
       await Promise.all([
         // Categories and trending carry the page. If they fail, the database is
         // in trouble and this must throw: a hollow but "successful" payload
@@ -241,6 +253,11 @@ export const getHomeFeed = createServerFn({ method: "GET" })
         settle("editors", fetchFeaturedIds("editors_choice"), []),
         settle("loved", fetchCardList(userId, { order: "favorites", limit: 12, device: "phone" }), none),
         settle("categoryStats", fetchCategoryStats(), []),
+        settle(
+          "wotdPool",
+          fetchCardList(userId, { order: "fresh", limit: 12, device: "phone", publishedBefore: nepalDayStartIso() }),
+          none,
+        ),
       ]);
     if (userId) {
       try {
@@ -271,7 +288,9 @@ export const getHomeFeed = createServerFn({ method: "GET" })
       ...[...tasteIds].sort(),
     ].join(":");
     const dailyRecommended = dailyRecommendationOrder(recommended, recommendationSeed);
-    const wotdCard = dailyWallpaperOfDay(freshRaw.length > 0 ? freshRaw : trendingRaw);
+    const wotdCard = dailyWallpaperOfDay(
+      wotdPool.length > 0 ? wotdPool : freshRaw.length > 0 ? freshRaw : trendingRaw,
+    );
     const wotdId = wotdCard?.id ?? null;
     const trending = trendingRaw.filter((w) => w.id !== wotdId).slice(0, 16);
     const fresh = freshRaw.filter((w) => w.id !== wotdId).slice(0, 8);

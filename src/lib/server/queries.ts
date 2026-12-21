@@ -155,6 +155,8 @@ export async function fetchCardList(
     access?: "free" | "premium";
     search?: string;
     device?: DeviceFilter;
+    /** Only wallpapers published before this ISO time. */
+    publishedBefore?: string;
   },
 ): Promise<WallpaperCard[]> {
   const sql = await getSql();
@@ -174,6 +176,10 @@ export async function fetchCardList(
     where.push(`w.category_id = any($${params.length})`);
   }
   if (opts.access === "premium") where.push(`w.access_type = 'premium'`);
+  if (opts.publishedBefore) {
+    params.push(opts.publishedBefore);
+    where.push(`w.published_at < $${params.length}`);
+  }
   if (opts.search?.trim()) {
     params.push(`%${opts.search.trim().toLowerCase()}%`);
     where.push(

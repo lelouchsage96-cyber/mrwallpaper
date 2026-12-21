@@ -1,19 +1,21 @@
 import {
   Battery,
+  Activity,
   Camera,
   Cloud,
-  CloudSun,
   Navigation,
   Flashlight,
   Globe,
   Images,
+  Mail,
+  Mic,
   MapPin,
   MessageCircle,
   Music2,
   NotebookPen,
   Phone,
-  Search,
   Settings,
+  Users,
   Wallet,
   Wifi,
 } from "lucide-react";
@@ -62,35 +64,17 @@ function CalendarFace({ now }: { now: Date | null }) {
 /** A wide weather widget like the one on recent phones, with made-up sample
     temperatures (no location or weather data is fetched). */
 function WeatherWidget({ now }: { now: Date | null }) {
-  const start = (now ?? new Date(2000, 0, 1, 21, 0)).getHours() + 1;
-  const temps = [15, 14, 14, 14, 13, 13];
-  const hours = temps.map((_, i) => {
-    const h = (start + i) % 24;
-    return `${h % 12 || 12}${h < 12 ? "AM" : "PM"}`;
-  });
+  void now;
   return (
-    <div className="mw-weather">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="flex items-center gap-1 text-[0.72rem] font-semibold">
-            Today <Navigation className="size-2.5 rotate-45" fill="currentColor" strokeWidth={0} />
-          </p>
-          <p className="mw-weather-temp">15°</p>
-        </div>
-        <div className="text-right text-[0.62rem] font-medium leading-tight">
-          <CloudSun className="mb-0.5 ml-auto size-3.5" strokeWidth={2} />
-          <p>Mostly Cloudy</p>
-          <p>H:25° L:11°</p>
-        </div>
-      </div>
-      <div className="mt-auto grid grid-cols-6 text-center text-[0.55rem] font-medium">
-        {hours.map((h, i) => (
-          <div key={h} className="flex flex-col items-center gap-[0.2rem]">
-            <span className="opacity-75">{h}</span>
-            <Cloud className="size-3" fill="currentColor" strokeWidth={0} />
-            <span>{temps[i]}°</span>
-          </div>
-        ))}
+    <div className="mw-ios-widget mw-weather">
+      <p className="flex items-center gap-[1cqw] text-[3.4cqw] font-semibold">
+        Today <Navigation className="size-[2.4cqw] rotate-45" fill="currentColor" strokeWidth={0} />
+      </p>
+      <p className="mw-weather-temp">15°</p>
+      <div className="mt-auto text-[3cqw] font-semibold leading-tight">
+        <Cloud className="mb-[1cqw] size-[4cqw]" fill="currentColor" strokeWidth={0} />
+        <p>Mostly Cloudy</p>
+        <p>H:25° L:11°</p>
       </div>
     </div>
   );
@@ -456,23 +440,25 @@ export function DevicePreview({
               </div>
             </div>
 
+            {/* Home screen laid out like the newest phones: two square widgets,
+                three rows of four apps and a dock, with no status bar. Sizes are
+                in cqw (share of the screen width), measured from a real one. */}
             <div
               className={cn(
-                "pointer-events-none absolute inset-0 z-[4] flex flex-col overflow-hidden gap-5 transition-opacity duration-200 ease-out",
+                "mw-ios-home pointer-events-none absolute inset-0 z-[4] overflow-hidden transition-opacity duration-200 ease-out",
                 mode === "home" ? "opacity-100" : "hidden",
               )}
               aria-hidden={mode !== "home"}
             >
               <div className="mw-home-shade" />
-              {/* No status bar on the home screen: just the wallpaper and apps. */}
-              <div className="h-9 shrink-0" aria-hidden />
-
-              <div className="relative px-[0.9rem]">
+              <div className="mw-ios-widgets">
                 <WeatherWidget now={now} />
-                <p className="mw-app-label mt-1">Weather</p>
+                <div className="mw-ios-widget mw-ios-widget-glass">
+                  <AnalogClock now={now} />
+                </div>
               </div>
 
-              <div className="relative mw-home-apps">
+              <div className="mw-ios-grid">
                 <HomeApp label="Calendar">
                   <CalendarFace now={now} />
                 </HomeApp>
@@ -511,28 +497,41 @@ export function DevicePreview({
                     <Settings className="size-5" strokeWidth={1.9} />
                   </GlassIcon>
                 </HomeApp>
+                <HomeApp label="Mail">
+                  <GlassIcon tone="blue">
+                    <Mail className="size-5" strokeWidth={1.8} />
+                  </GlassIcon>
+                </HomeApp>
+                <HomeApp label="Contacts">
+                  <GlassIcon tone="gray">
+                    <Users className="size-5" strokeWidth={1.8} />
+                  </GlassIcon>
+                </HomeApp>
+                <HomeApp label="Recorder">
+                  <GlassIcon tone="black">
+                    <Mic className="size-5" strokeWidth={1.8} />
+                  </GlassIcon>
+                </HomeApp>
+                <HomeApp label="Fitness">
+                  <GlassIcon tone="green">
+                    <Activity className="size-5" strokeWidth={2} />
+                  </GlassIcon>
+                </HomeApp>
               </div>
 
-              <div className="relative mt-auto flex flex-col items-center gap-2.5 pb-3">
-                <span className="mw-home-search" aria-hidden>
-                  <Search className="size-3" strokeWidth={2.6} />
-                  Search
-                </span>
-                <div className="mw-dock">
-                  <GlassIcon tone="green">
-                    <Phone className="size-5" fill="currentColor" strokeWidth={1.4} />
-                  </GlassIcon>
-                  <GlassIcon tone="blue">
-                    <MessageCircle className="size-5" fill="currentColor" strokeWidth={1.6} />
-                  </GlassIcon>
-                  <GlassIcon tone="sky">
-                    <Globe className="size-5" strokeWidth={1.8} />
-                  </GlassIcon>
-                  <GlassIcon tone="music">
-                    <Music2 className="size-5" fill="currentColor" strokeWidth={1.6} />
-                  </GlassIcon>
-                </div>
-                <span className="mw-phone-home-bar" />
+              <div className="mw-ios-dock">
+                <GlassIcon tone="green">
+                  <Phone className="size-5" fill="currentColor" strokeWidth={1.4} />
+                </GlassIcon>
+                <GlassIcon tone="blue">
+                  <MessageCircle className="size-5" fill="currentColor" strokeWidth={1.6} />
+                </GlassIcon>
+                <GlassIcon tone="sky">
+                  <Globe className="size-5" strokeWidth={1.8} />
+                </GlassIcon>
+                <GlassIcon tone="music">
+                  <Music2 className="size-5" fill="currentColor" strokeWidth={1.6} />
+                </GlassIcon>
               </div>
             </div>
 
