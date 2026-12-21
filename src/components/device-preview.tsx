@@ -1,16 +1,21 @@
 import {
   Battery,
+  Calculator,
   Camera,
   CloudSun,
   Flashlight,
+  Folder,
   Globe,
   Images,
+  ListChecks,
   MapPin,
   MessageCircle,
   Music2,
   NotebookPen,
   Phone,
+  Search,
   Settings,
+  ShoppingBag,
   Wifi,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -500,12 +505,32 @@ export function DevicePreview({
                     <Settings className="size-5" strokeWidth={1.9} />
                   </GlassIcon>
                 </HomeApp>
+                <HomeApp label="Files">
+                  <GlassIcon tone="sky">
+                    <Folder className="size-5" fill="currentColor" strokeWidth={1.6} />
+                  </GlassIcon>
+                </HomeApp>
+                <HomeApp label="Calculator">
+                  <GlassIcon tone="camera">
+                    <Calculator className="size-5" strokeWidth={1.8} />
+                  </GlassIcon>
+                </HomeApp>
+                <HomeApp label="Reminders">
+                  <GlassIcon tone="white">
+                    <ListChecks className="size-5" strokeWidth={1.9} />
+                  </GlassIcon>
+                </HomeApp>
+                <HomeApp label="Store">
+                  <GlassIcon tone="blue">
+                    <ShoppingBag className="size-5" strokeWidth={1.8} />
+                  </GlassIcon>
+                </HomeApp>
               </div>
 
               <div className="relative mt-auto flex flex-col items-center gap-2.5 pb-3">
-                <span className="flex gap-1.5" aria-hidden>
-                  <span className="size-1.5 rounded-full bg-on-photo" />
-                  <span className="size-1.5 rounded-full bg-on-photo/35" />
+                <span className="mw-home-search" aria-hidden>
+                  <Search className="size-3" strokeWidth={2.6} />
+                  Search
                 </span>
                 <div className="mw-dock">
                   <GlassIcon tone="green">
