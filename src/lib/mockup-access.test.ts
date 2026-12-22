@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mayOpenMockups, mockupContentType, mockupFilePath, withMockupBase } from "./mockup-access.ts";
+import { mayOpenMockups, mockupContentType, mockupFilePath } from "./mockup-access.ts";
 
 test("only admins and switched-on moderators may open the mockup page", () => {
   const row = (role: string, status = "active", granted = false) => ({ role, status, granted });
@@ -23,9 +23,7 @@ test("file paths stay inside the mockup folder", () => {
   }
 });
 
-test("page base and content types", () => {
-  assert.equal(withMockupBase("<html><head><title>x</title></head></html>"), '<html><head><base href="/mockups/"><title>x</title></head></html>');
-  assert.equal(withMockupBase("<header></header>"), "<header></header>");
+test("content types", () => {
   assert.equal(mockupContentType("a/b.WOFF2"), "font/woff2");
   assert.equal(mockupContentType("blob"), "application/octet-stream");
 });

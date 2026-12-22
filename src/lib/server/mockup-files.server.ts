@@ -4,7 +4,6 @@ import {
   mayOpenMockups,
   mockupContentType,
   mockupFilePath,
-  withMockupBase,
   type MockupAccessRow,
 } from "@/lib/mockup-access";
 
@@ -16,7 +15,6 @@ import {
 type StoredFile = {
   httpEtag: string;
   arrayBuffer(): Promise<ArrayBuffer>;
-  text(): Promise<string>;
 };
 type Bucket = { get(key: string): Promise<StoredFile | null> };
 
@@ -51,6 +49,13 @@ export async function mockupFileResponse(request: Request, splat: string | undef
     if (!path || !(await allowed())) return null;
     const file = await (await bucket())?.get(`app/${path}`);
     if (!file) return null;
+    // The app links its files relative to its own folder, so it needs the slash.
+    if (new URL(request.url).pathname === "/mockups") {
+      return new Response(null, {
+        status: 302,
+        headers: { Location: "/mockups/", "Cache-Control": "private, no-store", Vary: "Cookie" },
+      });
+    }
 
     const headers = new Headers({
       "Content-Type": mockupContentType(path),
@@ -66,7 +71,6 @@ export async function mockupFileResponse(request: Request, splat: string | undef
     });
     const sent = request.headers.get("if-none-match")?.replace(/^W\//, "");
     if (sent && sent === file.httpEtag) return new Response(null, { status: 304, headers });
-    if (path === "index.html") return new Response(withMockupBase(await file.text()), { headers });
     return new Response(await file.arrayBuffer(), { headers });
   } catch (error) {
     console.error("[mockups]", error);

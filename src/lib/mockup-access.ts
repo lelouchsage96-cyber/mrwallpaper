@@ -42,8 +42,3 @@ export function mockupFilePath(splat: string | undefined): string | null {
   if (path.split("/").some((part) => part === "" || part.startsWith("."))) return null;
   return path;
 }
-
-/** Relative links in the page must resolve under /mockups/, with or without the last slash. */
-export function withMockupBase(html: string): string {
-  return html.replace(/<head(\s[^>]*)?>/i, (head) => `${head}<base href="/mockups/">`);
-}
