@@ -133,9 +133,27 @@ export const STYLE_FONTS: Partial<Record<MakerTextStyle, string>> = {
 
 export type MakerPosition = "upper" | "middle" | "lower";
 
-/** Where the text block's centre sits, as a share of the height. The lock
- * screen clock covers roughly the top third, so "upper" starts below it. */
+/** Where the text block's centre sits, as a share of the height. */
 const POSITION_Y: Record<MakerPosition, number> = { upper: 0.43, middle: 0.55, lower: 0.7 };
+
+/** The same on phone wallpapers, where the newest lock screens have a tall
+ * clock that reaches almost halfway down and buttons near the bottom. */
+const PHONE_POSITION_Y: Record<MakerPosition, number> = { upper: 0.55, middle: 0.66, lower: 0.77 };
+const PHONE_CLOCK_BOTTOM = 0.49;
+const PHONE_BUTTONS_TOP = 0.87;
+
+/**
+ * The centre of the text block for a Position choice, in pixels. On phones the
+ * whole block, `blockHeight` tall, starts below the clock; text too long to
+ * fit above the buttons as well runs on towards the bottom edge.
+ */
+export function textCenterY(position: MakerPosition, w: number, h: number, blockHeight: number): number {
+  if (h < w * 1.4) return h * POSITION_Y[position];
+  const half = blockHeight / 2;
+  const top = h * PHONE_CLOCK_BOTTOM + half;
+  const bottom = h * PHONE_BUTTONS_TOP - half;
+  return Math.min(Math.max(top, Math.min(h * PHONE_POSITION_Y[position], bottom)), h * 0.92 - half);
+}
 
 export type MakerScreen = { id: string; label: string; width: number; height: number };
 
@@ -387,7 +405,7 @@ export function drawWallpaper(
 
   // Centre of the text block. A dragged spot is kept fully on the wallpaper.
   let centerX = w / 2;
-  let centerY = h * POSITION_Y[design.position];
+  let centerY = textCenterY(design.position, w, h, blockHeight + (isCard ? padY * 2 : 0));
   const place = design.place;
   if (place && Number.isFinite(place.x) && Number.isFinite(place.y)) {
     const boxW = Math.min(w, widest + (isCard ? padX * 2 : 0));

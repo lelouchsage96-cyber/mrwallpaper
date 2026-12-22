@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { getBannerIndex, getPfpIndex } from "@/lib/server/api";
 import { getSearchMetaV2, searchWallpapersV2 } from "@/lib/server/search-v2";
 import type { Category, WallpaperCard } from "@/lib/types";
+import { kindQueryHref, parseKindQuery } from "@/lib/search-kind";
 import { type SearchMode, searchModeFor, wallpaperSearchTarget } from "@/lib/site-section";
 import { cn } from "@/lib/utils";
 
@@ -93,11 +94,15 @@ function useDiscovery(active: boolean, query: string, mode: SearchMode = "wallpa
     let cancelled = false;
     setLoading(true);
     const timer = window.setTimeout(() => {
+      // "anime banner" looks in banners for "anime", whatever page this is.
+      const named = parseKindQuery(term);
+      const kind = named?.kind ?? mode;
+      const q = named ? named.rest || undefined : term;
       const request =
-        mode === "pfp"
-          ? getPfpIndex({ data: { q: term, page: 1 } }).then((response) => response.items)
-          : mode === "banner"
-            ? getBannerIndex({ data: { q: term, page: 1 } }).then((response) => response.items)
+        kind === "pfp"
+          ? getPfpIndex({ data: { q, page: 1 } }).then((response) => response.items)
+          : kind === "banner"
+            ? getBannerIndex({ data: { q, page: 1 } }).then((response) => response.items)
             : searchWallpapersV2({
               data: { q: term, sort: "trending", offset: 0, device: "all" },
             }).then((response) => response.items);
@@ -267,15 +272,17 @@ function Discovery({
 export function DesktopSearch() {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const mode = searchModeFor(pathname);
+  const pageMode = searchModeFor(pathname);
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [recent, setRecent] = useState<string[]>([]);
   const [highlighted, setHighlighted] = useState(-1);
-  const { categories, popular, results, loading } = useDiscovery(open, query, mode);
+  const { categories, popular, results, loading } = useDiscovery(open, query, pageMode);
   const term = query.trim();
+  // What the results are: the kind the search names, or this page's own.
+  const mode = parseKindQuery(term)?.kind ?? pageMode;
 
   useEffect(() => {
     if (!open) return;
@@ -293,9 +300,12 @@ export function DesktopSearch() {
     if (!clean) return;
     setRecent(rememberSearch(clean));
     setOpen(false);
-    if (mode === "pfp") {
+    const named = parseKindQuery(clean);
+    if (named) {
+      void navigate({ href: kindQueryHref(named) });
+    } else if (pageMode === "pfp") {
       void navigate({ to: "/pfps", search: { q: clean } });
-    } else if (mode === "banner") {
+    } else if (pageMode === "banner") {
       void navigate({ to: "/banners", search: { q: clean } });
     } else if (wallpaperSearchTarget(pathname) === "/wallpapers") {
       void navigate({ to: "/wallpapers", search: { q: clean } });
@@ -318,9 +328,9 @@ export function DesktopSearch() {
 
   function openCategory(category: Category) {
     setOpen(false);
-    if (mode === "pfp") {
+    if (pageMode === "pfp") {
       void navigate({ to: "/pfps/$slug", params: { slug: category.slug } });
-    } else if (mode === "banner") {
+    } else if (pageMode === "banner") {
       void navigate({ to: "/banners/$slug", params: { slug: category.slug } });
     } else if (wallpaperSearchTarget(pathname) === "/wallpapers") {
       void navigate({ to: "/wallpapers/$slug", params: { slug: category.slug } });
@@ -375,8 +385,8 @@ export function DesktopSearch() {
             setOpen(true);
           }}
           onKeyDown={onKeyDown}
-          placeholder={mode === "pfp" ? "Search PFPs..." : mode === "banner" ? "Search TikTok banners..." : "Search wallpapers, styles, quotes..."}
-          aria-label={mode === "pfp" ? "Search PFPs" : mode === "banner" ? "Search TikTok banners" : "Search wallpapers"}
+          placeholder={pageMode === "pfp" ? "Search PFPs..." : pageMode === "banner" ? "Search TikTok banners..." : "Search wallpapers, styles, quotes..."}
+          aria-label={pageMode === "pfp" ? "Search PFPs" : pageMode === "banner" ? "Search TikTok banners" : "Search wallpapers"}
           aria-expanded={open}
           className="min-w-0 flex-1 bg-transparent px-3 text-sm text-fg outline-none placeholder:text-subtle"
         />
@@ -468,6 +478,7 @@ export function MobileSearchOverlay({
   const [recent, setRecent] = useState<string[]>([]);
   const { categories, popular, results, loading } = useDiscovery(open, query);
   const term = query.trim();
+  const kind = parseKindQuery(term)?.kind;
 
   useEffect(() => {
     if (!open) return;
@@ -488,13 +499,18 @@ export function MobileSearchOverlay({
     if (!clean) return;
     setRecent(rememberSearch(clean));
     onOpenChange(false);
-    void navigate({ to: "/app/explore", search: { q: clean, device: "all" } });
+    const named = parseKindQuery(clean);
+    if (named) void navigate({ href: kindQueryHref(named) });
+    else void navigate({ to: "/app/explore", search: { q: clean, device: "all" } });
   }
 
   function openWallpaper(wallpaper: WallpaperCard) {
     if (term) setRecent(rememberSearch(term));
     onOpenChange(false);
-    void navigate({ to: "/wallpaper/$id", params: { id: wallpaper.slug || wallpaper.id } });
+    const params = { id: wallpaper.slug || wallpaper.id };
+    if (kind === "pfp") void navigate({ to: "/pfp/$id", params });
+    else if (kind === "banner") void navigate({ to: "/banner/$id", params });
+    else void navigate({ to: "/wallpaper/$id", params });
   }
 
   // Portal outside the animated Home page so iOS does not rasterize or stack
@@ -561,7 +577,7 @@ export function MobileSearchOverlay({
               ) : results.length > 0 ? (
                 <div role="listbox" aria-label="Search results" className="space-y-1">
                   {results.map((wallpaper) => (
-                    <ResultRow key={wallpaper.id} wallpaper={wallpaper} onSelect={() => openWallpaper(wallpaper)} />
+                    <ResultRow key={wallpaper.id} wallpaper={wallpaper} onSelect={() => openWallpaper(wallpaper)} square={kind === "pfp"} wide={kind === "banner"} />
                   ))}
                 </div>
               ) : (

@@ -5,11 +5,13 @@ import { EmptyState, ErrorState } from "@/components/empty-state";
 import { Input } from "@/components/ui/input";
 import { TabletShapeGrid, WallpaperGrid, WallpaperGridSkeleton, type TabletShape } from "@/components/wallpaper-grid";
 import { InfiniteSentinel } from "@/components/lazy";
+import { KindResults } from "@/components/other-kinds";
+import { type KindQuery, parseKindQuery } from "@/lib/search-kind";
 import { trackEvent } from "@/lib/analytics";
 import { noindexHead } from "@/lib/seo";
 import { resolveExploreCategory } from "@/lib/explore-links";
 import { t } from "@/lib/i18n/en";
-import { getAppConfig } from "@/lib/server/api";
+import { getAppConfig, getBannerIndex, getPfpIndex } from "@/lib/server/api";
 import { getSearchMetaV2, searchWallpapersV2 } from "@/lib/server/search-v2";
 import type { Category, WallpaperCard } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -59,7 +61,28 @@ type SavedResults = {
   hasMore: boolean;
   showingSuggestions: boolean;
   correctedQuery: string | null;
+  kindResults: KindMatches[];
 };
+/** Banners or PFPs that match the search, shown on this page. */
+type KindMatches = { query: KindQuery; items: WallpaperCard[] };
+
+function loadKind(query: KindQuery) {
+  const data = { q: query.rest || undefined, page: 1 };
+  return query.kind === "pfp" ? getPfpIndex({ data }) : getBannerIndex({ data });
+}
+
+/** A wallpaper search that came up short: the banners and PFPs that do match every word. */
+async function matchesInOtherKinds(q: string): Promise<KindMatches[]> {
+  const found = await Promise.all(
+    (["banner", "pfp"] as const).map(async (kind): Promise<KindMatches> => {
+      const query = { kind, rest: q };
+      const result = await loadKind(query).catch(() => null);
+      return { query, items: result && !result.relaxed && !result.correctedQuery ? (result.items as WallpaperCard[]) : [] };
+    }),
+  );
+  return found.filter((entry) => entry.items.length > 0);
+}
+
 const savedResults = new Map<string, SavedResults>();
 let savedMeta: { categories: Category[]; popular: string[] } | null = null;
 
@@ -107,6 +130,9 @@ function ExplorePage() {
   const [error, setError] = useState(false);
   const [showingSuggestions, setShowingSuggestions] = useState(() => restored?.showingSuggestions ?? false);
   const [correctedQuery, setCorrectedQuery] = useState<string | null>(() => restored?.correctedQuery ?? null);
+  const [kindResults, setKindResults] = useState<KindMatches[]>(() => restored?.kindResults ?? []);
+  // The search names banners or PFPs, so they take the place of wallpapers.
+  const kindOnly = items.length === 0 && kindResults.length > 0;
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [barHidden, setBarHidden] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
@@ -167,8 +193,9 @@ function ExplorePage() {
   const hasCustomFilters = Boolean(debounced || categorySlug || device !== defaultDevice || sort !== "trending" || access);
   const activeFilterCount = Number(Boolean(categorySlug)) + Number(device !== defaultDevice) + Number(sort !== "trending") + Number(Boolean(access));
 
+  // Search results are ordered by how well they match, so they carry no rank.
   const trendingFeatures =
-    sort === "trending"
+    sort === "trending" && !debounced
       ? items.slice(0, 3).map((wallpaper, index) => ({
           id: wallpaper.id,
           label: `#${index + 1} Trending`,
@@ -272,8 +299,24 @@ function ExplorePage() {
     const stale = () => id !== requestId.current;
     void (async () => {
       try {
+        const kindQuery = reset ? parseKindQuery(debounced) : null;
+        if (kindQuery) {
+          const found = await loadKind(kindQuery);
+          if (stale()) return;
+          if (found.items.length > 0) {
+            setKindResults([{ query: { ...kindQuery, rest: found.correctedQuery ?? kindQuery.rest }, items: found.items as WallpaperCard[] }]);
+            setItems([]); setOffset(0); setHasMore(false); setCorrectedQuery(null);
+            return;
+          }
+        }
         const res = await searchWallpapersV2({ data: { q: debounced || undefined, access, sort, offset: nextOffset, categorySlug, device, shape } });
         if (stale()) return;
+        let others: KindMatches[] = [];
+        if (reset && debounced && !kindQuery && (res.items.length === 0 || res.relaxed || res.correctedQuery)) {
+          others = await matchesInOtherKinds(debounced);
+          if (stale()) return;
+        }
+        if (reset) setKindResults(others);
         if (reset) setShowingSuggestions(Boolean(res.relaxed));
         if (reset) setCorrectedQuery(res.correctedQuery ?? null);
         if (reset && debounced && res.items.length === 0) {
@@ -308,12 +351,12 @@ function ExplorePage() {
   }, [debounced, access, sort, categorySlug, device, shape, categoryPending]);
 
   useEffect(() => {
-    if (loading || error || items.length === 0) return;
+    if (loading || error || (items.length === 0 && kindResults.length === 0)) return;
     const key = resultsKey({ q: debounced || undefined, category: search.category, access, sort: search.sort, device: search.device, shape: search.shape });
     savedResults.delete(key);
-    savedResults.set(key, { items, offset, hasMore, showingSuggestions, correctedQuery });
+    savedResults.set(key, { items, offset, hasMore, showingSuggestions, correctedQuery, kindResults });
     if (savedResults.size > 12) savedResults.delete(savedResults.keys().next().value!);
-  }, [items, offset, hasMore, loading]);
+  }, [items, offset, hasMore, loading, kindResults]);
   useEffect(() => {
     if (debounced === (search.q ?? "")) return;
     setSearch({ q: debounced || undefined, category: categorySlug, access, sort, device: search.device });
@@ -500,7 +543,13 @@ function ExplorePage() {
       ) : null}
 
       <div className="mt-4 lg:mt-5" aria-busy={loading || refreshing}>
-        {error ? <ErrorState onRetry={() => load(true)} /> : loading && items.length === 0 ? <WallpaperGridSkeleton count={8} /> : items.length === 0 ? (
+        {error ? <ErrorState onRetry={() => load(true)} /> : loading && items.length === 0 ? <WallpaperGridSkeleton count={8} /> : kindOnly ? (
+          <div className="space-y-10">
+            {kindResults.map((entry, index) => (
+              <KindResults key={entry.query.kind} query={entry.query} items={entry.items} limit={kindResults.length > 1 ? 6 : undefined} eager={index === 0 ? 3 : 0} />
+            ))}
+          </div>
+        ) : items.length === 0 ? (
           <div>
             <EmptyState title={debounced ? `No wallpapers found for “${debounced}”` : t.explore.empty} />
             {debounced && popular.length > 0 ? (
@@ -533,6 +582,13 @@ function ExplorePage() {
           </div>
         ) : (
           <>
+            {kindResults.length > 0 ? (
+              <div className="mb-8 space-y-8">
+                {kindResults.map((entry) => (
+                  <KindResults key={entry.query.kind} query={entry.query} items={entry.items} limit={entry.query.kind === "banner" ? 3 : 4} />
+                ))}
+              </div>
+            ) : null}
             {correctedQuery && debounced ? (
               <div className="mb-4 rounded-xl bg-elevated px-4 py-3">
                 <p className="text-sm font-medium text-fg">Showing results for “{correctedQuery}”</p>

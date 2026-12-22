@@ -43,7 +43,7 @@ export function PfpSearchForm({
         void navigate({ href: pfpHref({ category: categorySlug, sort, q: typeof value === "string" ? value : "" }) });
       }}
     >
-      <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+      <Search className="pointer-events-none absolute left-3.5 top-1/2 z-10 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
       <Input
         // Remount when the search changes so the box shows the active query.
         key={q ?? ""}

@@ -23,6 +23,7 @@ import {
   pageHead,
   withBrandSuffix,
 } from "@/lib/seo";
+import { withKindInTitle } from "@/lib/wallpaper-seo";
 import { getBanner, getSeoRedirect } from "@/lib/server/api";
 import { formatBytes, formatCount } from "@/lib/utils";
 
@@ -53,7 +54,7 @@ export const Route = createFileRoute("/banner/$id")({
     if (!banner) return pageHead({ title: brand.name, description: brand.positioning, path: "/banners", noindex: true });
     const path = banner.canonicalPath?.startsWith("/banner/") ? banner.canonicalPath : bannerPath(banner.slug || banner.id);
     const title = banner.seoTitle?.trim()
-      ? withBrandSuffix(banner.seoTitle.trim())
+      ? withKindInTitle(withBrandSuffix(banner.seoTitle.trim()), "banner")
       : `${banner.title} TikTok Banner | ${brand.name}`;
     const description =
       banner.seoDescription?.trim() ||

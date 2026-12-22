@@ -168,7 +168,7 @@ function CreatePage() {
   // picture of the starting design, so phones see it at once rather than an
   // empty frame. It matches what the first draw makes, so the swap is seamless.
   const [previewUrl, setPreviewUrl] = useState(() =>
-    !search.d && (search.mode ?? "verse") === "verse" ? `/maker/default-${search.format ?? "phone"}.webp` : "",
+    !search.d && (search.mode ?? "verse") === "verse" ? `/maker/default-${search.format ?? "phone-2"}.webp` : "",
   );
   // While someone types on a phone the keyboard takes half the screen, so the
   // pinned preview shrinks to keep the text box they are typing in visible.

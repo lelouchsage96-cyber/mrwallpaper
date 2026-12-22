@@ -61,6 +61,40 @@ function pfpDescriptor(title: string): string {
   return " PFP";
 }
 
+/** Search results show roughly this many characters of a title. */
+const TITLE_LENGTH = 75;
+
+/**
+ * Adds what the page is ("Wallpaper", "PFP", "TikTok Banner") to a stored
+ * title that never says so, ahead of the site name. Titles that already say it
+ * are returned as they are. A long title gives up the site name first, which
+ * Google shows beside the result anyway.
+ */
+export function withKindInTitle(
+  seoTitle: string,
+  contentType: "wallpaper" | "pfp" | "banner" = "wallpaper",
+  deviceType: "phone" | "tablet" | "both" = "both",
+  brandName: string = brand.name,
+): string {
+  const suffix = ` | ${brandName}`;
+  const branded = seoTitle.endsWith(suffix);
+  const subject = (branded ? seoTitle.slice(0, -suffix.length) : seoTitle).replace(/^title\s*:\s*/i, "").trim();
+  const missing =
+    contentType === "pfp"
+      ? pfpDescriptor(subject)
+      : contentType === "banner"
+        ? bannerDescriptor(subject)
+        : /\b(?:wallpapers?|backgrounds?|lock ?screens?)\b/i.test(subject)
+          ? ""
+          : " Wallpaper";
+  if (!missing) return branded ? `${subject}${suffix}` : subject;
+  const specific =
+    contentType === "wallpaper" && deviceType !== "both" ? (deviceType === "tablet" ? " iPad Wallpaper" : " Phone Wallpaper") : missing;
+  const base = subject.replace(/[\s.,;:–—-]+$/, "");
+  const candidates = [`${base}${specific}${suffix}`, `${base}${missing}${suffix}`];
+  return candidates.find((title) => title.length <= TITLE_LENGTH) ?? `${base}${missing}`;
+}
+
 export function buildWallpaperSeoFields(input: {
   title: string;
   description: string;

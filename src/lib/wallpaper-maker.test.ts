@@ -173,3 +173,19 @@ test("every style's suggested font exists and loads on its own", () => {
     assert.match(f.lazyHref!, /^https:\/\/fonts\.googleapis\.com\/css2\?/);
   }
 });
+
+test("phone text starts below the lock screen clock in every position", async () => {
+  const { textCenterY } = await import("./wallpaper-maker.ts");
+  const [w, h] = [1179, 2556];
+  for (const share of [0.05, 0.2, 0.36]) {
+    const block = h * share;
+    const [upper, middle, lower] = (["upper", "middle", "lower"] as const).map((p) => textCenterY(p, w, h, block));
+    assert.ok(upper! - block / 2 >= h * 0.489, `top at ${share}`);
+    assert.ok(lower! + block / 2 <= h * 0.93, `bottom at ${share}`);
+    assert.ok(upper! <= middle! && middle! <= lower!);
+  }
+  assert.ok(textCenterY("middle", w, h, h * 0.6) + h * 0.3 <= h * 0.921);
+  // Banners and PFPs have no clock.
+  assert.equal(textCenterY("middle", 3240, 1920, 500), 1920 * 0.55);
+  assert.equal(textCenterY("upper", 1080, 1080, 300), 1080 * 0.43);
+});

@@ -82,3 +82,23 @@ test("tag limits preserve complete words", () => {
   assert.equal(normalizeTag("classical sculpture wallpaper with dramatic shadows"), "classical sculpture wallpaper with");
   assert.equal(normalizeTag("monochrome statue wallpaper"), "monochrome statue wallpaper");
 });
+
+test("stored titles that never say what the page is get the word added", async () => {
+  const { withKindInTitle } = await import("./wallpaper-seo.ts");
+  assert.equal(withKindInTitle("Bound in the Void | MrWallpaper", "wallpaper", "phone"), "Bound in the Void Phone Wallpaper | MrWallpaper");
+  assert.equal(withKindInTitle("Sleeping Snoopy | MrWallpaper", "wallpaper", "tablet"), "Sleeping Snoopy iPad Wallpaper | MrWallpaper");
+  assert.equal(withKindInTitle("I Do What I Love | MrWallpaper", "wallpaper", "both"), "I Do What I Love Wallpaper | MrWallpaper");
+  assert.equal(withKindInTitle("Dark Angel | MrWallpaper", "banner"), "Dark Angel TikTok Banner | MrWallpaper");
+  assert.equal(withKindInTitle("Cat | MrWallpaper", "pfp"), "Cat PFP | MrWallpaper");
+  const long = withKindInTitle("Arnold B\u00f6cklin Self-Portrait with Death Playing the Fiddle | MrWallpaper", "wallpaper", "phone");
+  assert.match(long, /Wallpaper$/);
+  assert.ok(long.length <= 75);
+});
+
+test("titles that already say it stay as they are", async () => {
+  const { withKindInTitle } = await import("./wallpaper-seo.ts");
+  for (const title of ["Red Car Wallpaper | MrWallpaper", "Moon Lock Screen | MrWallpaper", "Calm Backgrounds"]) {
+    assert.equal(withKindInTitle(title, "wallpaper", "phone"), title);
+  }
+  assert.equal(withKindInTitle("Anime Girl PFP | MrWallpaper", "pfp"), "Anime Girl PFP | MrWallpaper");
+});

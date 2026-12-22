@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { PRIVATE_DOCUMENT_CACHE, publicDocumentHeaders } from "@/lib/cache-headers";
 import { useEffect, useRef } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
@@ -17,7 +17,9 @@ import {
   PAGE_SIZE,
   wallpaperPath,
 } from "@/lib/seo";
-import { getExploreMeta, searchWallpapers } from "@/lib/server/api";
+import { getBannerIndex, getExploreMeta, getPfpIndex, searchWallpapers } from "@/lib/server/api";
+import { KindResults } from "@/components/other-kinds";
+import { kindQueryHref, parseKindQuery } from "@/lib/search-kind";
 import { searchWallpapersV2 } from "@/lib/server/search-v2";
 import { CatalogSearchBox } from "@/components/catalog-search-box";
 import { rememberSearch } from "@/lib/recent-searches";
@@ -68,6 +70,10 @@ export const Route = createFileRoute("/wallpapers/")({
     device: search.device,
   }),
   loader: async ({ deps }) => {
+    // "tiktok banner" or "anime pfp" typed into wallpaper search: those have
+    // their own pages, and wallpaper search would only say "Nothing found".
+    const kindQuery = parseKindQuery(deps.q);
+    if (kindQuery) throw redirect({ href: kindQueryHref(kindQuery), replace: true, statusCode: 302 });
     const page = deps.page ?? 1;
     const sort = deps.sort ?? "trending";
     const order = catalogOrder(sort);
@@ -93,8 +99,20 @@ export const Route = createFileRoute("/wallpapers/")({
       : await searchWallpapers({ data: { sort: apiSort, offset, device, categorySlug: category } });
     const corrected = (catalog as { correctedQuery?: unknown }).correctedQuery;
     const correctedQuery = typeof corrected === "string" ? corrected : undefined;
+    // Nothing here: a banner or PFP may still match every word.
+    const others = { banners: [] as WallpaperCard[], pfps: [] as WallpaperCard[] };
+    if (deps.q && page === 1 && (catalog.items.length === 0 || correctedQuery)) {
+      const data = { q: deps.q, page: 1 };
+      const [banners, pfps] = await Promise.all([
+        getBannerIndex({ data }).catch(() => null),
+        getPfpIndex({ data }).catch(() => null),
+      ]);
+      if (banners && !banners.relaxed && !banners.correctedQuery) others.banners = banners.items;
+      if (pfps && !pfps.relaxed && !pfps.correctedQuery) others.pfps = pfps.items;
+    }
     return {
       meta,
+      others,
       items: catalog.items as WallpaperCard[],
       q: deps.q,
       category,
@@ -409,6 +427,13 @@ function WallpapersIndex() {
             ))}
           </div>
         </section>
+      ) : null}
+
+      {q && data.others.banners.length + data.others.pfps.length > 0 ? (
+        <div className="mt-8 space-y-10">
+          <KindResults query={{ kind: "banner", rest: q }} items={data.others.banners} limit={6} />
+          <KindResults query={{ kind: "pfp", rest: q }} items={data.others.pfps} limit={10} />
+        </div>
       ) : null}
 
       <section className="mt-10" aria-labelledby="results-title">

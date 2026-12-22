@@ -1,6 +1,6 @@
 import { brand } from "@/lib/brand";
 import type { DeviceType } from "@/lib/device";
-import { buildWallpaperSeoFields } from "@/lib/wallpaper-seo";
+import { buildWallpaperSeoFields, withKindInTitle } from "@/lib/wallpaper-seo";
 
 export const SITE_URL = brand.shareBaseUrl.replace(/\/$/, "");
 export const PAGE_SIZE = 24;
@@ -170,7 +170,7 @@ export function pfpMeta(opts: {
   const cleanTitle = normalizeMetaText(opts.title).replace(/^title\s*:\s*/i, "");
   const primaryKeyword = opts.primaryKeyword ? normalizeMetaText(opts.primaryKeyword) : "";
   const title = opts.seoTitle?.trim()
-    ? withBrandSuffix(normalizeMetaText(opts.seoTitle))
+    ? withKindInTitle(withBrandSuffix(normalizeMetaText(opts.seoTitle)), "pfp")
     : firstTitleThatFits([
         `${cleanTitle} PFP | ${brand.name}`,
         `${cleanTitle} Profile Picture | ${brand.name}`,
@@ -207,7 +207,7 @@ export function wallpaperMeta(opts: {
   const primaryKeyword = opts.primaryKeyword ? normalizeMetaText(opts.primaryKeyword) : "";
   const generated = buildWallpaperSeoFields({ title: cleanTitle, description: opts.description || "", primaryKeyword, brandName: brand.name });
   const title = opts.seoTitle?.trim()
-    ? withBrandSuffix(normalizeMetaText(opts.seoTitle))
+    ? withKindInTitle(withBrandSuffix(normalizeMetaText(opts.seoTitle)), "wallpaper", opts.deviceType)
     : firstTitleThatFits([
         generated.seoTitle,
         `${cleanTitle} – ${opts.categoryName} ${device} | ${brand.name}`,

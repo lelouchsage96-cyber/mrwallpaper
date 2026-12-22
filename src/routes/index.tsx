@@ -274,14 +274,15 @@ function HomePage() {
                 }`}
               >
                 <div className="aspect-[9/16] overflow-hidden">
-                  <img
-                    src={displayImage(wallpaper.thumbnailUrl, 480, 75)}
+                  {/* The middle one sits highest and is the largest picture on
+                      screen, so it is the one to fetch first. */}
+                  <LazyImage
+                    src={cardSource(wallpaper)}
+                    fallback={wallpaper.thumbnailUrl}
                     alt={wallpaper.altText || wallpaper.title}
                     width={wallpaper.width}
                     height={wallpaper.height}
-                    loading={index === 0 ? "eager" : "lazy"}
-                    fetchPriority={index === 0 ? "high" : "low"}
-                    decoding="async"
+                    priority={index === Math.min(1, heroWallpapers.length - 1)}
                     className="wallpaper-img size-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
                   />
                 </div>
