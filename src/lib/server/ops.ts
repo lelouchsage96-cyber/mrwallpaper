@@ -17,6 +17,7 @@ import type {
   OpsWallpaperRow,
 } from "@/lib/types";
 import { notify, notifyTasteSubscribersForWallpaper, notifyWallpaperOfDay } from "./notify";
+import { mayOpenMockups } from "@/lib/mockup-access";
 import { resolveOwnedThumb } from "@/lib/media";
 import { mergeMediation, type AdNetworkConfig } from "@/lib/ads";
 import { parseDeviceType } from "@/lib/device";
@@ -139,6 +140,23 @@ function thumb(path: string | null, id: string, slug?: string | null) {
   return resolveOwnedThumb(id, path, slug);
 }
 
+const MOCKUP_LINK = {
+  href: "/mockups/",
+  label: "Mockup studio",
+  hint: "Turn wallpapers into phone mockups.",
+};
+
+async function canOpenMockups(userId: string, role: OpsRole, status: string): Promise<boolean> {
+  if (role !== "moderator") return mayOpenMockups({ role, status, granted: false });
+  try {
+    const sql = await getSql();
+    const rows = await sql.query(`select 1 from mockup_access where user_id = $1`, [userId]);
+    return mayOpenMockups({ role, status, granted: rows.length > 0 });
+  } catch {
+    return false; // The admin link must not depend on this.
+  }
+}
+
 export const getOpsSession = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }): Promise<OpsSession> => {
@@ -151,6 +169,7 @@ export const getOpsSession = createServerFn({ method: "GET" })
       canClaim: active && !exists,
       canModerate,
       canAdmin: active && role === "admin",
+      ...(canModerate && (await canOpenMockups(context.userId, role, status)) ? { tools: [MOCKUP_LINK] } : {}),
     };
   });
 

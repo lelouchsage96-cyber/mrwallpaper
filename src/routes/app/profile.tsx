@@ -19,6 +19,7 @@ import {
   Pin,
   Share2,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Upload,
   type LucideIcon,
@@ -34,7 +35,7 @@ import { t } from "@/lib/i18n/en";
 import { brand } from "@/lib/brand";
 import { listDownloads, listNotifications, updateNotificationPref } from "@/lib/server/api";
 import { getOpsSession } from "@/lib/server/ops";
-import type { DownloadHistoryItem } from "@/lib/types";
+import type { DownloadHistoryItem, OpsSession } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DownloadHistoryList } from "@/components/download-history";
 import { showActionToast } from "@/components/action-toast";
@@ -46,6 +47,7 @@ function ProfilePage() {
   const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
   const [showOps, setShowOps] = useState(false);
+  const [tools, setTools] = useState<NonNullable<OpsSession["tools"]>>([]);
   const [downloads, setDownloads] = useState<DownloadHistoryItem[]>([]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -74,7 +76,10 @@ function ProfilePage() {
   useEffect(() => {
     if (isPending || !userId) return;
     void getOpsSession()
-      .then((s) => setShowOps(s.canModerate || s.canClaim))
+      .then((s) => {
+        setShowOps(s.canModerate || s.canClaim);
+        setTools(s.tools ?? []);
+      })
       .catch(() => undefined);
     void listDownloads()
       .then((r) => setDownloads(r.items))
@@ -270,7 +275,7 @@ function ProfilePage() {
       </SettingsGroup>
 
       {user && showOps ? (
-        <section className="mt-7">
+        <section className="mt-7 space-y-2">
           <Link to="/ops" className="flex items-center gap-3 rounded-[18px] bg-elevated p-4 ring-1 ring-border">
             <MwMark className="size-10 shrink-0" />
             <span className="min-w-0 flex-1">
@@ -279,6 +284,19 @@ function ProfilePage() {
             </span>
             <ChevronRight className="size-4 shrink-0 text-subtle" aria-hidden />
           </Link>
+          {tools.map((tool) => (
+            // A page of its own outside this app, so a normal link instead of a router link.
+            <a key={tool.href} href={tool.href} className="flex items-center gap-3 rounded-[18px] bg-elevated p-4 ring-1 ring-border">
+              <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-brand/15 text-fg" aria-hidden>
+                <Smartphone className="size-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-fg">{tool.label}</span>
+                <span className="text-xs text-muted">{tool.hint}</span>
+              </span>
+              <ChevronRight className="size-4 shrink-0 text-subtle" aria-hidden />
+            </a>
+          ))}
         </section>
       ) : null}
 

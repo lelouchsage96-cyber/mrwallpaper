@@ -172,6 +172,8 @@ export type OpsSession = {
   canClaim: boolean;
   canModerate: boolean;
   canAdmin: boolean;
+  /** Private pages this account may open. The page only learns of them here, so others never see a trace. */
+  tools?: { href: string; label: string; hint: string }[];
 };
 
 export type OpsOverview = {
