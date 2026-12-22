@@ -1027,6 +1027,12 @@ export const updateOpsUser = createServerFn({ method: "POST" })
         `update profiles set role = $1, updated_at = now() where user_id = $2`,
         [data.role, data.userId],
       );
+      // Leaving the moderator role also ends access to the private mockup page.
+      if (data.role !== "moderator") {
+        await sql
+          .query(`delete from mockup_access where user_id = $1`, [data.userId])
+          .catch((error) => console.error("[mockups] clear access", error));
+      }
     }
     if (data.status) {
       await sql.query(

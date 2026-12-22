@@ -47,12 +47,14 @@ import { Route as AppTasteRouteImport } from './routes/app/taste'
 import { Route as AppTrendingRouteImport } from './routes/app/trending'
 import { Route as BannerIdRouteImport } from './routes/banner.$id'
 import { Route as BannersIndexRouteImport } from './routes/banners.index'
+import { Route as MockupsIndexRouteImport } from './routes/mockups.index'
 import { Route as BannersSlugRouteImport } from './routes/banners.$slug'
 import { Route as CategorySlugRouteImport } from './routes/category.$slug'
 import { Route as CollectionSlugRouteImport } from './routes/collection.$slug'
 import { Route as CreatorSlugRouteImport } from './routes/creator.$slug'
 import { Route as LegalSlugRouteImport } from './routes/legal.$slug'
 import { Route as MediaSplatRouteImport } from './routes/media.$'
+import { Route as MockupsSplatRouteImport } from './routes/mockups.$'
 import { Route as OpsIndexRouteImport } from './routes/ops/index'
 import { Route as OpsAnalyticsRouteImport } from './routes/ops/analytics'
 import { Route as OpsBulkUploadRouteImport } from './routes/ops/bulk-upload'
@@ -267,6 +269,11 @@ const BannersIndexRoute = BannersIndexRouteImport.update({
   path: '/banners/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MockupsIndexRoute = MockupsIndexRouteImport.update({
+  id: '/mockups/',
+  path: '/mockups/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BannersSlugRoute = BannersSlugRouteImport.update({
   id: '/banners/$slug',
   path: '/banners/$slug',
@@ -295,6 +302,11 @@ const LegalSlugRoute = LegalSlugRouteImport.update({
 const MediaSplatRoute = MediaSplatRouteImport.update({
   id: '/media/$',
   path: '/media/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MockupsSplatRoute = MockupsSplatRouteImport.update({
+  id: '/mockups/$',
+  path: '/mockups/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OpsIndexRoute = OpsIndexRouteImport.update({
@@ -456,6 +468,7 @@ export interface FileRoutesByFullPath {
   '/creator/$slug': typeof CreatorSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/media/$': typeof MediaSplatRoute
+  '/mockups/$': typeof MockupsSplatRoute
   '/ops/analytics': typeof OpsAnalyticsRoute
   '/ops/bulk-upload': typeof OpsBulkUploadRoute
   '/ops/creators': typeof OpsCreatorsRoute
@@ -473,6 +486,7 @@ export interface FileRoutesByFullPath {
   '/wallpapers/$slug': typeof WallpapersSlugRoute
   '/app/': typeof AppIndexRoute
   '/banners/': typeof BannersIndexRoute
+  '/mockups/': typeof MockupsIndexRoute
   '/ops/': typeof OpsIndexRoute
   '/pfps/': typeof PfpsIndexRoute
   '/wallpapers/': typeof WallpapersIndexRoute
@@ -523,6 +537,7 @@ export interface FileRoutesByTo {
   '/creator/$slug': typeof CreatorSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/media/$': typeof MediaSplatRoute
+  '/mockups/$': typeof MockupsSplatRoute
   '/ops/analytics': typeof OpsAnalyticsRoute
   '/ops/bulk-upload': typeof OpsBulkUploadRoute
   '/ops/creators': typeof OpsCreatorsRoute
@@ -540,6 +555,7 @@ export interface FileRoutesByTo {
   '/wallpapers/$slug': typeof WallpapersSlugRoute
   '/app': typeof AppIndexRoute
   '/banners': typeof BannersIndexRoute
+  '/mockups': typeof MockupsIndexRoute
   '/ops': typeof OpsIndexRoute
   '/pfps': typeof PfpsIndexRoute
   '/wallpapers': typeof WallpapersIndexRoute
@@ -593,6 +609,7 @@ export interface FileRoutesById {
   '/creator/$slug': typeof CreatorSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/media/$': typeof MediaSplatRoute
+  '/mockups/$': typeof MockupsSplatRoute
   '/ops/analytics': typeof OpsAnalyticsRoute
   '/ops/bulk-upload': typeof OpsBulkUploadRoute
   '/ops/creators': typeof OpsCreatorsRoute
@@ -610,6 +627,7 @@ export interface FileRoutesById {
   '/wallpapers/$slug': typeof WallpapersSlugRoute
   '/app/': typeof AppIndexRoute
   '/banners/': typeof BannersIndexRoute
+  '/mockups/': typeof MockupsIndexRoute
   '/ops/': typeof OpsIndexRoute
   '/pfps/': typeof PfpsIndexRoute
   '/wallpapers/': typeof WallpapersIndexRoute
@@ -664,6 +682,7 @@ export interface FileRouteTypes {
     | '/creator/$slug'
     | '/legal/$slug'
     | '/media/$'
+    | '/mockups/$'
     | '/ops/analytics'
     | '/ops/bulk-upload'
     | '/ops/creators'
@@ -681,6 +700,7 @@ export interface FileRouteTypes {
     | '/wallpapers/$slug'
     | '/app/'
     | '/banners/'
+    | '/mockups/'
     | '/ops/'
     | '/pfps/'
     | '/wallpapers/'
@@ -731,6 +751,7 @@ export interface FileRouteTypes {
     | '/creator/$slug'
     | '/legal/$slug'
     | '/media/$'
+    | '/mockups/$'
     | '/ops/analytics'
     | '/ops/bulk-upload'
     | '/ops/creators'
@@ -748,6 +769,7 @@ export interface FileRouteTypes {
     | '/wallpapers/$slug'
     | '/app'
     | '/banners'
+    | '/mockups'
     | '/ops'
     | '/pfps'
     | '/wallpapers'
@@ -800,6 +822,7 @@ export interface FileRouteTypes {
     | '/creator/$slug'
     | '/legal/$slug'
     | '/media/$'
+    | '/mockups/$'
     | '/ops/analytics'
     | '/ops/bulk-upload'
     | '/ops/creators'
@@ -817,6 +840,7 @@ export interface FileRouteTypes {
     | '/wallpapers/$slug'
     | '/app/'
     | '/banners/'
+    | '/mockups/'
     | '/ops/'
     | '/pfps/'
     | '/wallpapers/'
@@ -857,12 +881,14 @@ export interface RootRouteChildren {
   CreatorSlugRoute: typeof CreatorSlugRoute
   LegalSlugRoute: typeof LegalSlugRoute
   MediaSplatRoute: typeof MediaSplatRoute
+  MockupsSplatRoute: typeof MockupsSplatRoute
   PairSlugRoute: typeof PairSlugRoute
   PfpIdRoute: typeof PfpIdRoute
   PfpsSlugRoute: typeof PfpsSlugRoute
   WallpaperIdRoute: typeof WallpaperIdRoute
   WallpapersSlugRoute: typeof WallpapersSlugRoute
   BannersIndexRoute: typeof BannersIndexRoute
+  MockupsIndexRoute: typeof MockupsIndexRoute
   PfpsIndexRoute: typeof PfpsIndexRoute
   WallpapersIndexRoute: typeof WallpapersIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -1137,6 +1163,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BannersIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mockups/': {
+      id: '/mockups/'
+      path: '/mockups'
+      fullPath: '/mockups/'
+      preLoaderRoute: typeof MockupsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/banners/$slug': {
       id: '/banners/$slug'
       path: '/banners/$slug'
@@ -1177,6 +1210,13 @@ declare module '@tanstack/react-router' {
       path: '/media/$'
       fullPath: '/media/$'
       preLoaderRoute: typeof MediaSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mockups/$': {
+      id: '/mockups/$'
+      path: '/mockups/$'
+      fullPath: '/mockups/$'
+      preLoaderRoute: typeof MockupsSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ops/': {
@@ -1454,12 +1494,14 @@ const rootRouteChildren: RootRouteChildren = {
   CreatorSlugRoute: CreatorSlugRoute,
   LegalSlugRoute: LegalSlugRoute,
   MediaSplatRoute: MediaSplatRoute,
+  MockupsSplatRoute: MockupsSplatRoute,
   PairSlugRoute: PairSlugRoute,
   PfpIdRoute: PfpIdRoute,
   PfpsSlugRoute: PfpsSlugRoute,
   WallpaperIdRoute: WallpaperIdRoute,
   WallpapersSlugRoute: WallpapersSlugRoute,
   BannersIndexRoute: BannersIndexRoute,
+  MockupsIndexRoute: MockupsIndexRoute,
   PfpsIndexRoute: PfpsIndexRoute,
   WallpapersIndexRoute: WallpapersIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,

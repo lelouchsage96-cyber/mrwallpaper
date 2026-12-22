@@ -176,6 +176,8 @@ export default defineConfig(({ command, isPreview }) => ({
               observability: { enabled: true },
               // Variables and secrets are set on the Worker in Cloudflare, not here.
               keep_vars: true,
+              // Private files of the mockup page (/mockups). No public address.
+              r2_buckets: [{ binding: "MOCKUP_FILES", bucket_name: "mrwallpaper-mockups" }],
               ...(process.env.HYPERDRIVE_ID
                 ? { hyperdrive: [{ binding: "HYPERDRIVE", id: process.env.HYPERDRIVE_ID }] }
                 : {}),

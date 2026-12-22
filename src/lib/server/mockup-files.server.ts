@@ -1,0 +1,75 @@
+import { getSessionUser } from "@/lib/auth/verify.server";
+import { getSql } from "@/lib/db";
+import {
+  mayOpenMockups,
+  mockupContentType,
+  mockupFilePath,
+  withMockupBase,
+  type MockupAccessRow,
+} from "@/lib/mockup-access";
+
+/**
+ * The private mockup app. Its files are not part of this repository or of the
+ * site's public assets: they live in a private bucket with no public address,
+ * and are only ever sent after the check below.
+ */
+type StoredFile = {
+  httpEtag: string;
+  arrayBuffer(): Promise<ArrayBuffer>;
+  text(): Promise<string>;
+};
+type Bucket = { get(key: string): Promise<StoredFile | null> };
+
+async function bucket(): Promise<Bucket | null> {
+  try {
+    const { env } = (await import(/* @vite-ignore */ "cloudflare:workers")) as {
+      env: { MOCKUP_FILES?: Bucket };
+    };
+    return env.MOCKUP_FILES ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function allowed(): Promise<boolean> {
+  const user = await getSessionUser();
+  if (!user) return false;
+  const sql = await getSql();
+  const rows = await sql.query<MockupAccessRow>(
+    `select p.role, p.status,
+            exists (select 1 from mockup_access m where m.user_id = p.user_id) as granted
+     from profiles p where p.user_id = $1 limit 1`,
+    [user.id],
+  );
+  return mayOpenMockups(rows[0]);
+}
+
+/** The file for this request, or null when the visitor should get the normal "page not found". */
+export async function mockupFileResponse(request: Request, splat: string | undefined): Promise<Response | null> {
+  try {
+    const path = mockupFilePath(splat);
+    if (!path || !(await allowed())) return null;
+    const file = await (await bucket())?.get(`app/${path}`);
+    if (!file) return null;
+
+    const headers = new Headers({
+      "Content-Type": mockupContentType(path),
+      // Kept by this browser only, and checked with the server each time, so
+      // switching someone off takes effect on their next request.
+      "Cache-Control": "private, no-cache",
+      ETag: file.httpEtag,
+      "X-Robots-Tag": "noindex, nofollow",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "Referrer-Policy": "same-origin",
+      Vary: "Cookie",
+    });
+    const sent = request.headers.get("if-none-match")?.replace(/^W\//, "");
+    if (sent && sent === file.httpEtag) return new Response(null, { status: 304, headers });
+    if (path === "index.html") return new Response(withMockupBase(await file.text()), { headers });
+    return new Response(await file.arrayBuffer(), { headers });
+  } catch (error) {
+    console.error("[mockups]", error);
+    return null;
+  }
+}

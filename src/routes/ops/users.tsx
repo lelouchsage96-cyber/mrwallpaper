@@ -4,6 +4,7 @@ import { ErrorState } from "@/components/empty-state";
 import { Input } from "@/components/ui/input";
 import { t } from "@/lib/i18n/en";
 import { getOpsSession, listOpsUsers, updateOpsUser } from "@/lib/server/ops";
+import { listMockupAccess, setMockupAccess } from "@/lib/server/mockup-access";
 import type { OpsUserRow } from "@/lib/types";
 
 export const Route = createFileRoute("/ops/users")({ component: OpsUsersPage });
@@ -14,6 +15,8 @@ function OpsUsersPage() {
   const [q, setQ] = useState("");
   const [error, setError] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  // Moderators switched on for the private mockup page; null until known.
+  const [mockups, setMockups] = useState<Set<string> | null>(null);
 
   function load() {
     setError(false);
@@ -28,6 +31,9 @@ function OpsUsersPage() {
       .then((res) => {
         if (!res) return;
         setUsers(res.items);
+        void listMockupAccess()
+          .then((r) => setMockups(new Set(r.userIds)))
+          .catch(() => setMockups(null));
       })
       .catch(() => setError(true));
   }
@@ -88,6 +94,9 @@ function OpsUsersPage() {
                       setUsers((prev) =>
                         prev ? prev.map((x) => (x.userId === u.userId ? { ...x, role } : x)) : prev,
                       );
+                      if (role !== "moderator") {
+                        setMockups((prev) => (prev ? new Set([...prev].filter((id) => id !== u.userId)) : prev));
+                      }
                     } else {
                       setMsg(res.message ?? t.ops.failed);
                     }
@@ -112,6 +121,30 @@ function OpsUsersPage() {
                   <option value="active">active</option>
                   <option value="suspended">suspended</option>
                 </select>
+                {u.role === "moderator" && mockups ? (
+                  <label className="flex h-11 items-center gap-2 rounded-md bg-surface px-3 text-sm text-fg">
+                    <input
+                      type="checkbox"
+                      className="size-4"
+                      checked={mockups.has(u.userId)}
+                      onChange={async (e) => {
+                        const allowed = e.target.checked;
+                        const res = await setMockupAccess({ data: { userId: u.userId, allowed } }).catch(() => null);
+                        if (!res?.ok) {
+                          setMsg(t.ops.failed);
+                          return;
+                        }
+                        setMockups((prev) => {
+                          const next = new Set(prev ?? []);
+                          if (allowed) next.add(u.userId);
+                          else next.delete(u.userId);
+                          return next;
+                        });
+                      }}
+                    />
+                    Mockup page
+                  </label>
+                ) : null}
               </div>
             </li>
           ))}
