@@ -24,7 +24,7 @@ export function KindResults({
   return (
     <section aria-label={name}>
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="min-w-0 truncate text-sm font-medium text-fg">
+        <h2 className="min-w-0 truncate font-display text-2xl text-fg">
           {name}
           {query.rest ? <> for “{query.rest}”</> : null}
         </h2>
