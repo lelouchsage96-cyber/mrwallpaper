@@ -29,6 +29,18 @@ async function bucket(): Promise<Bucket | null> {
   }
 }
 
+/** The storage now and then answers with a passing internal error, which must not cost the app a file. */
+async function getStored(store: Bucket, key: string): Promise<StoredFile | null> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await store.get(key);
+    } catch (error) {
+      if (attempt === 2) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)));
+    }
+  }
+}
+
 async function allowed(): Promise<boolean> {
   const user = await getSessionUser();
   if (!user) return false;
@@ -47,7 +59,8 @@ export async function mockupFileResponse(request: Request, splat: string | undef
   try {
     const path = mockupFilePath(splat);
     if (!path || !(await allowed())) return null;
-    const file = await (await bucket())?.get(`app/${path}`);
+    const store = await bucket();
+    const file = store && (await getStored(store, `app/${path}`));
     if (!file) return null;
     // The app links its files relative to its own folder, so it needs the slash.
     if (new URL(request.url).pathname === "/mockups") {
