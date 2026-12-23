@@ -6,8 +6,9 @@ import { HOLIDAY_PREVIEW, HOLIDAY_PREVIEW_KEY, holidayLook, nextHolidayChange } 
 import type { HolidayCards } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const CHRISTMAS_HREF = "/wallpapers?q=christmas";
-const NEW_YEAR_HREF = "/wallpapers?sort=latest";
+// Explore opens straight onto the pictures; the catalogue page starts with its filters.
+const CHRISTMAS_HREF = "/app/explore?q=christmas&device=phone";
+const NEW_YEAR_HREF = "/app/explore?sort=latest";
 /** Fewer than this looks empty, so the shelf stays off until there are enough. */
 const MIN_SHELF = 4;
 
@@ -200,7 +201,7 @@ export function HolidayShelf({ cards, className }: { cards: HolidayCards | null 
   return (
     <>
       <Shelf look="christmas" title="Christmas wallpapers" href={CHRISTMAS_HREF} items={cards.christmas} className={className} />
-      <Shelf look="newyear" title="New Year wallpapers" href="/wallpapers?q=new+year" items={cards.newYear} className={className} />
+      <Shelf look="newyear" title="New Year wallpapers" href="/app/explore?q=new+year&device=phone" items={cards.newYear} className={className} />
     </>
   );
 }
