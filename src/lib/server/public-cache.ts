@@ -21,6 +21,8 @@ export async function invalidatePublicContent(reason: string): Promise<void> {
   const memory = (globalThis as { __mrwallpaperPublicReadCache__?: Map<string, unknown> })
     .__mrwallpaperPublicReadCache__;
   memory?.clear();
+  // Search answers are held in a cache of their own (see search-v2.ts).
+  (globalThis as { __mrwallpaperExploreCache__?: Map<string, unknown> }).__mrwallpaperExploreCache__?.clear();
   if (__DEPLOY_TARGET__ === "cloudflare") {
     // Visitors read the guest catalogue, rebuilt from Neon a few seconds after
     // the last change of a burst.

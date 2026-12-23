@@ -88,8 +88,7 @@ function OpsReportsPage() {
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <OpsThumb src={r.thumbnailUrl} alt={r.title} id={r.wallpaperId} />
                     <Link
-                      to="/wallpaper/$id"
-                      params={{ id: r.wallpaperId }}
+                      to={r.path}
                       className="min-w-0 flex-1"
                     >
                       <span className="block truncate text-sm font-medium text-fg">{r.title}</span>

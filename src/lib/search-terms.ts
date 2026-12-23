@@ -114,19 +114,27 @@ export const SEARCH_ALIASES: Record<string, string[]> = {
   autumn: ["fall"],
 };
 
+/** Lower case, no Latin accents, words of any script split by single spaces. */
 export function normalizeQuery(value: string): string {
   return value
-    .toLocaleLowerCase()
+    .toLowerCase()
     .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9%+]+/g, " ")
+    // Accents, and the invisible marks that follow an emoji.
+    .replace(/[\u0300-\u036f\u20e3\ufe00-\ufe0f]/g, "")
+    .normalize("NFC")
+    .replace(/[^\p{L}\p{M}\p{N}%+]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
 
 export function searchGroups(value: string): { phrase: string; groups: string[][] } {
   const normalized = normalizeQuery(value);
-  if (!normalized) return { phrase: "", groups: [] };
+  if (!normalized) {
+    // Only emoji or punctuation. Look for exactly that, so the answer is
+    // "nothing found" rather than the whole catalogue as if it all matched.
+    const literal = value.trim().toLowerCase().replace(/[\\_\s]+/g, " ").trim();
+    return literal ? { phrase: literal, groups: [[literal]] } : { phrase: "", groups: [] };
+  }
 
   const rawTokens = normalized.split(" ").filter(Boolean);
   const usefulTokens = rawTokens.filter((token) => !STOP_WORDS.has(token));

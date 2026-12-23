@@ -141,7 +141,7 @@ export type FavoriteItem = WallpaperCard & {
 };
 
 export type DownloadHistoryItem = WallpaperCard & {
-  contentType: "wallpaper" | "pfp";
+  contentType: "wallpaper" | "pfp" | "banner";
   downloadedAt: string;
   downloadType: string;
 };
@@ -254,6 +254,7 @@ export type OpsFeaturedRow = {
 export type OpsReportRow = {
   id: string;
   wallpaperId: string;
+  path: string;
   title: string;
   thumbnailUrl: string;
   reason: string;

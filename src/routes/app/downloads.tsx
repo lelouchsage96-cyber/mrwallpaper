@@ -19,6 +19,7 @@ function DownloadsPage() {
   const userId = user?.id ?? null;
 
   function load() {
+    setLoading(true);
     setError(false);
     void listDownloads()
       .then((r) => setItems(r.items))

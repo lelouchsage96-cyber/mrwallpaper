@@ -72,7 +72,6 @@ const KIND_PREFIX: Record<CatalogKind, string> = { pfp: "/pfp/", banner: "/banne
 export function kindOnlySql(kind: CatalogKind): string {
   return `w.canonical_path like '${KIND_PREFIX[kind]}%'`;
 }
-const PFP_ONLY = kindOnlySql("pfp");
 /** Wallpapers only: neither a PFP nor a banner. Shared with search and Ops. */
 export const WALLPAPER_ONLY_SQL = `(w.canonical_path is null or (w.canonical_path not like '/pfp/%' and w.canonical_path not like '/banner/%'))`;
 const WALLPAPER_ONLY = WALLPAPER_ONLY_SQL;
@@ -688,10 +687,14 @@ function mapPfpCard(row: CardRow, premiumOn = true, kind: CatalogKind = "pfp"): 
   };
 }
 
-export async function fetchPfpCardsByIds(ids: string[], userId: string | null): Promise<WallpaperCard[]> {
+export async function fetchPfpCardsByIds(
+  ids: string[],
+  userId: string | null,
+  kind: CatalogKind = "pfp",
+): Promise<WallpaperCard[]> {
   if (!ids.length) return [];
-  const held = await fromGuestCatalog(userId, (catalog) => catalog.cardsByIds(ids, "pfp"));
-  if (held) return held.value.map((row) => mapPfpCard(row));
+  const held = await fromGuestCatalog(userId, (catalog) => catalog.cardsByIds(ids, kind));
+  if (held) return held.value.map((row) => mapPfpCard(row, true, kind));
   const sql = await getSql();
   const params: unknown[] = [ids];
   let fav = "false as is_favorite";
@@ -703,11 +706,11 @@ export async function fetchPfpCardsByIds(ids: string[], userId: string | null): 
     `select ${CARD_SELECT}, ${fav}
      from wallpapers w
      join categories c on c.id = w.category_id
-     where w.id = any($1) and w.status = 'approved' and ${STILL_ONLY} and ${PFP_ONLY}`,
+     where w.id = any($1) and w.status = 'approved' and ${STILL_ONLY} and ${kindOnlySql(kind)}`,
     params,
   );
   const premiumOn = await premiumEnabled();
-  const mapped = rows.map((row) => mapPfpCard(row, premiumOn));
+  const mapped = rows.map((row) => mapPfpCard(row, premiumOn, kind));
   const byId = new Map(mapped.map((item) => [item.id, item]));
   return ids.map((id) => byId.get(id)).filter((item): item is WallpaperCard => Boolean(item));
 }

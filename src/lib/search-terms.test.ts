@@ -83,3 +83,18 @@ test("typo correction: longer words, joined words and the first letter", () => {
   // Equal distance: the word sharing the first letter wins over a commoner one.
   assert.equal(suggestCorrection("dqrk", vocab), "dark");
 });
+
+test("words in other scripts are searched, not dropped", () => {
+  assert.equal(normalizeQuery("नेपाल  Wallpaper"), "नेपाल wallpaper");
+  assert.equal(searchGroups("नेपाल").phrase, "नेपाल");
+  assert.equal(searchGroups("Любовь").phrase, "любовь");
+  assert.equal(searchGroups("한국").phrase, "한국");
+});
+
+test("a search with no words looks for exactly what was typed, not for everything", () => {
+  assert.deepEqual(searchGroups("❤️").groups, [["❤️"]]);
+  assert.deepEqual(searchGroups(" ??? ").groups, [["???"]]);
+  // "_" and "\" mean something to the database, so they never reach it.
+  assert.deepEqual(searchGroups("__\\").groups, []);
+  assert.deepEqual(searchGroups("   ").groups, []);
+});

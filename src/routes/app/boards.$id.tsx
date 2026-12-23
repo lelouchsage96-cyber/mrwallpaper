@@ -26,6 +26,7 @@ function BoardView() {
   const [items, setItems] = useState<FavoriteItem[]>([]);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [state, setState] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [editing, setEditing] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -40,6 +41,7 @@ function BoardView() {
     }
     if (busy.current && !reset) return;
     busy.current = true;
+    setLoadingMore(true);
     void getBoard({ data: { boardId: id, offset: reset ? 0 : offset } })
       .then((res) => {
         if (!res) {
@@ -48,7 +50,11 @@ function BoardView() {
         }
         const { items: page, offset: next, hasMore: more, ...rest } = res;
         setMeta(rest);
-        setItems((prev) => (reset ? page : [...prev, ...page]));
+        setItems((prev) => {
+          if (reset) return page;
+          const shown = new Set(prev.map((item) => item.id));
+          return [...prev, ...page.filter((item) => !shown.has(item.id))];
+        });
         setOffset(next);
         setHasMore(more);
         setState("ready");
@@ -56,6 +62,7 @@ function BoardView() {
       .catch(() => setState("error"))
       .finally(() => {
         busy.current = false;
+        setLoadingMore(false);
       });
   }
 
@@ -65,22 +72,25 @@ function BoardView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, userId, isPending]);
 
-  async function setPublic(next: boolean) {
-    if (!meta) return;
+  async function setPublic(next: boolean): Promise<boolean> {
+    if (!meta) return false;
     setMeta({ ...meta, isPublic: next });
     try {
       const res = await updateBoard({ data: { boardId: meta.id, isPublic: next } });
       if (!res.ok) throw new Error(res.message);
       showActionToast(next ? "Anyone with the link can see this board" : "Board is private again");
+      return true;
     } catch {
       setMeta({ ...meta });
       showActionToast("Couldn’t change sharing");
+      return false;
     }
   }
 
   async function share() {
     if (!meta) return;
-    if (!meta.isPublic) await setPublic(true);
+    // Still private: the link would show everyone else "not available".
+    if (!meta.isPublic && !(await setPublic(true))) return;
     const url = `${window.location.origin}${boardPath(meta.id)}`;
     trackEvent("share", { source: "board", metadata: { items: meta.count } });
     if (window.matchMedia("(pointer: coarse)").matches && navigator.share) {
@@ -142,6 +152,8 @@ function BoardView() {
     try {
       const res = await toggleBoardItem({ data: { boardId, wallpaperId: item.id } });
       if (!res.ok || res.saved) throw new Error("not removed");
+      // The next page is counted from the start, which is now one shorter.
+      setOffset((value) => Math.max(0, value - 1));
       showActionToast("Removed from this board", { label: "Undo", onClick: () => void restoreItem(item, index) });
     } catch {
       showActionToast("Couldn’t remove that one");
@@ -161,6 +173,7 @@ function BoardView() {
     try {
       const res = await toggleBoardItem({ data: { boardId: meta.id, wallpaperId: item.id } });
       if (!res.ok || !res.saved) throw new Error("not restored");
+      setOffset((value) => value + 1);
     } catch {
       showActionToast("Couldn’t put that one back");
       load(true);
@@ -316,7 +329,7 @@ function BoardView() {
             ) : null}
           </div>
         )}
-        <InfiniteSentinel disabled={!hasMore} onLoad={() => load(false)} />
+        <InfiniteSentinel disabled={!hasMore || loadingMore} onLoad={() => load(false)} />
       </div>
     </div>
   );

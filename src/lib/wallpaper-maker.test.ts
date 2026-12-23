@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   customBackground,
   decodeDesign,
+  drawnPieces,
   encodeDesign,
   fitText,
   isLight,
@@ -188,4 +189,12 @@ test("phone text starts below the lock screen clock in every position", async ()
   // Banners and PFPs have no clock.
   assert.equal(textCenterY("middle", 3240, 1920, 500), 1920 * 0.55);
   assert.equal(textCenterY("upper", 1080, 1080, 300), 1080 * 0.43);
+});
+
+test("letter effects keep joined scripts and emoji whole", () => {
+  assert.deepEqual(drawnPieces("Hi yo"), { pieces: ["H", "i", " ", "y", "o"], byLetter: true });
+  assert.deepEqual(drawnPieces("a👨‍👩‍👧é"), { pieces: ["a", "👨‍👩‍👧", "é"], byLetter: true });
+  assert.deepEqual(drawnPieces("शुभ प्रभात"), { pieces: ["शुभ", " ", "प्रभात"], byLetter: false });
+  // Drawn left to right, so the first Arabic word comes last.
+  assert.deepEqual(drawnPieces("صباح الخير"), { pieces: ["الخير", " ", "صباح"], byLetter: false });
 });

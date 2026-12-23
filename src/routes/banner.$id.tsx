@@ -8,6 +8,7 @@ import { SoftLink } from "@/components/soft-link";
 import { cardSource, fallBackToThumbnail, originalSafeImage } from "@/lib/wallpaper-card-media";
 import { DesktopNav } from "@/components/bottom-nav";
 import { Breadcrumbs } from "@/components/breadcrumbs";
+import { stepBackInSite } from "@/lib/back-in-site";
 import { DownloadSheet } from "@/components/download-sheet";
 import { SiteFooter } from "@/components/site-footer";
 import { Button } from "@/components/ui/button";
@@ -39,7 +40,9 @@ export const Route = createFileRoute("/banner/$id")({
     }
     const data = await getBanner({ data: { id: requestedId } });
     if (data.status === "gone") {
-      throw new Response("Gone", { status: 410, statusText: "Gone", headers: { "X-Robots-Tag": "noindex, nofollow" } });
+      // Google treats 404 and 410 alike. A thrown Response cannot be sent to
+      // the browser with the page, so visitors got an error page instead.
+      throw notFound({ headers: { "X-Robots-Tag": "noindex, nofollow" } });
     }
     if (!data.banner) throw notFound();
     if (data.canonicalSlug && data.canonicalSlug !== requestedId) {
@@ -114,19 +117,8 @@ function BannerPage() {
   if (!banner) return null;
 
   function goBack() {
-    // Step back only within this site; a visitor from a search or a shared
-    // link goes to the banner's theme instead of leaving the site.
-    let inSite = false;
-    try {
-      inSite = Boolean(document.referrer) && new URL(document.referrer).origin === window.location.origin;
-    } catch {
-      inSite = false;
-    }
-    const index = (window.history.state as { __TSR_index?: number } | null)?.__TSR_index;
-    if (window.history.length > 1 && (inSite || (typeof index === "number" && index > 0))) {
-      window.history.back();
-      return;
-    }
+    // A visitor from a search or a shared link goes to the banner's theme.
+    if (stepBackInSite()) return;
     void navigate({ href: bannerCategoryPath(banner!.categorySlug) });
   }
 
@@ -369,7 +361,9 @@ function BannerPage() {
         splitTiles={mode === "tiles"}
         variant="banner"
         kind="banner"
-        phoneWidth={usePhone ? PHONE_BANNER_WIDTH : null}
+        // Tiles are cut from the full file: a third of the phone-size copy is
+        // about 530 pixels wide, half of what TikTok shows.
+        phoneWidth={usePhone && mode !== "tiles" ? PHONE_BANNER_WIDTH : null}
       />
     </>
   );

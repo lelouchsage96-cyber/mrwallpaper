@@ -289,7 +289,8 @@ export function AnalyticsRouteTracker() {
     const category = /^\/wallpapers\/([^/?#]+)\/?$/.exec(pathname)?.[1];
     if (category) trackEvent("category_view", { categorySlug: decodeURIComponent(category) });
 
-    const query = params.get("q")?.trim();
+    // The router writes a number typed as a search with quote marks (?q="911").
+    const query = params.get("q")?.trim().replace(/^"(.*)"$/, "$1").trim();
     if (query && (pathname === "/wallpapers" || pathname === "/app/explore")) {
       const searchKey = `${pathname}:${query.toLowerCase()}`;
       if (previousSearch.current !== searchKey) {

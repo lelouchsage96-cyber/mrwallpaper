@@ -96,16 +96,23 @@ function SaveToBoardSheet({ wallpaperId, category, onClose }: { wallpaperId: str
     setBusyId(board.id);
     setMessage("");
     const wasOn = Boolean(board.contains);
+    const undo = () =>
+      setBoards((list) => list?.map((b) => (b.id === board.id ? { ...b, contains: wasOn, count: board.count } : b)) ?? null);
     setBoards((list) => list?.map((b) => (b.id === board.id ? { ...b, contains: !wasOn, count: b.count + (wasOn ? -1 : 1) } : b)) ?? null);
     try {
       const res = await toggleBoardItem({ data: { boardId: board.id, wallpaperId } });
-      if (!res.ok) throw new Error(res.message);
+      if (!res.ok) {
+        undo();
+        setMessage(res.message);
+        return;
+      }
       // Saves keep the old favorite events, so admin analytics stay comparable.
       trackEvent(res.saved ? "favorite_add" : "favorite_remove", { wallpaperId, source: "board" });
       showActionToast(res.saved ? `Saved to ${board.name}` : `Removed from ${board.name}`);
-    } catch (err) {
-      setBoards((list) => list?.map((b) => (b.id === board.id ? { ...b, contains: wasOn, count: board.count } : b)) ?? null);
-      setMessage((err as Error)?.message || "Couldn’t update that board.");
+    } catch {
+      // The browser's own words here ("Failed to fetch") help nobody.
+      undo();
+      setMessage("Couldn’t update that board. Try again.");
     } finally {
       setBusyId(null);
     }

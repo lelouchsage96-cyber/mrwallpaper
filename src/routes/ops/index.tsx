@@ -299,7 +299,7 @@ function TodayBox({ stats }: { stats: TodayStats }) {
               <li key={w.id} className="flex min-h-14 items-center gap-3 px-3 py-2">
                 <span className="w-5 text-center text-xs tabular-nums text-subtle">{i + 1}</span>
                 <OpsThumb src={w.thumbnailUrl} alt={w.title} id={w.id} size="sm" />
-                <Link to="/wallpaper/$id" params={{ id: w.slug }} className="min-w-0 flex-1">
+                <Link to={w.path} className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-fg">{w.title}</span>
                   <span className="text-xs tabular-nums text-muted">
                     {formatCount(w.downloads)} downloads

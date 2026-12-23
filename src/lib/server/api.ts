@@ -218,7 +218,16 @@ async function ensureNotifications(userId: string) {
   if (notificationSeedDay.get(userId) === today) return;
   if (notificationSeedDay.size > 500) notificationSeedDay.clear();
   notificationSeedDay.set(userId, today);
+  try {
+    await seedNotifications(userId);
+  } catch (error) {
+    // Not done after all: the next home load tries again.
+    notificationSeedDay.delete(userId);
+    throw error;
+  }
+}
 
+async function seedNotifications(userId: string) {
   const sql = await getSql();
   const flags = await readFlags();
   if (!flags.notifications_enabled) return;
@@ -1174,11 +1183,13 @@ export const listDownloads = createServerFn({ method: "GET" })
       [context.userId],
     );
     const ids = rows.map((row) => row.wallpaper_id);
-    const [wallpapers, pfps] = await Promise.all([
+    const [wallpapers, pfps, banners] = await Promise.all([
       fetchCardsByIds(ids, context.userId),
       fetchPfpCardsByIds(ids, context.userId),
+      fetchPfpCardsByIds(ids, context.userId, "banner"),
     ]);
-    const byId = new Map<string, { card: WallpaperCard; contentType: "wallpaper" | "pfp" }>([
+    const byId = new Map<string, { card: WallpaperCard; contentType: DownloadHistoryItem["contentType"] }>([
+      ...banners.map((card) => [card.id, { card, contentType: "banner" as const }] as const),
       ...wallpapers.map((card) => [card.id, { card, contentType: "wallpaper" as const }] as const),
       ...pfps.map((card) => [card.id, { card, contentType: "pfp" as const }] as const),
     ]);

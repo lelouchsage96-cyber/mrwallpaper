@@ -130,19 +130,31 @@ export function InfiniteSentinel({
   onLoad: () => void;
   disabled: boolean;
 }) {
-  const { ref, inView } = useInView<HTMLDivElement>({
-    once: false,
-    disabled,
-    rootMargin: "720px 0px",
-  });
+  const [node, setNode] = useState<HTMLDivElement | null>(null);
   const fn = useRef(onLoad);
   fn.current = onLoad;
 
   useEffect(() => {
-    if (!inView || disabled) return;
-    fn.current();
-  }, [disabled, inView]);
+    if (!node) return;
+    if (typeof IntersectionObserver === "undefined") {
+      fn.current();
+      return;
+    }
+    // Only a real approach to the end of the list loads the next page. This
+    // must not share useInView: its short safety timer reveals content that
+    // never reports itself, and here it loaded every page without scrolling.
+    // The marker unmounts while a page loads (`disabled`) and is observed
+    // afresh after it, so a page too short to fill the screen loads the next.
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) fn.current();
+      },
+      { root: null, rootMargin: "720px 0px", threshold: 0 },
+    );
+    io.observe(node);
+    return () => io.disconnect();
+  }, [node]);
 
   if (disabled) return null;
-  return <div ref={ref} className="h-8" aria-hidden />;
+  return <div ref={setNode} className="h-8" aria-hidden />;
 }

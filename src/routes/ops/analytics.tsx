@@ -69,6 +69,10 @@ const MAKER_ENTRY_LABELS: Record<string, string> = {
   wallpaper_page: "Card on a wallpaper page",
   home: "Home page tile",
   download_sheet: "After a download",
+  "home-shortcut": "Home page shortcut",
+  fab: "Floating Make button",
+  item_page: "Wallpaper and PFP menu",
+  banner_page: "Banner page",
   footer: "Site footer",
   profile: "Profile page",
 };
@@ -354,8 +358,7 @@ function OpsAnalyticsPage() {
                   {data.topWallpapers.map((item, index) => (
                     <Link
                       key={item.id}
-                      to="/wallpaper/$id"
-                      params={{ id: item.slug }}
+                      to={item.path}
                       className="flex items-center gap-3 py-3"
                     >
                       <span className="w-6 text-xs text-subtle">{index + 1}</span>

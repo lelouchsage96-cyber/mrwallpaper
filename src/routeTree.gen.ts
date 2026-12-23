@@ -48,13 +48,13 @@ import { Route as AppTasteRouteImport } from './routes/app/taste'
 import { Route as AppTrendingRouteImport } from './routes/app/trending'
 import { Route as BannerIdRouteImport } from './routes/banner.$id'
 import { Route as BannersIndexRouteImport } from './routes/banners.index'
-import { Route as MockupsIndexRouteImport } from './routes/mockups.index'
 import { Route as BannersSlugRouteImport } from './routes/banners.$slug'
 import { Route as CategorySlugRouteImport } from './routes/category.$slug'
 import { Route as CollectionSlugRouteImport } from './routes/collection.$slug'
 import { Route as CreatorSlugRouteImport } from './routes/creator.$slug'
 import { Route as LegalSlugRouteImport } from './routes/legal.$slug'
 import { Route as MediaSplatRouteImport } from './routes/media.$'
+import { Route as MockupsIndexRouteImport } from './routes/mockups.index'
 import { Route as MockupsSplatRouteImport } from './routes/mockups.$'
 import { Route as OpsIndexRouteImport } from './routes/ops/index'
 import { Route as OpsAnalyticsRouteImport } from './routes/ops/analytics'
@@ -276,11 +276,6 @@ const BannersIndexRoute = BannersIndexRouteImport.update({
   path: '/banners/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MockupsIndexRoute = MockupsIndexRouteImport.update({
-  id: '/mockups/',
-  path: '/mockups/',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const BannersSlugRoute = BannersSlugRouteImport.update({
   id: '/banners/$slug',
   path: '/banners/$slug',
@@ -309,6 +304,11 @@ const LegalSlugRoute = LegalSlugRouteImport.update({
 const MediaSplatRoute = MediaSplatRouteImport.update({
   id: '/media/$',
   path: '/media/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MockupsIndexRoute = MockupsIndexRouteImport.update({
+  id: '/mockups/',
+  path: '/mockups/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MockupsSplatRoute = MockupsSplatRouteImport.update({
@@ -1195,13 +1195,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BannersIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/mockups/': {
-      id: '/mockups/'
-      path: '/mockups'
-      fullPath: '/mockups/'
-      preLoaderRoute: typeof MockupsIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/banners/$slug': {
       id: '/banners/$slug'
       path: '/banners/$slug'
@@ -1242,6 +1235,13 @@ declare module '@tanstack/react-router' {
       path: '/media/$'
       fullPath: '/media/$'
       preLoaderRoute: typeof MediaSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mockups/': {
+      id: '/mockups/'
+      path: '/mockups'
+      fullPath: '/mockups/'
+      preLoaderRoute: typeof MockupsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mockups/$': {

@@ -84,6 +84,20 @@ export function CatalogSearchBox({
     return () => document.removeEventListener("pointerdown", close);
   }, [open]);
 
+  // Enter and the Search button submit the page's own form. Close the list
+  // then, or it stays over the results it just asked for.
+  useEffect(() => {
+    const form = inputRef.current?.form;
+    if (!form) return;
+    const submitted = () => {
+      setOpen(false);
+      // Puts a phone's keyboard away too, so the results are in view.
+      inputRef.current?.blur();
+    };
+    form.addEventListener("submit", submitted);
+    return () => form.removeEventListener("submit", submitted);
+  }, []);
+
   useEffect(() => {
     setActive(-1);
     if (!open || !term) {

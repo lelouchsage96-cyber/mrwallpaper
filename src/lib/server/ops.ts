@@ -17,6 +17,7 @@ import type {
   OpsWallpaperRow,
 } from "@/lib/types";
 import { notify, notifyTasteSubscribersForWallpaper, notifyWallpaperOfDay } from "./notify";
+import { itemPath } from "@/lib/item-path";
 import { mayOpenMockups } from "@/lib/mockup-access";
 import { resolveOwnedThumb } from "@/lib/media";
 import { mergeMediation, type AdNetworkConfig } from "@/lib/ads";
@@ -613,13 +614,15 @@ export const listOpsReports = createServerFn({ method: "GET" })
     const rows = await sql.query<{
       id: string;
       wallpaper_id: string;
+      slug: string | null;
+      canonical_path: string | null;
       title: string;
       thumbnail_url: string | null;
       reason: string;
       status: string;
       created_at: string;
     }>(
-      `select r.id, r.wallpaper_id, w.title, r.reason, r.status, r.created_at,
+      `select r.id, r.wallpaper_id, w.slug, w.canonical_path, w.title, r.reason, r.status, r.created_at,
               (select a.path from wallpaper_assets a
                 where a.wallpaper_id = w.id and a.kind = 'thumbnail' limit 1) as thumbnail_url
        from reports r
@@ -631,6 +634,7 @@ export const listOpsReports = createServerFn({ method: "GET" })
       items: rows.map((r) => ({
         id: r.id,
         wallpaperId: r.wallpaper_id,
+        path: itemPath({ id: r.wallpaper_id, slug: r.slug, canonical_path: r.canonical_path }),
         title: r.title,
         thumbnailUrl: thumb(r.thumbnail_url, r.wallpaper_id),
         reason: r.reason,

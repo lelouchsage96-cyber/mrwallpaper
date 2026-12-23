@@ -13,5 +13,9 @@ export function readLocalTaste(): string[] {
 }
 
 export function writeLocalTaste(ids: string[]) {
-  localStorage.setItem(TASTE_KEY, JSON.stringify(ids));
+  try {
+    localStorage.setItem(TASTE_KEY, JSON.stringify(ids));
+  } catch {
+    // Storage is full; signed-in picks are saved on the account anyway.
+  }
 }

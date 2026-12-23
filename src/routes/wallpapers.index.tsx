@@ -40,6 +40,7 @@ import { colourForQuery } from "@/lib/colours";
 import type { Category, WallpaperCard } from "@/lib/types";
 import { categoryPreview } from "@/lib/media";
 import { resolveCuratedCollections } from "@/lib/seo-discovery";
+import { parsePfpQuery } from "@/lib/pfp-filters";
 
 type Search = { q?: string; page?: number; sort?: CatalogSort; category?: string; device?: CatalogDevice };
 
@@ -56,7 +57,7 @@ const CATALOG_DESCRIPTION = `Browse every ${brand.name} collection — motivatio
 
 export const Route = createFileRoute("/wallpapers/")({
   validateSearch: (s: Record<string, unknown>): Search => ({
-    q: typeof s.q === "string" && s.q.trim() ? s.q.trim().slice(0, 80) : undefined,
+    q: parsePfpQuery(s.q),
     page: typeof s.page === "number" && s.page > 1 ? Math.floor(s.page) : undefined,
     sort: parseCatalogSort(s.sort),
     category: parseCatalogCategory(s.category),
@@ -210,7 +211,7 @@ function WallpapersIndex() {
   // only once its loader has finished.
   const search = useRouterState({ select: (state) => state.location.search }) as unknown as Record<string, unknown>;
   const filters: Filters = {
-    q: typeof search.q === "string" && search.q.trim() ? search.q.trim().slice(0, 80) : undefined,
+    q: parsePfpQuery(search.q),
     category: parseCatalogCategory(search.category),
     device: parseCatalogDevice(search.device),
     sort: parseCatalogSort(search.sort) ?? "trending",

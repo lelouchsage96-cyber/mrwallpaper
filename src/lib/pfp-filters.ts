@@ -17,11 +17,12 @@ export function parsePfpSort(value: unknown): PfpSort | undefined {
 }
 
 /**
- * Trimmed search of at most 80 characters, or undefined when empty. The router
- * parses `?q=2024` as a number, so numbers count as searches too.
+ * Trimmed search of at most 80 characters, or undefined when empty. Used by
+ * every search page. The router parses `?q=911` as a number and `?q=true` as a
+ * boolean, so those count as searches too.
  */
 export function parsePfpQuery(value: unknown): string | undefined {
-  if (typeof value !== "string" && typeof value !== "number") return undefined;
+  if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") return undefined;
   const clean = String(value).trim().replace(/\s+/g, " ").slice(0, 80).trim();
   return clean || undefined;
 }

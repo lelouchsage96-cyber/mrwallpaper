@@ -58,11 +58,9 @@ export const Route = createFileRoute("/wallpaper/$id")({
     }
     const data = await getWallpaper({ data: { id: requestedId } });
     if (data.status === "gone") {
-      throw new Response("Gone", {
-        status: 410,
-        statusText: "Gone",
-        headers: { "X-Robots-Tag": "noindex, nofollow" },
-      });
+      // Google treats 404 and 410 alike. A thrown Response cannot be sent to
+      // the browser with the page, so visitors got an error page instead.
+      throw notFound({ headers: { "X-Robots-Tag": "noindex, nofollow" } });
     }
     if (!data.wallpaper) throw notFound();
     if (data.canonicalSlug && data.canonicalSlug !== requestedId) {
@@ -704,20 +702,24 @@ function DetailsPage() {
                       size="sm"
                       variant="secondary"
                       onClick={async () => {
-                        await submitReport({
-                          data: {
-                            wallpaperId: wallpaper.id,
-                            reason: key as
-                              | "copyright"
-                              | "offensive"
-                              | "spam"
-                              | "duplicate"
-                              | "misleading"
-                              | "other",
-                          },
-                        });
-                        setReportOpen(false);
-                        showActionToast(t.report.thanks);
+                        try {
+                          await submitReport({
+                            data: {
+                              wallpaperId: wallpaper.id,
+                              reason: key as
+                                | "copyright"
+                                | "offensive"
+                                | "spam"
+                                | "duplicate"
+                                | "misleading"
+                                | "other",
+                            },
+                          });
+                          setReportOpen(false);
+                          showActionToast(t.report.thanks);
+                        } catch {
+                          showActionToast("Couldn’t send that. Please try again.");
+                        }
                       }}
                     >
                       {label}

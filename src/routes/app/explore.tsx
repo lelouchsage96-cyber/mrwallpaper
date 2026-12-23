@@ -17,6 +17,7 @@ import type { Category, WallpaperCard } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ColourRow } from "@/components/colour-row";
 import { COLOURS, colourForQuery } from "@/lib/colours";
+import { parsePfpQuery } from "@/lib/pfp-filters";
 
 type Sort = "latest" | "trending" | "downloads" | "favorites";
 type Access = "free" | "premium";
@@ -99,7 +100,8 @@ function fallbackTerms(value: string): string[] {
 
 export const Route = createFileRoute("/app/explore")({
   validateSearch: (s: Record<string, unknown>): ExploreSearch => ({
-    q: typeof s.q === "string" && s.q.trim() ? s.q : undefined,
+    // Untrimmed, so a space typed mid-search survives; numbers count too (?q=911).
+    q: parsePfpQuery(s.q) ? String(s.q) : undefined,
     category: typeof s.category === "string" ? s.category : undefined,
     access: s.access === "free" || s.access === "premium" ? s.access : undefined,
     device: s.device === "tablet" || s.device === "all" || s.device === "phone" ? s.device : undefined,
@@ -128,6 +130,8 @@ function ExplorePage() {
   const [loading, setLoading] = useState(!restored);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(false);
+  // A later page failed: what is already on screen stays, with a retry below.
+  const [moreFailed, setMoreFailed] = useState(false);
   const [showingSuggestions, setShowingSuggestions] = useState(() => restored?.showingSuggestions ?? false);
   const [correctedQuery, setCorrectedQuery] = useState<string | null>(() => restored?.correctedQuery ?? null);
   const [kindResults, setKindResults] = useState<KindMatches[]>(() => restored?.kindResults ?? []);
@@ -259,7 +263,8 @@ function ExplorePage() {
         access: next.access,
         device: next.device && next.device !== (next.q ? "all" : "phone") ? next.device : undefined,
         sort: next.sort && next.sort !== "trending" ? next.sort : undefined,
-        shape: next.device === "tablet" && next.shape === "portrait" ? "portrait" : undefined,
+        // Sort, category and search changes keep the tablet shape that is showing.
+        shape: next.device === "tablet" && ("shape" in next ? next.shape : search.shape) === "portrait" ? "portrait" : undefined,
       },
       replace: true,
     });
@@ -293,6 +298,7 @@ function ExplorePage() {
     busy.current = true;
     if (reset && items.length === 0) setLoading(true); else setRefreshing(true);
     setError(false);
+    setMoreFailed(false);
     if (reset) setShowingSuggestions(false);
     const nextOffset = reset ? 0 : offset;
     const id = reset ? ++requestId.current : requestId.current;
@@ -333,7 +339,10 @@ function ExplorePage() {
         }
         setItems((prev) => reset ? res.items : [...prev, ...res.items]);
         setOffset(res.offset); setHasMore(res.hasMore);
-      } catch { if (!stale()) setError(true); }
+      } catch {
+        if (stale()) return;
+        if (reset) setError(true); else setMoreFailed(true);
+      }
       finally {
         if (!stale()) { busy.current = false; setLoading(false); setRefreshing(false); }
       }
@@ -610,7 +619,19 @@ function ExplorePage() {
               </div>
             ) : null}
             {shape ? <TabletShapeGrid items={items} shape={shape} eager={4} /> : <WallpaperGrid items={items} eager={4} features={trendingFeatures} />}
-            <InfiniteSentinel disabled={!hasMore || loading || refreshing || showingSuggestions} onLoad={() => load(false)} />
+            <InfiniteSentinel disabled={!hasMore || loading || refreshing || showingSuggestions || moreFailed} onLoad={() => load(false)} />
+            {moreFailed ? (
+              <div className="mt-6 flex flex-col items-center gap-3 text-center" role="status">
+                <p className="text-sm text-muted">Couldn’t load more right now.</p>
+                <button
+                  type="button"
+                  onClick={() => load(false)}
+                  className="inline-flex h-10 items-center rounded-full bg-elevated px-5 text-sm font-medium text-fg ring-1 ring-border hover:bg-surface"
+                >
+                  Try again
+                </button>
+              </div>
+            ) : null}
             {hasMore && !showingSuggestions && (loading || refreshing) ? <div className="mt-4"><WallpaperGridSkeleton count={2} /></div> : null}
             {!hasMore || showingSuggestions ? (
               <a

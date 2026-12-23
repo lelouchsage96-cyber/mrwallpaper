@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql } from "@/lib/db";
+import { itemPath } from "@/lib/item-path";
 import { resolveOwnedThumb } from "@/lib/media";
 
 class ForbiddenError extends Error {
@@ -37,7 +38,7 @@ export type AnalyticsOverview = {
     shopClicks: number;
   };
   daily: Array<{ day: string; downloads: number }>;
-  topWallpapers: Array<{ id: string; slug: string; title: string; downloads: number; favorites: number; shares: number }>;
+  topWallpapers: Array<{ id: string; path: string; title: string; downloads: number; favorites: number; shares: number }>;
   topSearches: Array<{ query: string; searches: number }>;
   missedSearches: Array<{ query: string; searches: number }>;
   topCategories: Array<{ category: string; actions: number; downloads: number; favorites: number; shares: number }>;
@@ -111,8 +112,8 @@ export const getOpsAnalytics = createServerFn({ method: "GET" })
          group by 1 order by 1 asc`,
         params,
       ),
-      sql.query<{ id: string; slug: string | null; title: string; downloads: number; favorites: number; shares: number }>(
-        `select w.id, w.slug, w.title,
+      sql.query<{ id: string; slug: string | null; canonical_path: string | null; title: string; downloads: number; favorites: number; shares: number }>(
+        `select w.id, w.slug, w.canonical_path, w.title,
                 count(*) filter (where e.event_name = 'download')::int as downloads,
                 count(*) filter (where e.event_name = 'favorite_add')::int as favorites,
                 count(*) filter (where e.event_name = 'share')::int as shares
@@ -120,7 +121,7 @@ export const getOpsAnalytics = createServerFn({ method: "GET" })
          join wallpapers w on w.id = e.wallpaper_id or w.slug = e.wallpaper_id
          where e.occurred_at >= now() - ($1::int * interval '1 day')
            and e.event_name in ('download','favorite_add','share')
-         group by w.id, w.slug, w.title
+         group by w.id, w.slug, w.canonical_path, w.title
          order by downloads desc, favorites desc, shares desc
          limit 10`,
         params,
@@ -206,7 +207,7 @@ export const getOpsAnalytics = createServerFn({ method: "GET" })
       })),
       topWallpapers: wallpaperRows.map((r) => ({
         id: r.id,
-        slug: r.slug || r.id,
+        path: itemPath(r),
         title: r.title,
         downloads: Number(r.downloads) || 0,
         favorites: Number(r.favorites) || 0,
@@ -239,7 +240,7 @@ export type TodayStats = {
   visitorsWeekAverage: number;
   visitsToday: number;
   downloadsToday: number;
-  topToday: Array<{ id: string; slug: string; title: string; thumbnailUrl: string; downloads: number; saves: number; shares: number }>;
+  topToday: Array<{ id: string; path: string; title: string; thumbnailUrl: string; downloads: number; saves: number; shares: number }>;
 };
 
 /** Today's visitors and top wallpapers for the admin dashboard. Days follow
@@ -268,8 +269,8 @@ export const getOpsTodayStats = createServerFn({ method: "GET" })
          where occurred_at >= ${todayStart} - interval '1 day'`,
         [tz],
       ),
-      sql.query<{ id: string; slug: string | null; title: string; thumbnail_url: string | null; downloads: number; saves: number; shares: number }>(
-        `select w.id, w.slug, w.title,
+      sql.query<{ id: string; slug: string | null; canonical_path: string | null; title: string; thumbnail_url: string | null; downloads: number; saves: number; shares: number }>(
+        `select w.id, w.slug, w.canonical_path, w.title,
                 (select a.path from wallpaper_assets a
                   where a.wallpaper_id = w.id and a.kind = 'thumbnail' limit 1) as thumbnail_url,
                 count(*) filter (where e.event_name = 'download')::int as downloads,
@@ -279,7 +280,7 @@ export const getOpsTodayStats = createServerFn({ method: "GET" })
          join wallpapers w on w.id = e.wallpaper_id or w.slug = e.wallpaper_id
          where e.occurred_at >= ${todayStart}
            and e.event_name in ('download', 'favorite_add', 'share')
-         group by w.id, w.slug, w.title
+         group by w.id, w.slug, w.canonical_path, w.title
          order by downloads desc, saves desc, shares desc
          limit 5`,
         [tz],
@@ -294,7 +295,7 @@ export const getOpsTodayStats = createServerFn({ method: "GET" })
       downloadsToday: Number(c?.downloads) || 0,
       topToday: topRows.map((r) => ({
         id: r.id,
-        slug: r.slug || r.id,
+        path: itemPath(r),
         title: r.title,
         thumbnailUrl: resolveOwnedThumb(r.id, r.thumbnail_url, r.slug),
         downloads: Number(r.downloads) || 0,

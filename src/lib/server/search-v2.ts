@@ -77,17 +77,12 @@ function baseOrder(sort: SearchSort): string {
 
 export const getSearchMetaV2 = createServerFn({ method: "GET" })
   .middleware([publicServerFnCache(PUBLIC_EDGE_CACHE)])
-  .handler(async (): Promise<ExploreMeta> => cachedGuestRead("explore:meta", SEARCH_CACHE_TTL_MS, async () => {
-  try {
-    return {
-      categories: await fetchCategories(),
-      popular: POPULAR_SEARCHES,
-    };
-  } catch (error) {
-    console.error("[search-v2] meta", error);
-    return { categories: [], popular: POPULAR_SEARCHES };
-  }
-}));
+  .handler(async (): Promise<ExploreMeta> => cachedGuestRead("explore:meta", SEARCH_CACHE_TTL_MS, async () => ({
+  // A failure throws, here and below: an empty answer would be kept for an
+  // hour and served to everyone as if the site had nothing.
+  categories: await fetchCategories(),
+  popular: POPULAR_SEARCHES,
+})));
 
 /**
  * Words a catalogue actually uses, weighted by how often: tag names on its
@@ -99,7 +94,6 @@ export const getSearchMetaV2 = createServerFn({ method: "GET" })
 export function loadVocabulary(kind: CatalogKind | "wallpaper" = "wallpaper"): Promise<Vocabulary> {
   const only = kind === "wallpaper" ? WALLPAPER_ONLY_SQL : kindOnlySql(kind);
   return cachedGuestRead(`explore:vocabulary:${kind}`, SEARCH_CACHE_TTL_MS, async () => {
-    try {
       const held = await fromGuestCatalog(null, (catalog) => catalog.vocabulary(kind));
       if (held) return buildVocabulary(held.value);
       const sql = await getSql();
@@ -127,10 +121,10 @@ export function loadVocabulary(kind: CatalogKind | "wallpaper" = "wallpaper"): P
          group by word`,
       );
       return buildVocabulary(rows.map((r) => ({ text: r.text, n: Number(r.n) })));
-    } catch (error) {
-      console.error("[search-v2] vocabulary", error);
-      return new Map();
-    }
+  }).catch((error): Vocabulary => {
+    // Only the spelling help is lost, and only for this search.
+    console.error("[search-v2] vocabulary", error);
+    return new Map();
   });
 }
 
@@ -189,7 +183,6 @@ export const searchWallpapersV2 = createServerFn({ method: "GET" })
       return { items: [], offset: data.offset ?? 0, hasMore: false, relaxed: false };
     }
     const runQuery = async (q: string | undefined) => {
-    try {
       const sql = await getSql();
       const params: unknown[] = [];
       const where = [
@@ -330,10 +323,6 @@ export const searchWallpapersV2 = createServerFn({ method: "GET" })
         !pageRows.some((row) => Number(row.matched_groups) >= groups.length),
       );
       return { items, offset: offset + items.length, hasMore: relaxed ? false : hasMore, relaxed };
-    } catch (error) {
-      console.error("[search-v2]", error);
-      return { items: [] as WallpaperCard[], offset: data.offset ?? 0, hasMore: false, relaxed: false };
-    }
     };
     // Zero or partial results: retry with typo-corrected words.
     const load = () => withSpellingFallback(data.q, "wallpaper", runQuery);
@@ -350,7 +339,6 @@ export const searchWallpapersV2 = createServerFn({ method: "GET" })
  */
 function loadSuggestIndex(): Promise<SuggestIndex> {
   return cachedGuestRead("explore:suggest-index", SEARCH_CACHE_TTL_MS, async () => {
-    try {
       const sql = await getSql();
       const still = "(w.format is null or w.format not in ('mp4', 'mov', 'webm'))";
       const held = await fromGuestCatalog(null, (catalog) => catalog.suggestRows());
@@ -394,10 +382,6 @@ function loadSuggestIndex(): Promise<SuggestIndex> {
           weight: Number(row.download_count) || 0,
         })),
       };
-    } catch (error) {
-      console.error("[search-v2] suggest index", error);
-      return { terms: [], categories: [], wallpapers: [] };
-    }
   });
 }
 

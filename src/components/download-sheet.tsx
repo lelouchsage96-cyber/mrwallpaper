@@ -10,6 +10,7 @@ import { t } from "@/lib/i18n/en";
 import { injectLiveJpeg, injectLiveMov, liveAssetId, zipStore } from "@/lib/live-photo";
 import { requestDownload } from "@/lib/server/api";
 import type { DeviceType } from "@/lib/device";
+import type { DownloadRequestResult } from "@/lib/types";
 import { coverCrop, fitsWithoutUpscale, sizedFilename, type DownloadSize } from "@/lib/download-sizes";
 import { MakerPromoLine } from "@/components/maker-promo";
 
@@ -316,9 +317,14 @@ export function DownloadSheet({
   const resize = size && !size.original ? size : null;
 
   const baseKind = kind ?? (variant === "banner" ? "banner" : "wallpaper");
+  const noun = baseKind === "pfp" ? "profile picture" : baseKind;
+  // A download the server has already allowed and counted. "Try again" after a
+  // dropped connection reuses it, so one picture never costs two free ones.
+  const allowedRef = useRef<{ id: string; result: Extract<DownloadRequestResult, { status: "ok" }> } | null>(null);
   const downloadKind: DownloadKind = baseKind === "banner" && splitTiles ? "banner_tiles" : baseKind;
 
   function recordDownload(delivery: "ios" | "mobile" | "browser", live = false, pack = false) {
+    allowedRef.current = null;
     trackEvent("download", {
       wallpaperId,
       downloadKind,
@@ -376,13 +382,16 @@ export function DownloadSheet({
     setStage("fetch");
 
     try {
-      const res = await requestDownload({
-        data: {
-          wallpaperId,
-          source: "details",
-          guestId: getGuestDownloadId(),
-        },
-      });
+      const allowed = allowedRef.current?.id === wallpaperId ? allowedRef.current.result : null;
+      const res =
+        allowed ??
+        (await requestDownload({
+          data: {
+            wallpaperId,
+            source: "details",
+            guestId: getGuestDownloadId(),
+          },
+        }));
 
       if (res.status === "needs_auth") {
         setPhase("auth");
@@ -398,6 +407,7 @@ export function DownloadSheet({
         setMessage(res.message);
         return;
       }
+      allowedRef.current = { id: wallpaperId, result: res };
 
       if (res.isLive && res.stillUrl && res.stillFilename) {
         const [video, still] = await Promise.all([
@@ -515,7 +525,7 @@ export function DownloadSheet({
       >
         <div className="mx-auto -mt-2 mb-4 h-1 w-10 rounded-full bg-border sm:hidden" aria-hidden="true" />
         <h2 id="download-title" className="font-display text-2xl text-fg">
-          {isLive ? t.download.liveTitle : t.download.title}
+          {isLive ? t.download.liveTitle : `Download ${noun}`}
         </h2>
         {size ? (
           <p className="mt-1 text-xs text-subtle">
@@ -574,6 +584,18 @@ export function DownloadSheet({
                 </ol>
               </>
             )}
+            <Button className="w-full" onClick={onClose}>
+              {t.done}
+            </Button>
+          </div>
+        ) : phase === "done" && baseKind === "pfp" ? (
+          <div className="mt-4 space-y-4">
+            <p className="text-sm text-fg">Saved. To use it as your profile picture:</p>
+            <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted">
+              <li>Open the app you want it on, then open your profile.</li>
+              <li>Tap Edit profile, then your current photo.</li>
+              <li>Choose this picture from {ios ? "Photos" : android ? "Photos or Gallery" : "your Downloads folder"} and adjust the crop.</li>
+            </ol>
             <Button className="w-full" onClick={onClose}>
               {t.done}
             </Button>
@@ -649,11 +671,11 @@ export function DownloadSheet({
             <p className="text-sm text-muted">
               {ios
                 ? "Ready. Tap below, then choose Save Image to put it in Photos."
-                : "Ready. Tap below to save the wallpaper to your device."}
+                : `Ready. Tap below to save the ${noun} to your device.`}
             </p>
             {message ? <p className="text-sm text-danger">{message}</p> : null}
             <Button className="w-full" onClick={() => void deliverPreparedFile()}>
-              {ios ? "Save to Photos" : "Download wallpaper"}
+              {ios ? "Save to Photos" : `Download ${noun}`}
             </Button>
             <Button variant="ghost" className="w-full" onClick={onClose}>
               {t.cancel}
@@ -672,7 +694,7 @@ export function DownloadSheet({
             <Button
               className="w-full"
               onClick={() =>
-                void navigate({ to: "/login", search: { next: `/wallpaper/${wallpaperId}` } })
+                void navigate({ to: "/login", search: { next: `/${baseKind}/${wallpaperId}` } })
               }
             >
               Sign in for unlimited downloads
@@ -715,7 +737,7 @@ export function DownloadSheet({
           </div>
         )}
 
-        {showSupport && variant === "wallpaper" ? (
+        {showSupport && baseKind === "wallpaper" ? (
           <a
             href={brand.shop.fourthwall}
             target="_blank"
@@ -732,7 +754,7 @@ export function DownloadSheet({
           </a>
         ) : null}
 
-        {showSupport && variant === "wallpaper" ? <MakerPromoLine /> : null}
+        {showSupport && baseKind === "wallpaper" ? <MakerPromoLine /> : null}
 
         {showSupport ? (
           <p className="mt-4 border-t border-border pt-4 text-center text-xs text-subtle">

@@ -18,7 +18,11 @@ const previews = [
 ];
 
 function complete() {
-  localStorage.setItem(ONBOARDING_KEY, "1");
+  try {
+    localStorage.setItem(ONBOARDING_KEY, "1");
+  } catch {
+    // Storage is full: the welcome screens may show once more.
+  }
 }
 
 function Onboarding() {

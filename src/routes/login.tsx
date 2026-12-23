@@ -14,27 +14,39 @@ import {
 } from "@/lib/auth/client";
 import { brand } from "@/lib/brand";
 import { t } from "@/lib/i18n/en";
+import { safeNextPath } from "@/lib/next-path";
 import { noindexHead } from "@/lib/seo";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 
-type LoginSearch = { next?: string };
+type LoginSearch = { next?: string; error?: string };
+
+/** What a failed Google sign-in says; the provider sends its code back here. */
+function signInErrorText(code: string | undefined): string | null {
+  if (!code) return null;
+  if (code === "account_not_linked") return "That email already has an account here. Sign in with your email and password.";
+  if (code === "access_denied") return null;
+  return "Sign-in didn’t finish. Please try again.";
+}
 
 export const Route = createFileRoute("/login")({
   validateSearch: (s: Record<string, unknown>): LoginSearch => ({
-    next: typeof s.next === "string" && s.next.startsWith("/") ? s.next : "/app",
+    next: safeNextPath(s.next),
+    error: typeof s.error === "string" ? s.error : undefined,
   }),
   head: () => noindexHead(`Sign in | ${brand.name}`, "/login"),
   component: Login,
 });
 
 function Login() {
-  const { next } = Route.useSearch();
+  const { next, error: signInError } = Route.useSearch();
+  // A failed sign-in comes back here, and must still remember where to go.
+  const errorCallbackURL = `/login?next=${encodeURIComponent(next ?? "/app")}`;
   const { user: currentUser, isPending: sessionPending } = useCurrentUserState();
   const [mode, setMode] = useState<"signin" | "signup" | "reset">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => signInErrorText(signInError));
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -86,7 +98,7 @@ function Login() {
     setError(null);
     setBusy(true);
     try {
-      await signInGoogle({ callbackURL: next ?? "/app", errorCallbackURL: "/login" });
+      await signInGoogle({ callbackURL: next ?? "/app", errorCallbackURL });
     } catch (err) {
       console.error("[auth] google", err);
       setError("Google sign-in is not available yet. You can use email and password.");
@@ -131,7 +143,7 @@ function Login() {
                   onClick={() =>
                     void signIn(p.providerId, {
                       callbackURL: next ?? "/app",
-                      errorCallbackURL: "/login",
+                      errorCallbackURL,
                     }).catch((err) => {
                       console.error("[auth] broker", err);
                       setError("This sign-in method is not available.");

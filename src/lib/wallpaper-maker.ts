@@ -601,6 +601,25 @@ function drawEchoLine(ctx: Ctx, line: string, x: number, y: number, size: number
   ctx.restore();
 }
 
+/** Scripts whose letters join or stack, so a word drawn letter by letter breaks:
+ * Arabic, Devanagari and the other Indian scripts, Tibetan, Burmese, Khmer. */
+const JOINED_SCRIPT = /[\u0600-\u08ff\u0900-\u0dff\u0f00-\u109f\u1780-\u17ff\ufb50-\ufdff\ufe70-\ufeff]/;
+const RIGHT_TO_LEFT = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/;
+
+/**
+ * The pieces a line may be drawn in, from left to right: letters where letters
+ * stand alone (an emoji or an accented letter stays whole), words where they join.
+ */
+export function drawnPieces(line: string): { pieces: string[]; byLetter: boolean } {
+  const byLetter = !JOINED_SCRIPT.test(line);
+  const pieces = !byLetter
+    ? line.split(/(\s+)/).filter(Boolean)
+    : typeof Intl !== "undefined" && "Segmenter" in Intl
+      ? Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(line), (part) => part.segment)
+      : Array.from(line);
+  return { pieces: RIGHT_TO_LEFT.test(line) ? pieces.reverse() : pieces, byLetter };
+}
+
 /** Bold letters, each casting a soft shadow onto the next, as if folded. */
 function drawFoldBlock(ctx: Ctx, placed: PlacedLine[], x: number, size: number, align: MakerAlign, ink: string) {
   ctx.save();
@@ -617,9 +636,10 @@ function drawFoldBlock(ctx: Ctx, placed: PlacedLine[], x: number, size: number, 
   const pad = Math.ceil(size * 0.6);
   const boxH = Math.ceil(size * 1.8);
   for (const { line, y } of placed) {
-    const chars = Array.from(line);
-    // Long verses keep the simple drop shadow; one pass per letter would be slow.
-    if (chars.length > 60) continue;
+    const { pieces: chars, byLetter } = drawnPieces(line);
+    // Long verses keep the simple drop shadow; one pass per letter would be
+    // slow. So do scripts whose letters can't be drawn one by one.
+    if (chars.length > 60 || !byLetter || RIGHT_TO_LEFT.test(line)) continue;
     const lineWidth = ctx.measureText(line).width;
     const left = align === "left" ? x : x - lineWidth / 2;
     let prefix = "";
@@ -802,7 +822,7 @@ function drawMetalLine(ctx: Ctx, line: string, x: number, y: number, size: numbe
 
 /** The words curved into an arch, with a deep shiny side under each letter. */
 function drawArcLine(ctx: Ctx, line: string, cx: number, y: number, size: number, tracking: number) {
-  const chars = Array.from(line);
+  const chars = drawnPieces(line).pieces;
   ctx.save();
   if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
   ctx.textAlign = "center";

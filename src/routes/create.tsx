@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerE
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
 import { DevicePreview, type PreviewMode } from "@/components/device-preview";
 import { splitBannerIntoTiles, tileRects } from "@/lib/banner-tiles";
+import { showActionToast } from "@/components/action-toast";
 import { SiteFooter } from "@/components/site-footer";
 import { Button } from "@/components/ui/button";
 import { trackEvent } from "@/lib/analytics";
@@ -31,6 +32,7 @@ import {
   type MakerAlign,
   type MakerBackground,
   type MakerDesign,
+  type MakerFont,
   type MakerFormat,
   type MakerMode,
   type MakerPosition,
@@ -47,7 +49,7 @@ type CreateSearch = { mode?: MakerMode; from?: string; d?: string; format?: Make
 export const Route = createFileRoute("/create")({
   validateSearch: (search: Record<string, unknown>): CreateSearch => ({
     mode: isMakerMode(search.mode) ? search.mode : undefined,
-    from: typeof search.from === "string" && /^[a-z_]{1,24}$/.test(search.from) ? search.from : undefined,
+    from: typeof search.from === "string" && /^[a-z_-]{1,24}$/.test(search.from) ? search.from : undefined,
     d: typeof search.d === "string" && /^[A-Za-z0-9_-]{1,2000}$/.test(search.d) ? search.d : undefined,
     format: isMakerFormat(search.format) && search.format !== "phone" ? search.format : undefined,
   }),
@@ -104,15 +106,48 @@ const TEXT_STYLES: Array<{ id: MakerTextStyle; label: string }> = [
   { id: "fill", label: "Picture fill" },
 ];
 
-/** Add a font's own stylesheet once, the first time the font is picked. */
-function ensureFontSheet(href: string) {
-  if (typeof document === "undefined") return;
-  if (document.querySelector(`link[data-maker-font="${href}"]`)) return;
+const fontSheets = new Map<string, Promise<void>>();
+
+/** Add a font's own stylesheet once, the first time the font is picked.
+ * Settles when it has arrived, or failed to. */
+function ensureFontSheet(href: string): Promise<void> {
+  if (typeof document === "undefined") return Promise.resolve();
+  const known = fontSheets.get(href);
+  if (known) return known;
   const link = document.createElement("link");
   link.rel = "stylesheet";
   link.href = href;
-  link.dataset.makerFont = href;
+  const arrived = new Promise<void>((resolve) => {
+    link.onload = () => resolve();
+    link.onerror = () => {
+      // Try again the next time the font is picked.
+      fontSheets.delete(href);
+      link.remove();
+      resolve();
+    };
+  });
+  fontSheets.set(href, arrived);
   document.head.appendChild(link);
+  return arrived;
+}
+
+/** Load a font for exactly these words. Before its stylesheet has arrived the
+ * browser doesn't know the font at all, so that comes first. */
+async function loadMakerFont(font: MakerFont, text: string): Promise<void> {
+  if (typeof document === "undefined" || !document.fonts) return;
+  if (font.lazyHref) await ensureFontSheet(font.lazyHref);
+  await document.fonts.load(`${font.style ?? "normal"} ${font.weight} 40px ${font.family}`, text || undefined).catch(() => []);
+}
+
+/** Resolves to the loaded picture; rejects when it can't be loaded. */
+function loadPhoto(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("photo"));
+    img.src = src;
+  });
 }
 
 const POSITIONS: Array<{ id: MakerPosition; label: string }> = [
@@ -294,11 +329,13 @@ function CreatePage() {
   // Ask for the chosen font straight away, in case it hasn't loaded yet.
   useEffect(() => {
     if (typeof document === "undefined" || !document.fonts) return;
-    if (font.lazyHref) ensureFontSheet(font.lazyHref);
-    void document.fonts.load(`${font.style ?? "normal"} ${font.weight} 40px ${font.family}`).then(
-      () => setFontsReady((n) => n + 1),
-      () => undefined,
-    );
+    let cancelled = false;
+    void loadMakerFont(font, "").then(() => {
+      if (!cancelled) setFontsReady((n) => n + 1);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [font]);
 
   // Picking one of the newer styles also picks the font it was made for.
@@ -402,13 +439,19 @@ function CreatePage() {
       photoRef.current = null;
       return;
     }
-    const img = new Image();
-    img.decoding = "async";
-    img.onload = () => {
-      photoRef.current = img;
-      setPhotoReady((n) => n + 1);
+    // A slower, earlier pick must not replace the newer one when it arrives.
+    let cancelled = false;
+    void loadPhoto(background.src).then(
+      (img) => {
+        if (cancelled) return;
+        photoRef.current = img;
+        setPhotoReady((n) => n + 1);
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
     };
-    img.src = background.src;
   }, [background]);
 
   // Redraw the preview shortly after the last change, or at once while the text is being dragged.
@@ -448,10 +491,24 @@ function CreatePage() {
       const canvas = document.createElement("canvas");
       canvas.width = screen.width;
       canvas.height = screen.height;
-      const photo = background.kind === "photo" ? photoRef.current : null;
+      // Someone quick can press Download before the picture or font they just
+      // picked has arrived; the file must have what they picked, so wait.
+      let photo: HTMLImageElement | null = null;
+      if (background.kind === "photo") {
+        const shown = photoRef.current;
+        photo = shown?.src.endsWith(background.src) ? shown : await loadPhoto(background.src).catch(() => null);
+        if (!photo) {
+          showActionToast("That background didn’t load. Check your connection and try again.");
+          return;
+        }
+      }
+      await Promise.race([
+        loadMakerFont(font, `${design.text}${design.reference}`),
+        new Promise((resolve) => window.setTimeout(resolve, 5000)),
+      ]);
       drawWallpaper(canvas, design, photo);
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-      if (!blob) return;
+      if (!blob) throw new Error("no picture");
       const kind = format === "phone" ? mode : format === "banner" ? `banner-${mode}` : `pfp-${mode}`;
       const filename = `mrwallpaper-${kind}-${screen.width}x${screen.height}.png`;
       trackEvent("maker_download", {
@@ -484,6 +541,9 @@ function CreatePage() {
         a.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 4000);
       }
+    } catch (err) {
+      console.error("[maker] download", err);
+      showActionToast("Couldn’t save it. Please try again.");
     } finally {
       setSaving(false);
     }

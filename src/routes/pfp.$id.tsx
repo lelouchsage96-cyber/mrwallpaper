@@ -6,6 +6,7 @@ import { HomeButton, KeepBrowsing } from "@/components/item-nav";
 import { itemHeroImage } from "@/lib/wallpaper-card-media";
 import { SoftLink } from "@/components/soft-link";
 import { Breadcrumbs } from "@/components/breadcrumbs";
+import { stepBackInSite } from "@/lib/back-in-site";
 import { DownloadSheet } from "@/components/download-sheet";
 import { SaveToBoardButton } from "@/components/save-to-board";
 import { PfpGrid } from "@/components/pfp-grid";
@@ -39,11 +40,9 @@ export const Route = createFileRoute("/pfp/$id")({
 
     const data = await getPfp({ data: { id: requestedId } });
     if (data.status === "gone") {
-      throw new Response("Gone", {
-        status: 410,
-        statusText: "Gone",
-        headers: { "X-Robots-Tag": "noindex, nofollow" },
-      });
+      // Google treats 404 and 410 alike. A thrown Response cannot be sent to
+      // the browser with the page, so visitors got an error page instead.
+      throw notFound({ headers: { "X-Robots-Tag": "noindex, nofollow" } });
     }
     if (!data.pfp) throw notFound();
 
@@ -122,10 +121,7 @@ function PfpDetailPage() {
   if (!pfp) return null;
 
   function goBack() {
-    if (typeof window !== "undefined" && window.history.length > 1) {
-      window.history.back();
-      return;
-    }
+    if (stepBackInSite()) return;
     void navigate({ to: "/pfps" });
   }
 

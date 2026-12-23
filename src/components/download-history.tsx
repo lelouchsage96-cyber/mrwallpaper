@@ -15,7 +15,7 @@ export function DownloadHistoryList({ items }: { items: DownloadHistoryItem[] })
       {items.map((item) => (
         <li key={`${item.id}-${item.downloadedAt}`}>
           <a
-            href={item.contentType === "pfp" ? `/pfp/${item.slug || item.id}` : `/wallpaper/${item.slug || item.id}`}
+            href={`/${item.contentType}/${item.slug || item.id}`}
             className="flex min-h-16 items-center gap-3 px-3 py-2.5"
           >
             <LazyImage
@@ -23,7 +23,11 @@ export function DownloadHistoryList({ items }: { items: DownloadHistoryItem[] })
               alt=""
               width={40}
               height={71}
-              className={item.contentType === "pfp" ? "size-11 shrink-0 rounded-[10px] object-cover" : "wallpaper-img h-14 w-8 shrink-0 rounded-[8px] object-cover"}
+              className={
+                item.contentType === "wallpaper"
+                  ? "wallpaper-img h-14 w-8 shrink-0 rounded-[8px] object-cover"
+                  : "size-11 shrink-0 rounded-[10px] object-cover"
+              }
             />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium text-fg">{item.title}</span>

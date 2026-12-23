@@ -26,3 +26,10 @@ test("parsers ignore unknown or empty values", () => {
   assert.equal(parsePage(2.7), 2);
   assert.equal(parsePage("abc"), undefined);
 });
+
+test("searches the router parsed as a number or a boolean still count", () => {
+  assert.equal(parsePfpQuery(911), "911");
+  assert.equal(parsePfpQuery(true), "true");
+  assert.equal(parsePfpQuery(null), undefined);
+  assert.equal(parsePfpQuery({ a: 1 }), undefined);
+});
