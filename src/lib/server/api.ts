@@ -526,7 +526,7 @@ export const getExploreMeta = createServerFn({ method: "GET" })
   .handler(async (): Promise<ExploreMeta> => cachedPublicRead("explore-meta", PUBLIC_READ_TTL_MS, async () => {
   const categories = await fetchCategories();
   const held = await fromGuestCatalog(null, (catalog) => catalog.data.firstTags.map((name) => ({ name })));
-  const popularRows = held?.value ?? await settle(
+  const popularRows = held ? held.value : await settle(
     "explore.tags",
     getSql().then((sql) =>
       sql.query<{ name: string }>(

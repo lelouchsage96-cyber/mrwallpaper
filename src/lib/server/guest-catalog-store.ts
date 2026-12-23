@@ -145,7 +145,7 @@ async function load(): Promise<GuestCatalog | null> {
       : await check;
     if (file === null) requestRebuild(cf, "missing copy");
     else if (file?.body) {
-      const text = await new Response(file.body.pipeThrough(new DecompressionStream("gzip"))).text();
+      const text = await new Response(file.body.pipeThrough(new DecompressionStream("gzip") as unknown as ReadableWritablePair<Uint8Array, Uint8Array>)).text();
       catalog = hold(JSON.parse(text) as CatalogData, file.etag);
     }
   } catch (err) {
