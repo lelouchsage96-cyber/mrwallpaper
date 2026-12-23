@@ -151,6 +151,13 @@ export default defineConfig(({ command, isPreview }) => ({
     __HOLIDAY_PREVIEW__: JSON.stringify(
       Boolean(process.env.WORKERS_CI_BRANCH) && process.env.WORKERS_CI_BRANCH !== "cloudflare",
     ),
+    // Where the guest catalogue is stored (src/lib/server/guest-catalog-store.ts).
+    // Test copies share the live site's bucket, so they keep their own file.
+    __CATALOG_PREFIX__: JSON.stringify(
+      process.env.WORKERS_CI_BRANCH && process.env.WORKERS_CI_BRANCH !== "cloudflare"
+        ? "guest-catalog-test"
+        : "guest-catalog",
+    ),
     // Which host serves the site: picks its image resizer and analytics.
     __DEPLOY_TARGET__: JSON.stringify(
       process.env.NITRO_PRESET === "cloudflare_module"

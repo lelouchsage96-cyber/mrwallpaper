@@ -15,6 +15,7 @@ import { suggest, type SuggestIndex, type Suggestions } from "@/lib/search-sugge
 import { optionalAuthMiddleware } from "./optional-auth";
 import { buildVocabulary, normalizeQuery, searchGroups, suggestCorrection, type Vocabulary } from "@/lib/search-terms";
 import { publicServerFnCache } from "./public-cache";
+import { fromGuestCatalog } from "./guest-catalog-store";
 import { PUBLIC_EDGE_CACHE } from "@/lib/cache-headers";
 
 const PAGE_SIZE = 24;
@@ -99,6 +100,8 @@ export function loadVocabulary(kind: CatalogKind | "wallpaper" = "wallpaper"): P
   const only = kind === "wallpaper" ? WALLPAPER_ONLY_SQL : kindOnlySql(kind);
   return cachedGuestRead(`explore:vocabulary:${kind}`, SEARCH_CACHE_TTL_MS, async () => {
     try {
+      const held = await fromGuestCatalog(null, (catalog) => catalog.vocabulary(kind));
+      if (held) return buildVocabulary(held.value);
       const sql = await getSql();
       // Split into words in SQL: ~2,800 rows instead of ~11,000 phrases.
       const rows = await sql.query<{ text: string; n: number | string }>(
@@ -195,10 +198,12 @@ export const searchWallpapersV2 = createServerFn({ method: "GET" })
         WALLPAPER_ONLY_SQL,
       ];
 
+      let categoryId: string | undefined;
       if (data.categorySlug) {
         const categories = await fetchCategories();
         const category = categories.find((item) => item.slug === data.categorySlug);
         if (!category) return { items: [], offset: data.offset ?? 0, hasMore: false, relaxed: false };
+        categoryId = category.id;
         params.push(category.id);
         where.push(`w.category_id = $${params.length}`);
       }
@@ -296,7 +301,13 @@ export const searchWallpapersV2 = createServerFn({ method: "GET" })
       params.push(offset);
       const offsetAt = params.length;
 
-      const rows = await sql.query<{ id: string; relevance: number | string; matched_groups: number | string }>(
+      const held = await fromGuestCatalog(context.userId, (catalog) =>
+        catalog.searchWallpapers({
+          q, categoryId, access: data.access, device, shape: data.shape, order: data.order,
+          sort, limit: PAGE_SIZE + 1, offset,
+        }),
+      );
+      const rows = held?.value ?? await sql.query<{ id: string; relevance: number | string; matched_groups: number | string }>(
         `${tagIndexSql}
          select w.id, ${relevance} as relevance, ${matchedGroupsSql} as matched_groups
          from wallpapers w
@@ -342,8 +353,9 @@ function loadSuggestIndex(): Promise<SuggestIndex> {
     try {
       const sql = await getSql();
       const still = "(w.format is null or w.format not in ('mp4', 'mov', 'webm'))";
+      const held = await fromGuestCatalog(null, (catalog) => catalog.suggestRows());
       const [tags, titles, categories] = await Promise.all([
-        sql.query<{ name: string; n: number | string }>(
+        held?.value.tags ?? sql.query<{ name: string; n: number | string }>(
           `select lower(t.name) as name, count(*)::int as n
            from wallpaper_tags wt
            join tags t on t.id = wt.tag_id
@@ -353,7 +365,7 @@ function loadSuggestIndex(): Promise<SuggestIndex> {
            group by lower(t.name)
            having count(*) >= 2`,
         ),
-        sql.query<{
+        held?.value.titles ?? sql.query<{
           id: string;
           slug: string | null;
           title: string;

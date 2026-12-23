@@ -21,6 +21,17 @@ export async function invalidatePublicContent(reason: string): Promise<void> {
   const memory = (globalThis as { __mrwallpaperPublicReadCache__?: Map<string, unknown> })
     .__mrwallpaperPublicReadCache__;
   memory?.clear();
+  if (__DEPLOY_TARGET__ === "cloudflare") {
+    // Visitors read the guest catalogue, rebuilt from Neon a few seconds after
+    // the last change of a burst.
+    const { rebuildGuestCatalog } = await import("./guest-catalog-store");
+    const rebuild = rebuildGuestCatalog(reason).catch((err) => {
+      console.error(`[guest-catalog] rebuild after ${reason} failed`, err);
+    });
+    const { waitUntil } = await import(/* @vite-ignore */ "cloudflare:workers");
+    waitUntil(rebuild);
+    return;
+  }
   const work = (async () => {
     try {
       const { rebuildCatalogSnapshot } = await import("./catalog-snapshot");

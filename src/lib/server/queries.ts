@@ -1,4 +1,5 @@
 import { getSql } from "@/lib/db";
+import { fromGuestCatalog } from "./guest-catalog-store";
 import { parseDeviceType, deviceWhere, type DeviceFilter } from "@/lib/device";
 import { asCardThumb, isLiveFormat, resolveThumb, resolvePreview } from "@/lib/media";
 import { wallpaperAlt } from "@/lib/seo";
@@ -159,6 +160,8 @@ export async function fetchCardList(
     publishedBefore?: string;
   },
 ): Promise<WallpaperCard[]> {
+  const held = await fromGuestCatalog(userId, (catalog) => catalog.cardList(opts));
+  if (held) return held.value.map((row) => mapCard(row));
   const sql = await getSql();
   const params: unknown[] = [];
   let fav = "false as is_favorite";
@@ -224,6 +227,8 @@ export async function fetchCardList(
 
 export async function fetchCardsByIds(ids: string[], userId: string | null): Promise<WallpaperCard[]> {
   if (!ids.length) return [];
+  const held = await fromGuestCatalog(userId, (catalog) => catalog.cardsByIds(ids, "wallpaper"));
+  if (held) return held.value.map((row) => mapCard(row));
   const sql = await getSql();
   const params: unknown[] = [ids];
   let fav = "false as is_favorite";
@@ -253,6 +258,14 @@ export async function fetchCollectionNeighbors(
   userId: string | null,
   source: { id: string; categoryId: string; deviceType: string },
 ): Promise<{ previous: WallpaperCard | null; next: WallpaperCard | null }> {
+  const held = await fromGuestCatalog(userId, (catalog) => catalog.neighbors(source));
+  if (held) {
+    const card = (side: "previous" | "next") => {
+      const row = held.value.find((r) => r.side === side);
+      return row ? mapCard(row) : null;
+    };
+    return { previous: card("previous"), next: card("next") };
+  }
   const sql = await getSql();
   const params: unknown[] = [source.id, source.categoryId];
   let fav = "false as is_favorite";
@@ -285,7 +298,32 @@ export async function fetchCollectionNeighbors(
   return { previous: pick("previous"), next: pick("next") };
 }
 
+/** A detail row and its tag names, as the page's data. Wallpapers, PFPs and banners. */
+function mapDetail(row: DetailRow, tags: string[], card: WallpaperCard): WallpaperDetail {
+  return {
+    ...card,
+    description: row.description,
+    previewUrl: resolvePreview(row.id, row.preview_url, row.slug),
+    previewWidth: Number(row.preview_width) || Number(row.width),
+    previewHeight: Number(row.preview_height) || Number(row.height),
+    width: Number(row.width),
+    height: Number(row.height),
+    fileSizeBytes: Number(row.file_size_bytes) || 0,
+    format: row.format || "jpg",
+    tags,
+    videoUrl: null,
+    seoTitle: row.seo_title ?? null,
+    seoDescription: row.seo_description ?? null,
+    primaryKeyword: row.primary_keyword ?? null,
+    canonicalPath: row.canonical_path ?? null,
+    robots: row.robots === "noindex" ? "noindex" : "index",
+    publishedAt: isoDate(row.published_at),
+  };
+}
+
 export async function fetchDetail(id: string, userId: string | null): Promise<WallpaperDetail | null> {
+  const held = await fromGuestCatalog(userId, (catalog) => catalog.detail(id, "wallpaper"));
+  if (held) return held.value && mapDetail(held.value.row, held.value.tags, mapCard(held.value.row));
   const sql = await getSql();
   const params: unknown[] = [id];
   let fav = "false as is_favorite";
@@ -321,25 +359,7 @@ export async function fetchDetail(id: string, userId: string | null): Promise<Wa
     [row.id],
   );
   const premiumOn = await premiumEnabled();
-  return {
-    ...mapCard(row, premiumOn),
-    description: row.description,
-    previewUrl: resolvePreview(row.id, row.preview_url, row.slug),
-    previewWidth: Number(row.preview_width) || Number(row.width),
-    previewHeight: Number(row.preview_height) || Number(row.height),
-    width: Number(row.width),
-    height: Number(row.height),
-    fileSizeBytes: Number(row.file_size_bytes) || 0,
-    format: row.format || "jpg",
-    tags: tagRows.map((t) => t.name),
-    videoUrl: null,
-    seoTitle: row.seo_title ?? null,
-    seoDescription: row.seo_description ?? null,
-    primaryKeyword: row.primary_keyword ?? null,
-    canonicalPath: row.canonical_path ?? null,
-    robots: row.robots === "noindex" ? "noindex" : "index",
-    publishedAt: isoDate(row.published_at),
-  };
+  return mapDetail(row, tagRows.map((t) => t.name), mapCard(row, premiumOn));
 }
 
 const SIMILARITY_STOP_WORDS = new Set([
@@ -434,7 +454,18 @@ export async function fetchSimilarCards(
   // Trade-off: a wallpaper in a different category that shares no tag can no
   // longer qualify on title text alone. Tag overlap is the
   // dominant signal (wallpapers carry ~13 tags each), so results barely move.
-  const rows = await sql.query<SimilarRow>(
+  const held = await fromGuestCatalog(userId, (catalog) =>
+    catalog.similar({
+      id: source.id,
+      categoryId: source.categoryId,
+      tags: normalizedTags,
+      patterns,
+      keyword: primaryKeyword,
+      device: source.deviceType === "tablet" ? "tablet" : "phone",
+      limit: Math.max(limit * 5, 24),
+    }),
+  );
+  const rows: SimilarRow[] = held ? held.value : await sql.query<SimilarRow>(
     `with tag_matches as (
        select wt.wallpaper_id, count(*)::int as shared_tags
        from wallpaper_tags wt
@@ -557,8 +588,16 @@ export async function searchPfpCards(
   userId: string | null,
   opts: PfpListOptions,
 ): Promise<{ items: WallpaperCard[]; relaxed: boolean }> {
-  const sql = await getSql();
   const kind = opts.kind ?? "pfp";
+  const held = await fromGuestCatalog(userId, (catalog) => catalog.searchKind({ ...opts, kind }));
+  if (held) {
+    const wanted = searchGroups(opts.search ?? "");
+    const relaxed =
+      Boolean(wanted.phrase) && held.value.length > 0 &&
+      !held.value.some((row) => row.matched_groups >= wanted.groups.length);
+    return { items: held.value.map((row) => mapPfpCard(row, true, kind)), relaxed };
+  }
+  const sql = await getSql();
   const params: unknown[] = [];
   let fav = "false as is_favorite";
   if (userId) {
@@ -651,6 +690,8 @@ function mapPfpCard(row: CardRow, premiumOn = true, kind: CatalogKind = "pfp"): 
 
 export async function fetchPfpCardsByIds(ids: string[], userId: string | null): Promise<WallpaperCard[]> {
   if (!ids.length) return [];
+  const held = await fromGuestCatalog(userId, (catalog) => catalog.cardsByIds(ids, "pfp"));
+  if (held) return held.value.map((row) => mapPfpCard(row));
   const sql = await getSql();
   const params: unknown[] = [ids];
   let fav = "false as is_favorite";
@@ -676,6 +717,8 @@ export async function fetchPfpDetail(
   userId: string | null,
   kind: CatalogKind = "pfp",
 ): Promise<WallpaperDetail | null> {
+  const held = await fromGuestCatalog(userId, (catalog) => catalog.detail(id, kind));
+  if (held) return held.value && mapDetail(held.value.row, held.value.tags, mapPfpCard(held.value.row, true, kind));
   const sql = await getSql();
   const params: unknown[] = [id];
   let fav = "false as is_favorite";
@@ -711,25 +754,7 @@ export async function fetchPfpDetail(
     [row.id],
   );
   const premiumOn = await premiumEnabled();
-  return {
-    ...mapPfpCard(row, premiumOn, kind),
-    description: row.description,
-    previewUrl: resolvePreview(row.id, row.preview_url, row.slug),
-    previewWidth: Number(row.preview_width) || Number(row.width),
-    previewHeight: Number(row.preview_height) || Number(row.height),
-    width: Number(row.width),
-    height: Number(row.height),
-    fileSizeBytes: Number(row.file_size_bytes) || 0,
-    format: row.format || "jpg",
-    tags: tagRows.map((tag) => tag.name),
-    videoUrl: null,
-    seoTitle: row.seo_title ?? null,
-    seoDescription: row.seo_description ?? null,
-    primaryKeyword: row.primary_keyword ?? null,
-    canonicalPath: row.canonical_path ?? null,
-    robots: row.robots === "noindex" ? "noindex" : "index",
-    publishedAt: isoDate(row.published_at),
-  };
+  return mapDetail(row, tagRows.map((tag) => tag.name), mapPfpCard(row, premiumOn, kind));
 }
 
 export async function fetchSimilarPfpCards(
@@ -738,6 +763,8 @@ export async function fetchSimilarPfpCards(
   limit = 8,
   kind: CatalogKind = "pfp",
 ): Promise<WallpaperCard[]> {
+  const held = await fromGuestCatalog(userId, (catalog) => catalog.sameKind(source, kind, limit));
+  if (held) return held.value.map((row) => mapPfpCard(row, true, kind));
   const sql = await getSql();
   const params: unknown[] = [source.id, source.categoryId];
   let fav = "false as is_favorite";
@@ -774,6 +801,10 @@ export async function fetchMatchingKindCards(
 ): Promise<WallpaperCard[]> {
   const sql = await getSql();
   const tags = [...new Set(source.tags.map((tag) => tag.trim().toLowerCase()).filter(Boolean))].slice(0, 16);
+  const held = await fromGuestCatalog(null, (catalog) =>
+    catalog.matchingKind({ id: source.id, categoryId: source.categoryId, tags }, kind, limit),
+  );
+  if (held) return held.value.map((row) => mapPfpCard(row, true, kind));
   const rows = await sql.query<CardRow & { shared_tags: number | string }>(
     `with tag_matches as (
        select wt.wallpaper_id, count(*)::int as shared_tags
@@ -852,6 +883,8 @@ export async function fetchCategories(): Promise<Category[]> {
     canonicalPath: r.canonical_path ?? null,
     robots: r.robots === "noindex" ? "noindex" : "index",
   });
+  const held = await fromGuestCatalog(null, (catalog) => catalog.categories());
+  if (held) return held.value.map(map);
   // An empty result is an answer, not a failure: only fall back to the reduced
   // column set when the first query actually throws (a column this deployment
   // has not migrated yet). The old shape ran both queries every time.
@@ -898,7 +931,8 @@ export async function fetchPfpCategories(kind: CatalogKind = "pfp"): Promise<Cat
   const sql = await getSql();
   const base = await fetchCategories();
   const only = kindOnlySql(kind);
-  const rows = await sql.query<{ id: string; cover_url: string | null }>(
+  const held = await fromGuestCatalog(null, (catalog) => catalog.kindCovers(kind));
+  const rows = held?.value ?? await sql.query<{ id: string; cover_url: string | null }>(
     `select c.id,
             (select a.path
              from wallpapers w
@@ -932,7 +966,8 @@ export async function fetchPfpCategories(kind: CatalogKind = "pfp"): Promise<Cat
  */
 export async function fetchCategoryStats(): Promise<CategoryStat[]> {
   const sql = await getSql();
-  const rows = await sql.query<{ category_id: string; wallpaper_count: number | string; recent_downloads: number | string }>(
+  const held = await fromGuestCatalog(null, (catalog) => catalog.categoryStats());
+  const rows = held?.value ?? await sql.query<{ category_id: string; wallpaper_count: number | string; recent_downloads: number | string }>(
     `select w.category_id,
             count(*)::int as wallpaper_count,
             coalesce(sum(rd.recent), 0)::int as recent_downloads
@@ -949,6 +984,8 @@ export async function fetchCategoryStats(): Promise<CategoryStat[]> {
 }
 
 export async function fetchFeaturedIds(slot: string): Promise<string[]> {
+  const held = await fromGuestCatalog(null, (catalog) => catalog.featured(slot));
+  if (held) return held.value;
   const sql = await getSql();
   const rows = await sql.query<{ wallpaper_id: string }>(
     `select wallpaper_id from featured_wallpapers
@@ -992,6 +1029,8 @@ export async function premiumEnabled(): Promise<boolean> {
 }
 
 export async function lookupWallpaperRef(key: string) {
+  const held = await fromGuestCatalog(null, (catalog) => catalog.ref(key, "wallpaper"));
+  if (held) return held.value;
   const sql = await getSql();
   const rows = await sql.query<{ id: string; slug: string | null; status: string }>(
     `select w.id, w.slug, w.status
@@ -1004,6 +1043,8 @@ export async function lookupWallpaperRef(key: string) {
 }
 
 export async function lookupPfpRef(key: string, kind: CatalogKind = "pfp") {
+  const held = await fromGuestCatalog(null, (catalog) => catalog.ref(key, kind));
+  if (held) return held.value;
   const sql = await getSql();
   const rows = await sql.query<{ id: string; slug: string | null; status: string }>(
     `select w.id, w.slug, w.status
@@ -1016,6 +1057,8 @@ export async function lookupPfpRef(key: string, kind: CatalogKind = "pfp") {
 }
 
 export async function fetchSeoRedirect(fromPath: string) {
+  const held = await fromGuestCatalog(null, (catalog) => catalog.redirect(fromPath));
+  if (held) return held.value;
   const sql = await getSql();
   try {
     const rows = await sql.query<{ to_path: string; status: number }>(
@@ -1100,7 +1143,11 @@ export async function fetchSitemapEntries(): Promise<{
        and ${WALLPAPER_ONLY}
      order by w.updated_at desc
      limit 5000`;
-  const wallpapers = await tryRows<PlateRow>("sitemap.wallpapers", () =>
+  const held = await fromGuestCatalog(null, (catalog) => ({
+    plates: catalog.sitemapRows("wallpaper"),
+    categories: catalog.sitemapCategories(MIN_INDEXABLE_CATEGORY_SIZE),
+  }));
+  const wallpapers: PlateRow[] = held ? held.value.plates : await tryRows<PlateRow>("sitemap.wallpapers", () =>
     sql.query<PlateRow>(
       `select w.id, w.slug, w.title, w.updated_at,
               (select a.path from wallpaper_assets a
@@ -1117,7 +1164,7 @@ export async function fetchSitemapEntries(): Promise<{
     wallpapers.length > 0
       ? wallpapers
       : await tryRows<PlateRow>("sitemap.wallpapers.basic", () => sql.query<PlateRow>(wallpaperSql));
-  const categories = await tryRows<{ slug: string }>("sitemap.categories", () =>
+  const categories = held ? held.value.categories : await tryRows<{ slug: string }>("sitemap.categories", () =>
     sql.query<{ slug: string }>(
       // Thin categories render "noindex, follow" (see seo-discovery.ts), so
       // listing them here would send Search Console contradictory signals.
@@ -1157,7 +1204,8 @@ export async function fetchPfpSitemapEntries(kind: CatalogKind = "pfp"): Promise
     preview_url: string | null;
     category_slug: string | null;
   };
-  const rows = await sql.query<Row>(
+  const held = await fromGuestCatalog(null, (catalog) => catalog.sitemapRows(kind));
+  const rows: Row[] = held?.value ?? await sql.query<Row>(
     `select w.id, w.slug, w.title, w.updated_at,
             (select c.slug from categories c where c.id = w.category_id) as category_slug,
             (select a.path from wallpaper_assets a
@@ -1233,7 +1281,8 @@ export async function loadPublicPlate(filename: string): Promise<{
   if (cached) plateRedirectCache.delete(filename);
 
   const sql = await getSql();
-  const rows = await sql.query<{ id: string; path: string | null }>(
+  const held = await fromGuestCatalog(null, (catalog) => catalog.plate(slug, kind));
+  const rows = held ? (held.value ? [held.value] : []) : await sql.query<{ id: string; path: string | null }>(
     `select w.id, a.path
      from wallpapers w
      left join wallpaper_assets a on a.wallpaper_id = w.id and a.kind = $2

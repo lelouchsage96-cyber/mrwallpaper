@@ -35,6 +35,7 @@ import {
   searchPfpCards,
 } from "./queries";
 import { withSpellingFallback } from "./search-v2";
+import { fromGuestCatalog } from "./guest-catalog-store";
 import { DEVICE_HUBS, PAGE_SIZE } from "@/lib/seo";
 import type {
   AdContext,
@@ -178,10 +179,7 @@ async function readFlags(): Promise<FeatureFlags> {
 }
 
 async function loadFlags(): Promise<FeatureFlags> {
-  const sql = await getSql();
-  const raw = (
-    await sql.query<{ value: unknown }>(`select value from app_settings where key = 'feature_flags' limit 1`)
-  )[0]?.value;
+  const raw = (await readSettings(["feature_flags"]))[0]?.value;
   const stored = parseJson<FeatureFlags>(raw, {
     creator_marketplace_enabled: false,
     premium_enabled: false,
@@ -195,6 +193,17 @@ async function loadFlags(): Promise<FeatureFlags> {
     premium_enabled: false,
     lifetime_purchase_enabled: false,
   };
+}
+
+/** Public settings, from the guest copy when it may answer. */
+async function readSettings(keys: string[]): Promise<Array<{ key: string; value: unknown }>> {
+  const held = await fromGuestCatalog(null, (catalog) => catalog.settings(keys));
+  if (held) return held.value;
+  const sql = await getSql();
+  return sql.query<{ key: string; value: unknown }>(
+    `select key, value from app_settings where key = any($1::text[])`,
+    [keys],
+  );
 }
 
 /**
@@ -426,8 +435,9 @@ export const getPhoneShelves = createServerFn({ method: "GET" })
 async function fetchMatchingSets(limit: number): Promise<MatchingSet[]> {
   const candidates = await fetchCardList(null, { order: "trending", limit: 12, device: "phone" });
   if (candidates.length === 0) return [];
+  const held = await fromGuestCatalog(null, (catalog) => catalog.tagNames(candidates.map((c) => c.id)));
   const sql = await getSql();
-  const tagRows = await sql.query<{ wallpaper_id: string; names: string[] }>(
+  const tagRows = held?.value ?? await sql.query<{ wallpaper_id: string; names: string[] }>(
     `select wt.wallpaper_id, array_agg(t.name) as names
      from wallpaper_tags wt join tags t on t.id = wt.tag_id
      where wt.wallpaper_id = any($1::text[])
@@ -472,7 +482,6 @@ export const getAppConfig = createServerFn({ method: "GET" })
     cachedPublicRead("app-config", SETTINGS_TTL_MS, async () => {
       // Premium is disabled, so this payload is fully public. Read all config in
       // one round-trip instead of waking Postgres for each individual setting.
-      const sql = await getSql();
       const keys = [
         "feature_flags",
         "maintenance_mode",
@@ -483,10 +492,7 @@ export const getAppConfig = createServerFn({ method: "GET" })
         "adsense_feed_slot",
         "adsense_anchor_slot",
       ];
-      const rows = await sql.query<{ key: string; value: unknown }>(
-        `select key, value from app_settings where key = any($1::text[])`,
-        [keys],
-      );
+      const rows = await readSettings(keys);
       const values = new Map(rows.map((row) => [row.key, row.value]));
       const flags = {
         ...parseJson<FeatureFlags>(values.get("feature_flags"), {
@@ -519,7 +525,8 @@ export const getExploreMeta = createServerFn({ method: "GET" })
   .middleware([publicServerFnCache(PUBLIC_EDGE_CACHE)])
   .handler(async (): Promise<ExploreMeta> => cachedPublicRead("explore-meta", PUBLIC_READ_TTL_MS, async () => {
   const categories = await fetchCategories();
-  const popularRows = await settle(
+  const held = await fromGuestCatalog(null, (catalog) => catalog.data.firstTags.map((name) => ({ name })));
+  const popularRows = held?.value ?? await settle(
     "explore.tags",
     getSql().then((sql) =>
       sql.query<{ name: string }>(
@@ -576,6 +583,8 @@ export const searchWallpapers = createServerFn({ method: "GET" })
 
 /** Most-used tags in a category (3+ uses), for the subject chips on its page. */
 async function fetchCategoryTopTags(categoryId: string): Promise<string[]> {
+  const held = await fromGuestCatalog(null, (catalog) => catalog.topTags(categoryId));
+  if (held) return held.value;
   try {
     const sql = await getSql();
     const rows = await sql.query<{ name: string }>(
@@ -975,6 +984,8 @@ export const getBannerSitemapData = createServerFn({ method: "GET" }).handler(as
 
 /** Approved banners (optionally in one category), for the "not enough yet" gate. */
 async function countKind(kind: "banner", categoryId?: string): Promise<number> {
+  const held = await fromGuestCatalog(null, (catalog) => catalog.count(kind, categoryId));
+  if (held) return held.value;
   const sql = await getSql();
   const rows = await sql.query<{ n: number }>(
     `select count(*)::int as n from wallpapers w
@@ -1128,19 +1139,15 @@ export const getAdContext = createServerFn({ method: "GET" })
     // Was eight sequential single-row reads. The payload has no per-user part,
     // so read the whole set in one go.
     const values = await cachedPublicRead("ad-context", SETTINGS_TTL_MS, async () => {
-      const sql = await getSql();
-      const rows = await sql.query<{ key: string; value: unknown }>(
-        `select key, value from app_settings where key = any($1::text[])`,
-        [[
-          "ads_enabled",
-          "ad_mediation",
-          "adsense_client",
-          "adsense_banner_slot",
-          "adsense_feed_slot",
-          "adsense_anchor_slot",
-          "ads_display_ecpm",
-        ]],
-      );
+      const rows = await readSettings([
+        "ads_enabled",
+        "ad_mediation",
+        "adsense_client",
+        "adsense_banner_slot",
+        "adsense_feed_slot",
+        "adsense_anchor_slot",
+        "ads_display_ecpm",
+      ]);
       return Object.fromEntries(rows.map((row) => [row.key, row.value] as const));
     });
     const read = <T,>(key: string, fallback: T): T => parseJson<T>(values[key], fallback);
