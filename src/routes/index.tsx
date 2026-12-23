@@ -26,6 +26,7 @@ import { LazyImage } from "@/components/lazy";
 import { CatalogSearchBox } from "@/components/catalog-search-box";
 import { rememberSearch } from "@/lib/recent-searches";
 import { MwLockup } from "@/components/mw-mark";
+import { HolidayBanner, HolidayShelf } from "@/components/holiday";
 import { ColourRow } from "@/components/colour-row";
 import { brand, HOME_PATH } from "@/lib/brand";
 import { categoryPreview } from "@/lib/media";
@@ -220,6 +221,8 @@ function HomePage() {
         </div>
       </header>
 
+      <HolidayBanner show={Boolean(data.holiday)} className="mt-5" />
+
       <section className="mt-6 grid gap-6 sm:mt-8 sm:gap-8 lg:mt-10 lg:grid-cols-2 lg:items-center lg:gap-10">
         {/* min-w-0: a grid item won't shrink below its content's minimum width, and the
             search box made this column wider than a phone screen. */}
@@ -324,6 +327,8 @@ function HomePage() {
       ) : null}
 
       <ColourRow className="mt-5" hrefFor={(colour) => `/wallpapers?q=${encodeURIComponent(colour.query)}`} />
+
+      <HolidayShelf cards={data.holiday} className="mt-10" />
 
       {recent.length > 0 ? (
         <section className="mt-12" aria-labelledby="continue-browsing-title">

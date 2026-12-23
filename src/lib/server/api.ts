@@ -8,6 +8,7 @@ import { isPublicCatalogDocumentRequest, optionalAuthMiddleware } from "./option
 import { publicServerFnCache } from "./public-cache";
 import { PUBLIC_EDGE_CACHE, SETTINGS_EDGE_CACHE } from "@/lib/cache-headers";
 import { mergeMediation } from "@/lib/ads";
+import { holidayLook } from "@/lib/holiday";
 import { downloadExt, resolveOriginal, resolveThumb } from "@/lib/media";
 import { buildRelatedSections, relatedCategoriesFrom } from "@/lib/related-sections";
 import {
@@ -44,6 +45,7 @@ import type {
   DownloadRequestResult,
   ExploreMeta,
   FeatureFlags,
+  HolidayCards,
   HomePayload,
   MatchingSet,
   PhoneShelves,
@@ -230,6 +232,27 @@ async function ensureNotifications(userId: string) {
   }
 }
 
+/**
+ * Christmas and New Year wallpapers for the home, found by title and tags.
+ * Both lists travel together so the page can switch looks by itself. The ones
+ * already among the newest go last, since "Fresh" shows them right below.
+ * Undefined once the holidays are over, which also stops the two reads.
+ */
+async function fetchHolidayCards(newest: WallpaperCard[]): Promise<HolidayCards | undefined> {
+  if (!holidayLook()) return undefined;
+  const none: WallpaperCard[] = [];
+  const [christmas, newYear] = await cachedPublicRead("holiday-cards", PUBLIC_READ_TTL_MS, () =>
+    Promise.all([
+      settle("holiday:christmas", fetchCardList(null, { order: "fresh", limit: 24, device: "phone", search: "christmas" }), none),
+      settle("holiday:new-year", fetchCardList(null, { order: "fresh", limit: 12, device: "phone", search: "new year" }), none),
+    ]),
+  );
+  const isNewest = new Set(newest.map((card) => card.id));
+  const olderFirst = (cards: WallpaperCard[]) =>
+    [...cards.filter((card) => !isNewest.has(card.id)), ...cards.filter((card) => isNewest.has(card.id))].slice(0, 12);
+  return { christmas: olderFirst(christmas), newYear: olderFirst(newYear) };
+}
+
 export const getHomeFeed = createServerFn({ method: "GET" })
   .middleware([optionalAuthMiddleware])
   .validator(z.object({ tasteIds: z.array(z.string()).optional() }).optional())
@@ -271,7 +294,7 @@ export const getHomeFeed = createServerFn({ method: "GET" })
         console.error("[home] taste", err);
       }
     }
-    const [editors, recommended] = await Promise.all([
+    const [editors, recommended, holiday] = await Promise.all([
       settle("editorCards", fetchCardsByIds(editorIds, userId), none),
       tasteIds.length >= 3
         ? settle(
@@ -280,6 +303,7 @@ export const getHomeFeed = createServerFn({ method: "GET" })
             none,
           )
         : Promise.resolve(none),
+      settle("holiday", fetchHolidayCards(freshRaw), undefined),
     ]);
 
     const recommendationSeed = [
@@ -347,6 +371,7 @@ export const getHomeFeed = createServerFn({ method: "GET" })
       hasTaste,
       notificationsOn,
       marketplaceOn: marketOn,
+      holiday,
     };
     };
     return context.userId ? run() : cachedPublicRead(`home:${JSON.stringify(data ?? {})}`, PUBLIC_READ_TTL_MS, run);

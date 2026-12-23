@@ -19,6 +19,7 @@ import { pageHead } from "@/lib/seo";
 import { discoveryCategoryOrder } from "@/lib/seo-discovery";
 import { readRecentlyViewed } from "@/lib/recently-viewed";
 import { cn } from "@/lib/utils";
+import { HolidayBanner, HolidayShelf } from "@/components/holiday";
 import { MakerPromoTile } from "@/components/maker-promo";
 import { MwLockup } from "@/components/mw-mark";
 import { FilterChipGrid, HomeShelves, ShortcutRow, useNewTags } from "@/components/phone-home";
@@ -153,7 +154,11 @@ function HomePage() {
 
       <MobileSearchOverlay open={searchOpen} onOpenChange={setSearchOpen} />
 
+      <HolidayBanner show={Boolean(data?.holiday)} className="mb-6" />
+
       <ShortcutRow />
+
+      <HolidayShelf cards={data?.holiday} className="mb-8" />
 
       {!data ? (
         <div className="space-y-8"><Skeleton className="aspect-[4/5] w-full rounded-[24px] lg:hidden" /><WallpaperGridSkeleton /></div>

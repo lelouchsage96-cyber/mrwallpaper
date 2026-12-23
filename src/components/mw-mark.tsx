@@ -128,6 +128,39 @@ export function MwMark({ className, decorative = false }: { className?: string; 
   );
 }
 
+/**
+ * The holiday touch on the wordmark: a Santa hat on the "m" at Christmas, a
+ * small gold firework over the last letter at New Year. Hidden the rest of the
+ * time by `data-holiday` (see styles.css and src/lib/holiday.ts).
+ */
+function HolidayTouch({ uid }: { uid: string }) {
+  const rays = Array.from({ length: 10 }, (_, i) => {
+    const angle = (i / 10) * Math.PI * 2;
+    const reach = i % 2 ? 15 : 22;
+    const at = (k: number) => `${(Math.cos(angle) * reach * k).toFixed(1)} ${(Math.sin(angle) * reach * k).toFixed(1)}`;
+    return `M${at(0.4)}L${at(1)}`;
+  }).join("");
+  return (
+    <>
+      <g className="mw-holiday-christmas" transform="rotate(-13 26 -50)">
+        <defs>
+          <linearGradient id={`mw-hat-${uid}`} x1="0" y1="-96" x2="0" y2="-52" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="#ff5a5f" />
+            <stop offset="1" stopColor="#c4182f" />
+          </linearGradient>
+        </defs>
+        <path d="M2 -53C5 -76 20 -97 41 -96C58 -95 68 -84 70 -68C63 -75 56 -76 51 -73C52 -66 52 -59 51 -53Z" fill={`url(#mw-hat-${uid})`} />
+        <rect x="-4" y="-60" width="61" height="15" rx="7.5" className="mw-hat-fur" />
+        <circle cx="70" cy="-63" r="9" className="mw-hat-fur" />
+      </g>
+      <g className="mw-holiday-newyear" transform="translate(566 -66)" stroke="#ffcf6b" strokeWidth="3.4" strokeLinecap="round">
+        <path d={rays} />
+        <path d="M-34 -10h.1M27 20h.1M-26 14h.1" strokeWidth="5" stroke="#c4b5fd" />
+      </g>
+    </>
+  );
+}
+
 /** "mrwallpaper" in the Glow lettering. Screen readers hear the plain name. */
 export function MwWordmark({ className }: { className?: string }) {
   const uid = useUid();
@@ -143,6 +176,7 @@ export function MwWordmark({ className }: { className?: string }) {
       aria-label={brand.name}
     >
       <GlowLetters g={WORD} uid={uid} />
+      <HolidayTouch uid={uid} />
     </svg>
   );
 }

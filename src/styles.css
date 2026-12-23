@@ -198,6 +198,27 @@ html.light .mw-glow-aura { opacity: 0.45; }
   text-shadow: 0 0 10px rgb(167 139 250 / 0.8);
 }
 
+/* Holiday looks. The page head sets data-holiday from the date before first
+   paint (src/lib/holiday.ts); anything not in season is not drawn at all. */
+html:not([data-holiday="christmas"]) .mw-holiday-christmas,
+html:not([data-holiday="newyear"]) .mw-holiday-newyear {
+  display: none;
+}
+.mw-holiday-card-christmas {
+  background-image: linear-gradient(105deg, #7d1730 0%, #511440 48%, #251247 100%);
+}
+.mw-holiday-card-newyear {
+  background-image: linear-gradient(105deg, #35177a 0%, #1b0f4a 52%, #0c0a22 100%);
+}
+.mw-holiday-year {
+  font-family: var(--font-display);
+  font-size: 30px;
+  letter-spacing: -0.02em;
+  fill: #ffe6b0;
+}
+.mw-hat-fur { fill: #ffffff; }
+html.light .mw-hat-fur { stroke: #d9cff2; stroke-width: 2; }
+
 /* A soft violet aurora behind the homepage hero. Decorative only. */
 .mw-aurora {
   pointer-events: none;

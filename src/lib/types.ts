@@ -107,6 +107,12 @@ export type AdContext = {
   networks: AdNetworkConfig[];
 };
 
+/** Holiday shelves for the home page. Absent once the holidays are over. */
+export type HolidayCards = {
+  christmas: WallpaperCard[];
+  newYear: WallpaperCard[];
+};
+
 export type HomePayload = {
   wotd: WallpaperCard | null;
   trending: WallpaperCard[];
@@ -127,6 +133,7 @@ export type HomePayload = {
   hasTaste: boolean;
   notificationsOn: boolean;
   marketplaceOn: boolean;
+  holiday?: HolidayCards;
 };
 
 export type FavoriteItem = WallpaperCard & {

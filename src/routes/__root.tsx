@@ -4,6 +4,7 @@ import { NavigationProgress } from "@/components/navigation-progress";
 import { AnalyticsRouteTracker } from "@/lib/analytics";
 import { AuthProvider } from "@/lib/auth/provider";
 import { ActionToastViewport } from "@/components/action-toast";
+import { HolidayClock, HolidayPreviewSwitch } from "@/components/holiday";
 import { NotFoundPage } from "@/components/not-found-page";
 import { ThemeProvider } from "@/components/theme-provider";
 import { BOOT_SCRIPT } from "@/lib/boot-script";
@@ -106,7 +107,7 @@ function RootDocument() {
     <html lang="en" className="dark antialiased" suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: PWA_BOOT_SCRIPT }} /><script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} /><HeadContent /></head>
       <body className="min-h-dvh bg-bg text-fg">
-        <AuthProvider><ThemeProvider><AnalyticsRouteTracker /><NavigationProgress /><Outlet /><ActionToastViewport /><AppUpdatePrompt /></ThemeProvider></AuthProvider>
+        <AuthProvider><ThemeProvider><AnalyticsRouteTracker /><NavigationProgress /><Outlet /><ActionToastViewport /><AppUpdatePrompt /><HolidayClock />{__HOLIDAY_PREVIEW__ ? <HolidayPreviewSwitch /> : null}</ThemeProvider></AuthProvider>
         <Scripts />
       </body>
     </html>

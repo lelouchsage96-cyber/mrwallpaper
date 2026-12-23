@@ -146,6 +146,11 @@ export default defineConfig(({ command, isPreview }) => ({
         process.env.APP_BUILD_ID ||
         "dev",
     ),
+    // Test copies (any branch but the live one) carry a switch that shows each
+    // holiday look on demand. The live build leaves it out completely.
+    __HOLIDAY_PREVIEW__: JSON.stringify(
+      Boolean(process.env.WORKERS_CI_BRANCH) && process.env.WORKERS_CI_BRANCH !== "cloudflare",
+    ),
     // Which host serves the site: picks its image resizer and analytics.
     __DEPLOY_TARGET__: JSON.stringify(
       process.env.NITRO_PRESET === "cloudflare_module"
