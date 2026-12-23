@@ -129,7 +129,8 @@ function ChristmasScene() {
         </defs>
         <circle cx="106" cy="36" r="9" fill="#fff4d6" opacity="0.92" />
         <circle cx="106" cy="36" r="16" fill="#fff4d6" opacity="0.1" />
-        <g fill="#fff" opacity="0.7">
+        {/* These stay put, for phones set to reduce motion. */}
+        <g className="mw-snow-still" fill="#fff" opacity="0.7">
           <circle cx="24" cy="40" r="1.3" />
           <circle cx="48" cy="26" r="1" />
           <circle cx="66" cy="52" r="1.4" />
@@ -156,6 +157,10 @@ function ChristmasScene() {
         </defs>
         <rect width="100%" height="20" fill={`url(#${id})`} />
       </svg>
+      <span className="mw-snowfall" aria-hidden="true">
+        <span className="mw-snow-far" />
+        <span className="mw-snow-near" />
+      </span>
     </>
   );
 }

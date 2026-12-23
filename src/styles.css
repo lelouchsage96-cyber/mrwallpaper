@@ -208,6 +208,77 @@ html[data-holiday="christmas"] .mw-not-christmas {
 .mw-holiday-card-christmas {
   background-image: linear-gradient(105deg, #7d1730 0%, #511440 48%, #251247 100%);
 }
+/* Falling snow in the Christmas banner. Each layer is one repeating tile that
+   slides down by exactly its own height, so it loops without a jump. Only
+   transform and translate move, which the phone does without redrawing.
+   It is fainter behind the words. */
+.mw-snowfall {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.4) 45%, #000 62%);
+  mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.4) 45%, #000 62%);
+}
+.mw-snow-far,
+.mw-snow-near {
+  position: absolute;
+  inset: calc(var(--fall) * -1) -8px 0;
+  background-size: var(--tile) var(--fall);
+  animation:
+    mw-snow-fall var(--pace) linear infinite,
+    mw-snow-sway 5s ease-in-out infinite alternate;
+}
+.mw-snow-far {
+  --tile: 130px;
+  --fall: 120px;
+  --pace: 15s;
+  opacity: 0.55;
+  background-image:
+    radial-gradient(circle at 14px 18px, #fff 0.6px, transparent 1.1px),
+    radial-gradient(circle at 58px 44px, #fff 0.7px, transparent 1.2px),
+    radial-gradient(circle at 101px 9px, #fff 0.6px, transparent 1.1px),
+    radial-gradient(circle at 33px 82px, #fff 0.7px, transparent 1.2px),
+    radial-gradient(circle at 84px 101px, #fff 0.6px, transparent 1.1px),
+    radial-gradient(circle at 118px 66px, #fff 0.7px, transparent 1.2px);
+}
+.mw-snow-near {
+  --tile: 170px;
+  --fall: 140px;
+  --pace: 10s;
+  opacity: 0.8;
+  animation-delay: 0s, -2.5s;
+  background-image:
+    radial-gradient(circle at 26px 30px, #fff 1.1px, transparent 1.8px),
+    radial-gradient(circle at 92px 71px, #fff 1.3px, transparent 2px),
+    radial-gradient(circle at 147px 17px, #fff 1px, transparent 1.7px),
+    radial-gradient(circle at 60px 119px, #fff 1.2px, transparent 1.9px),
+    radial-gradient(circle at 131px 104px, #fff 1px, transparent 1.7px);
+}
+.mw-snow-still {
+  display: none;
+}
+@keyframes mw-snow-fall {
+  to {
+    transform: translate3d(0, var(--fall), 0);
+  }
+}
+@keyframes mw-snow-sway {
+  from {
+    translate: -4px 0;
+  }
+  to {
+    translate: 4px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mw-snowfall {
+    display: none;
+  }
+  .mw-snow-still {
+    display: inline;
+  }
+}
 .mw-holiday-card-newyear {
   background-image: linear-gradient(105deg, #35177a 0%, #1b0f4a 52%, #0c0a22 100%);
 }
