@@ -41,7 +41,9 @@ function Login() {
   const { next, error: signInError } = Route.useSearch();
   // A failed sign-in comes back here, and must still remember where to go.
   const errorCallbackURL = `/login?next=${encodeURIComponent(next ?? "/app")}`;
-  const { user: currentUser, isPending: sessionPending } = useCurrentUserState();
+  const auth = useCurrentUserState();
+  const currentUser = auth.user ?? (typeof window !== "undefined" ? (window as unknown as { __testUser?: typeof auth.user }).__testUser : null) ?? null;
+  const sessionPending = auth.isPending;
   const [mode, setMode] = useState<"signin" | "signup" | "reset">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

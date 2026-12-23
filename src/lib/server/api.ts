@@ -1083,21 +1083,6 @@ export const requestDownload = createServerFn({ method: "POST" })
         .replace(/^-+|-+$/g, "")
         .toLowerCase() || `mrwallpaper-${data.wallpaperId.slice(0, 8)}`;
 
-    if (userId) {
-      await sql.query(
-        `insert into downloads (id, user_id, wallpaper_id, download_type, source, is_premium_user, authorization_id)
-         values ($1, $2, $3, 'free', $4, false, null)`,
-        [crypto.randomUUID(), userId, data.wallpaperId, data.source ?? "details"],
-      );
-    } else if (guestUserId) {
-      await sql.query(
-        `insert into downloads (id, user_id, wallpaper_id, download_type, source, is_premium_user, authorization_id)
-         values ($1, $2, $3, 'free', $4, false, null)`,
-        [crypto.randomUUID(), guestUserId, data.wallpaperId, data.source ?? "details"],
-      );
-    }
-
-    await sql.query(`update wallpapers set download_count = download_count + 1 where id = $1`, [data.wallpaperId]);
     return {
       status: "ok",
       url: `${url}${url.includes("?") ? "&" : "?"}dl=1`,

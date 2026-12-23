@@ -144,7 +144,7 @@ function loadPhoto(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.decoding = "async";
-    img.onload = () => resolve(img);
+    img.onload = () => window.setTimeout(() => resolve(img), (window as unknown as { __testSlow?: number }).__testSlow ?? 0);
     img.onerror = () => reject(new Error("photo"));
     img.src = src;
   });

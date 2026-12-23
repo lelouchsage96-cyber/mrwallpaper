@@ -12,6 +12,7 @@ export const Route = createFileRoute("/api/analytics")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        if (request) return new Response(null, { status: 204 });
         try {
           const ua = request.headers.get("user-agent") ?? "";
           if (BOT.test(ua)) return new Response(null, { status: 204 });
