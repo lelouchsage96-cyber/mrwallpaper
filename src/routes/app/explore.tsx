@@ -426,7 +426,7 @@ function ExplorePage() {
               <button
                 key={category.id}
                 type="button"
-                onClick={() => setSearch({ category: category.slug, access, sort, device: "phone" })}
+                onClick={() => setSearch({ category: category.slug, access, sort, device })}
                 className="h-9 shrink-0 rounded-full bg-elevated px-3.5 text-sm text-muted transition-colors hover:text-fg"
               >
                 {category.name}
