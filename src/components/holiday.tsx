@@ -221,7 +221,7 @@ function Shelf({
   if (items.length < MIN_SHELF) return null;
   return (
     <section aria-label={title} className={cn(`mw-holiday-${look}`, className)}>
-      <div className="mb-3 flex items-end justify-between gap-3">
+      <div className="mb-2 flex items-center justify-between gap-3">
         <h2 className="font-display text-xl text-fg md:text-2xl">{title}</h2>
         <SoftLink
           href={href}
