@@ -210,12 +210,6 @@ html:not([data-holiday="newyear"]) .mw-holiday-newyear {
 .mw-holiday-card-newyear {
   background-image: linear-gradient(105deg, #35177a 0%, #1b0f4a 52%, #0c0a22 100%);
 }
-.mw-holiday-year {
-  font-family: var(--font-display);
-  font-size: 30px;
-  letter-spacing: -0.02em;
-  fill: #ffe6b0;
-}
 .mw-hat-fur { fill: #ffffff; }
 html.light .mw-hat-fur { stroke: #d9cff2; stroke-width: 2; }
 

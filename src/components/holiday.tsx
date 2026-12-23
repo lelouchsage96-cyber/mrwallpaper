@@ -98,23 +98,22 @@ function ChristmasScene() {
   return (
     <>
       <svg className="absolute inset-y-0 right-0 h-full w-auto" viewBox="0 0 200 96" aria-hidden="true">
-        <circle cx="152" cy="34" r="12" fill="#fff4d6" opacity="0.92" />
-        <circle cx="152" cy="34" r="21" fill="#fff4d6" opacity="0.1" />
+        <circle cx="106" cy="36" r="9" fill="#fff4d6" opacity="0.92" />
+        <circle cx="106" cy="36" r="16" fill="#fff4d6" opacity="0.1" />
         <g fill="#fff" opacity="0.7">
           <circle cx="24" cy="40" r="1.3" />
           <circle cx="48" cy="26" r="1" />
           <circle cx="66" cy="52" r="1.4" />
-          <circle cx="92" cy="34" r="1.1" />
-          <circle cx="118" cy="50" r="1.4" />
-          <circle cx="132" cy="22" r="0.9" />
+          <circle cx="158" cy="44" r="1.2" />
+          <circle cx="112" cy="62" r="1.2" />
           <circle cx="182" cy="26" r="1.2" />
           <circle cx="40" cy="62" r="1" />
         </g>
-        <path d="M0 96V88C34 74 66 82 98 78C136 73 164 70 200 76V96Z" fill="#c9bdf0" opacity="0.35" />
+        <path d="M8 96C40 80 68 82 98 78C136 73 164 70 200 76V96Z" fill="#c9bdf0" opacity="0.35" />
         <Pine x={86} y={36} s={0.86} />
         <Pine x={178} y={30} s={0.98} />
         <Pine x={132} y={24} s={1.12} />
-        <path d="M0 96V92C46 80 74 90 112 85C150 80 176 82 200 86V96Z" fill="#f3efff" />
+        <path d="M-10 96C34 90 74 90 112 85C150 80 176 82 200 86V96Z" fill="#f3efff" />
       </svg>
       <svg className="absolute inset-x-0 top-0 h-5 w-full" aria-hidden="true">
         <defs>
@@ -153,21 +152,20 @@ function Pine({ x, y, s }: { x: number; y: number; s: number }) {
   );
 }
 
-/** Gold and violet fireworks over a midnight sky, with the year. */
+/** Gold, violet and pink fireworks over a midnight sky. */
 function NewYearScene() {
   return (
     <svg className="absolute inset-y-0 right-0 h-full w-auto" viewBox="0 0 200 96" aria-hidden="true">
-      <Burst x={150} y={36} r={30} c="#ffd98a" n={16} />
-      <Burst x={88} y={26} r={17} c="#c4b5fd" n={12} />
-      <Burst x={186} y={72} r={15} c="#ff9fb8" n={12} />
+      <Burst x={136} y={50} r={34} c="#ffd98a" n={16} />
+      <Burst x={76} y={30} r={16} c="#c4b5fd" n={12} />
+      <Burst x={184} y={26} r={13} c="#ff9fb8" n={12} />
       <g fill="#fff" opacity="0.7">
-        <circle cx="30" cy="22" r="1" />
-        <circle cx="56" cy="58" r="1.2" />
-        <circle cx="112" cy="14" r="1" />
-        <circle cx="118" cy="56" r="0.9" />
-        <circle cx="192" cy="16" r="1.1" />
+        <circle cx="34" cy="24" r="1" />
+        <circle cx="54" cy="62" r="1.2" />
+        <circle cx="100" cy="14" r="1" />
+        <circle cx="84" cy="76" r="0.9" />
+        <circle cx="182" cy="66" r="1.1" />
       </g>
-      <text x="150" y="82" textAnchor="middle" className="mw-holiday-year">2027</text>
     </svg>
   );
 }
