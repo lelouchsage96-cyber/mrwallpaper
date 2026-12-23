@@ -240,7 +240,10 @@ html[data-holiday="christmas"] .mw-not-christmas {
     radial-gradient(circle at 101px 9px, #fff 0.6px, transparent 1.1px),
     radial-gradient(circle at 33px 82px, #fff 0.7px, transparent 1.2px),
     radial-gradient(circle at 84px 101px, #fff 0.6px, transparent 1.1px),
-    radial-gradient(circle at 118px 66px, #fff 0.7px, transparent 1.2px);
+    radial-gradient(circle at 118px 66px, #fff 0.7px, transparent 1.2px),
+    radial-gradient(circle at 78px 25px, #fff 0.8px, transparent 1.3px),
+    radial-gradient(circle at 9px 58px, #fff 0.7px, transparent 1.2px),
+    radial-gradient(circle at 62px 74px, #fff 0.6px, transparent 1.1px);
 }
 .mw-snow-near {
   --tile: 170px;
@@ -253,7 +256,9 @@ html[data-holiday="christmas"] .mw-not-christmas {
     radial-gradient(circle at 92px 71px, #fff 1.3px, transparent 2px),
     radial-gradient(circle at 147px 17px, #fff 1px, transparent 1.7px),
     radial-gradient(circle at 60px 119px, #fff 1.2px, transparent 1.9px),
-    radial-gradient(circle at 131px 104px, #fff 1px, transparent 1.7px);
+    radial-gradient(circle at 131px 104px, #fff 1px, transparent 1.7px),
+    radial-gradient(circle at 71px 12px, #fff 1px, transparent 1.7px),
+    radial-gradient(circle at 13px 88px, #fff 1.2px, transparent 1.9px);
 }
 .mw-snow-still {
   display: none;
