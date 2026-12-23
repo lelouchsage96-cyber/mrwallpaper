@@ -20,6 +20,7 @@ import { Route as FaqRouteImport } from './routes/faq'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as OpsRouteImport } from './routes/ops'
+import { Route as RequestRouteImport } from './routes/request'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -61,6 +62,7 @@ import { Route as OpsBulkUploadRouteImport } from './routes/ops/bulk-upload'
 import { Route as OpsCreatorsRouteImport } from './routes/ops/creators'
 import { Route as OpsImportR2RouteImport } from './routes/ops/import-r2'
 import { Route as OpsReportsRouteImport } from './routes/ops/reports'
+import { Route as OpsRequestsRouteImport } from './routes/ops/requests'
 import { Route as OpsSettingsRouteImport } from './routes/ops/settings'
 import { Route as OpsUploadRouteImport } from './routes/ops/upload'
 import { Route as OpsUsersRouteImport } from './routes/ops/users'
@@ -132,6 +134,11 @@ const OnboardingRoute = OnboardingRouteImport.update({
 const OpsRoute = OpsRouteImport.update({
   id: '/ops',
   path: '/ops',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RequestRoute = RequestRouteImport.update({
+  id: '/request',
+  path: '/request',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -339,6 +346,11 @@ const OpsReportsRoute = OpsReportsRouteImport.update({
   path: '/reports',
   getParentRoute: () => OpsRoute,
 } as any)
+const OpsRequestsRoute = OpsRequestsRouteImport.update({
+  id: '/requests',
+  path: '/requests',
+  getParentRoute: () => OpsRoute,
+} as any)
 const OpsSettingsRoute = OpsSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -437,6 +449,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/ops': typeof OpsRouteWithChildren
+  '/request': typeof RequestRoute
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/settings': typeof SettingsRoute
@@ -474,6 +487,7 @@ export interface FileRoutesByFullPath {
   '/ops/creators': typeof OpsCreatorsRoute
   '/ops/import-r2': typeof OpsImportR2Route
   '/ops/reports': typeof OpsReportsRoute
+  '/ops/requests': typeof OpsRequestsRoute
   '/ops/settings': typeof OpsSettingsRoute
   '/ops/upload': typeof OpsUploadRoute
   '/ops/users': typeof OpsUsersRoute
@@ -506,6 +520,7 @@ export interface FileRoutesByTo {
   '/faq': typeof FaqRoute
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
+  '/request': typeof RequestRoute
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/settings': typeof SettingsRoute
@@ -543,6 +558,7 @@ export interface FileRoutesByTo {
   '/ops/creators': typeof OpsCreatorsRoute
   '/ops/import-r2': typeof OpsImportR2Route
   '/ops/reports': typeof OpsReportsRoute
+  '/ops/requests': typeof OpsRequestsRoute
   '/ops/settings': typeof OpsSettingsRoute
   '/ops/upload': typeof OpsUploadRoute
   '/ops/users': typeof OpsUsersRoute
@@ -578,6 +594,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/ops': typeof OpsRouteWithChildren
+  '/request': typeof RequestRoute
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/settings': typeof SettingsRoute
@@ -615,6 +632,7 @@ export interface FileRoutesById {
   '/ops/creators': typeof OpsCreatorsRoute
   '/ops/import-r2': typeof OpsImportR2Route
   '/ops/reports': typeof OpsReportsRoute
+  '/ops/requests': typeof OpsRequestsRoute
   '/ops/settings': typeof OpsSettingsRoute
   '/ops/upload': typeof OpsUploadRoute
   '/ops/users': typeof OpsUsersRoute
@@ -651,6 +669,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/onboarding'
     | '/ops'
+    | '/request'
     | '/reset-password'
     | '/robots.txt'
     | '/settings'
@@ -688,6 +707,7 @@ export interface FileRouteTypes {
     | '/ops/creators'
     | '/ops/import-r2'
     | '/ops/reports'
+    | '/ops/requests'
     | '/ops/settings'
     | '/ops/upload'
     | '/ops/users'
@@ -720,6 +740,7 @@ export interface FileRouteTypes {
     | '/faq'
     | '/login'
     | '/onboarding'
+    | '/request'
     | '/reset-password'
     | '/robots.txt'
     | '/settings'
@@ -757,6 +778,7 @@ export interface FileRouteTypes {
     | '/ops/creators'
     | '/ops/import-r2'
     | '/ops/reports'
+    | '/ops/requests'
     | '/ops/settings'
     | '/ops/upload'
     | '/ops/users'
@@ -791,6 +813,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/onboarding'
     | '/ops'
+    | '/request'
     | '/reset-password'
     | '/robots.txt'
     | '/settings'
@@ -828,6 +851,7 @@ export interface FileRouteTypes {
     | '/ops/creators'
     | '/ops/import-r2'
     | '/ops/reports'
+    | '/ops/requests'
     | '/ops/settings'
     | '/ops/upload'
     | '/ops/users'
@@ -863,6 +887,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   OnboardingRoute: typeof OnboardingRoute
   OpsRoute: typeof OpsRouteWithChildren
+  RequestRoute: typeof RequestRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SettingsRoute: typeof SettingsRoute
@@ -972,6 +997,13 @@ declare module '@tanstack/react-router' {
       path: '/ops'
       fullPath: '/ops'
       preLoaderRoute: typeof OpsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/request': {
+      id: '/request'
+      path: '/request'
+      fullPath: '/request'
+      preLoaderRoute: typeof RequestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -1261,6 +1293,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OpsReportsRouteImport
       parentRoute: typeof OpsRoute
     }
+    '/ops/requests': {
+      id: '/ops/requests'
+      path: '/requests'
+      fullPath: '/ops/requests'
+      preLoaderRoute: typeof OpsRequestsRouteImport
+      parentRoute: typeof OpsRoute
+    }
     '/ops/settings': {
       id: '/ops/settings'
       path: '/settings'
@@ -1429,6 +1468,7 @@ interface OpsRouteChildren {
   OpsCreatorsRoute: typeof OpsCreatorsRoute
   OpsImportR2Route: typeof OpsImportR2Route
   OpsReportsRoute: typeof OpsReportsRoute
+  OpsRequestsRoute: typeof OpsRequestsRoute
   OpsSettingsRoute: typeof OpsSettingsRoute
   OpsUploadRoute: typeof OpsUploadRoute
   OpsUsersRoute: typeof OpsUsersRoute
@@ -1443,6 +1483,7 @@ const OpsRouteChildren: OpsRouteChildren = {
   OpsCreatorsRoute: OpsCreatorsRoute,
   OpsImportR2Route: OpsImportR2Route,
   OpsReportsRoute: OpsReportsRoute,
+  OpsRequestsRoute: OpsRequestsRoute,
   OpsSettingsRoute: OpsSettingsRoute,
   OpsUploadRoute: OpsUploadRoute,
   OpsUsersRoute: OpsUsersRoute,
@@ -1476,6 +1517,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   OnboardingRoute: OnboardingRoute,
   OpsRoute: OpsRouteWithChildren,
+  RequestRoute: RequestRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SettingsRoute: SettingsRoute,
