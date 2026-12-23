@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HOLIDAY_BOOT, holidayLook, nextHolidayChange } from "./holiday.ts";
+import { HOLIDAY_BOOT, holidayLook, isChristmasItem, nextHolidayChange, ringNeighbors } from "./holiday.ts";
 
 const at = (iso: string) => Date.parse(iso);
 const MOMENTS: Array<[string, string, string | null]> = [
@@ -35,4 +35,27 @@ test("the script in the page picks the same look as the code", () => {
 
 test("a build without the preview switch has no trace of it", () => {
   assert.ok(!HOLIDAY_BOOT.includes("sessionStorage"));
+});
+
+test("Christmas items are found by title or tag", () => {
+  assert.ok(isChristmasItem({ title: "Tom and Jerry Christmas Tree", tags: [] }));
+  assert.ok(isChristmasItem({ title: "Santa Hat Cartoon on Red", tags: ["Red Christmas phone wallpaper"] }));
+  assert.ok(!isChristmasItem({ title: "Mount Fuji Reflected in a Lake", tags: ["snow capped mountain"] }));
+});
+
+test("swiping visits every Christmas wallpaper once, then starts again", () => {
+  const items = ["a", "b", "c", "d"].map((id) => ({ id }));
+  const seen: string[] = [];
+  let id = "a";
+  for (let i = 0; i < items.length; i += 1) {
+    seen.push(id);
+    const next = ringNeighbors(items, id)!.next.id;
+    assert.equal(ringNeighbors(items, next)!.previous.id, id);
+    id = next;
+  }
+  assert.deepEqual(seen, ["a", "b", "c", "d"]);
+  assert.equal(id, "a");
+  // A tablet wallpaper is not in the phone list, but still leads into it.
+  assert.equal(ringNeighbors(items, "tablet")!.next.id, "a");
+  assert.equal(ringNeighbors([{ id: "a" }], "a"), null);
 });

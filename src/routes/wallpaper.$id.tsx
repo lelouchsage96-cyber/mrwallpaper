@@ -12,6 +12,7 @@ import { MakerPromoCard } from "@/components/maker-promo";
 import { makerModeFor } from "@/lib/wallpaper-maker";
 import { DownloadSheet } from "@/components/download-sheet";
 import { DownloadSizeList, DownloadSizePicker } from "@/components/download-sizes";
+import { useHolidayLook } from "@/components/holiday";
 import { EmptyState } from "@/components/empty-state";
 import { SaveToBoardButton } from "@/components/save-to-board";
 import { Button } from "@/components/ui/button";
@@ -125,6 +126,8 @@ type DetailPayload = {
   relatedWallpapers?: WallpaperCard[];
   relatedCategories?: Array<{ name: string; slug: string }>;
   neighbors?: { previous: WallpaperCard | null; next: WallpaperCard | null };
+  /** Set on Christmas wallpapers during the season; used while that look is on. */
+  christmasNeighbors?: { previous: WallpaperCard; next: WallpaperCard } | null;
   look?: { pfps: WallpaperCard[]; banners: WallpaperCard[] };
 };
 
@@ -187,7 +190,8 @@ function DetailsPage() {
   const [frame, setFrame] = useState<"auto" | "tablet" | "laptop">("auto");
 
   const router = useRouter();
-  const neighbors = initial.neighbors ?? { previous: null, next: null };
+  const christmas = useHolidayLook() === "christmas" ? (initial.christmasNeighbors ?? null) : null;
+  const neighbors = christmas ?? initial.neighbors ?? { previous: null, next: null };
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
   function goToNeighbor(card: WallpaperCard | null) {
@@ -332,6 +336,7 @@ function DetailsPage() {
   }
 
   if (!wallpaper) return <EmptyState title={t.errors.notFound} />;
+  const browseName = christmas ? "Christmas wallpapers" : wallpaper.categoryName;
 
   const sizes = downloadSizes({ width: wallpaper.width, height: wallpaper.height, deviceType: wallpaper.deviceType });
   const originalSize = sizes[0]!;
@@ -424,8 +429,8 @@ function DetailsPage() {
           onTouchEnd={onPreviewTouchEnd}
           onTouchCancel={() => (swipeStart.current = null)}
         >
-          <NeighborArrow card={neighbors.previous} direction="previous" categoryName={wallpaper.categoryName} />
-          <NeighborArrow card={neighbors.next} direction="next" categoryName={wallpaper.categoryName} />
+          <NeighborArrow card={neighbors.previous} direction="previous" categoryName={browseName} />
+          <NeighborArrow card={neighbors.next} direction="next" categoryName={browseName} />
           {isLandscape(wallpaper.width, wallpaper.height) ? (
             <>
               {(["tablet", "laptop"] as const).map((variant) => (
@@ -492,7 +497,7 @@ function DetailsPage() {
           )}
           {neighbors.previous || neighbors.next ? (
             <nav
-              aria-label={`Browse ${wallpaper.categoryName}`}
+              aria-label={`Browse ${browseName}`}
               className="mt-2 flex items-center justify-between gap-2 text-xs text-subtle lg:hidden"
             >
               <button
@@ -504,7 +509,12 @@ function DetailsPage() {
               >
                 <ChevronLeft className="size-5" aria-hidden="true" />
               </button>
-              <span className="min-w-0 truncate">Swipe for more {wallpaper.categoryName}</span>
+              {/* CSS picks the label, so it is right before the page is interactive. */}
+              <span className="min-w-0 truncate">
+                Swipe for more{" "}
+                {initial.christmasNeighbors ? <span className="mw-holiday-christmas">Christmas wallpapers</span> : null}
+                <span className={initial.christmasNeighbors ? "mw-not-christmas" : undefined}>{wallpaper.categoryName}</span>
+              </span>
               <button
                 type="button"
                 aria-label={neighbors.next ? `Next: ${neighbors.next.title}` : "No next wallpaper"}

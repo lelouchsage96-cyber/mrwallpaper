@@ -1,5 +1,5 @@
 import { ChevronRight } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import { SoftLink } from "@/components/soft-link";
 import { WallpaperRow } from "@/components/wallpaper-grid";
 import { HOLIDAY_PREVIEW, HOLIDAY_PREVIEW_KEY, holidayLook, nextHolidayChange } from "@/lib/holiday";
@@ -45,6 +45,21 @@ export function HolidayClock() {
     };
   }, []);
   return null;
+}
+
+function watchLook(onChange: () => void) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-holiday"] });
+  return () => observer.disconnect();
+}
+
+/** The look on screen now. Null in the shared server HTML, right after that in the browser. */
+export function useHolidayLook(): string | null {
+  return useSyncExternalStore(
+    watchLook,
+    () => document.documentElement.getAttribute("data-holiday"),
+    () => null,
+  );
 }
 
 /** Both banners, one shown at a time by `data-holiday` (see styles.css). */
@@ -95,10 +110,23 @@ function BannerCard({
 
 /** Snowy pines on the right and a string of lights along the top. Drawn, not a picture, so nothing downloads. */
 function ChristmasScene() {
-  const id = `mw-lights-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const id = `mw-lights-${uid}`;
+  const fade = (name: string) => `mw-snow-${name}-${uid}`;
   return (
     <>
       <svg className="absolute inset-y-0 right-0 h-full w-auto" viewBox="0 0 200 96" aria-hidden="true">
+        {/* The snow fades in from nothing, so the hill has no edge on the left. */}
+        <defs>
+          <linearGradient id={fade("back")} x1="10" x2="96" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="#c9bdf0" stopOpacity="0" />
+            <stop offset="1" stopColor="#c9bdf0" stopOpacity="0.35" />
+          </linearGradient>
+          <linearGradient id={fade("front")} x1="4" x2="92" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="#f3efff" stopOpacity="0" />
+            <stop offset="1" stopColor="#f3efff" />
+          </linearGradient>
+        </defs>
         <circle cx="106" cy="36" r="9" fill="#fff4d6" opacity="0.92" />
         <circle cx="106" cy="36" r="16" fill="#fff4d6" opacity="0.1" />
         <g fill="#fff" opacity="0.7">
@@ -110,11 +138,11 @@ function ChristmasScene() {
           <circle cx="182" cy="26" r="1.2" />
           <circle cx="40" cy="62" r="1" />
         </g>
-        <path d="M8 96C40 80 68 82 98 78C136 73 164 70 200 76V96Z" fill="#c9bdf0" opacity="0.35" />
+        <path d="M10 96C40 95 66 82 98 78C136 73 164 70 200 76V96Z" fill={`url(#${fade("back")})`} />
         <Pine x={86} y={36} s={0.86} />
         <Pine x={178} y={30} s={0.98} />
         <Pine x={132} y={24} s={1.12} />
-        <path d="M-10 96C34 90 74 90 112 85C150 80 176 82 200 86V96Z" fill="#f3efff" />
+        <path d="M4 96C44 96 74 90 112 85C150 80 176 82 200 86V96Z" fill={`url(#${fade("front")})`} />
       </svg>
       <svg className="absolute inset-x-0 top-0 h-5 w-full" aria-hidden="true">
         <defs>

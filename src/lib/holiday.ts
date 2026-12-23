@@ -30,6 +30,23 @@ export function nextHolidayChange(now: number = Date.now()): number | null {
   return now < endAt ? endAt : null;
 }
 
+/** Whether an item belongs to the Christmas set: the word is in its title or tags. */
+export function isChristmasItem(item: { title: string; tags?: string[] | null }): boolean {
+  return [item.title, ...(item.tags ?? [])].some((text) => text.toLowerCase().includes("christmas"));
+}
+
+/**
+ * The items either side of `id` in a list that wraps around, so there is always
+ * another one to swipe to. An item outside the list sits before its first one.
+ */
+export function ringNeighbors<T extends { id: string }>(items: T[], id: string): { previous: T; next: T } | null {
+  const others = items.filter((item) => item.id !== id);
+  if (others.length === 0) return null;
+  const at = items.findIndex((item) => item.id === id);
+  const start = at < 0 ? 0 : at;
+  return { next: others[start % others.length], previous: others[(start - 1 + others.length) % others.length] };
+}
+
 /** Test copies only: the look picked with the preview switch, kept for the visit. */
 export const HOLIDAY_PREVIEW_KEY = "mw-holiday-preview";
 

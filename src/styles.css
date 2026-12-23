@@ -201,7 +201,8 @@ html.light .mw-glow-aura { opacity: 0.45; }
 /* Holiday looks. The page head sets data-holiday from the date before first
    paint (src/lib/holiday.ts); anything not in season is not drawn at all. */
 html:not([data-holiday="christmas"]) .mw-holiday-christmas,
-html:not([data-holiday="newyear"]) .mw-holiday-newyear {
+html:not([data-holiday="newyear"]) .mw-holiday-newyear,
+html[data-holiday="christmas"] .mw-not-christmas {
   display: none;
 }
 .mw-holiday-card-christmas {
@@ -210,8 +211,6 @@ html:not([data-holiday="newyear"]) .mw-holiday-newyear {
 .mw-holiday-card-newyear {
   background-image: linear-gradient(105deg, #35177a 0%, #1b0f4a 52%, #0c0a22 100%);
 }
-/* Clears the line of text above the phone logo. */
-html[data-holiday="christmas"] .mw-hat-room { margin-top: 0.9rem; }
 .mw-hat-fur { fill: #ffffff; }
 html.light .mw-hat-fur { stroke: #d9cff2; stroke-width: 2; }
 

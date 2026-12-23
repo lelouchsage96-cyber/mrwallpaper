@@ -136,7 +136,7 @@ function HomePage() {
       <header className="mb-5 flex items-center justify-between gap-3 lg:hidden">
         <div>
           <p className="text-xs tracking-[0.22em] text-muted uppercase">{brand.tagline}</p>
-          <h1 className="mw-hat-room mt-2 text-fg">
+          <h1 className="mt-2 text-fg">
             <MwLockup wordClassName="h-9" />
           </h1>
           <p className="mt-1 max-w-sm text-sm text-muted">Find it. Preview it. Download it.</p>

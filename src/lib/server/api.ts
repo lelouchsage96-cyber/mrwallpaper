@@ -8,7 +8,7 @@ import { isPublicCatalogDocumentRequest, optionalAuthMiddleware } from "./option
 import { publicServerFnCache } from "./public-cache";
 import { PUBLIC_EDGE_CACHE, SETTINGS_EDGE_CACHE } from "@/lib/cache-headers";
 import { mergeMediation } from "@/lib/ads";
-import { holidayLook } from "@/lib/holiday";
+import { holidayLook, isChristmasItem, ringNeighbors } from "@/lib/holiday";
 import { downloadExt, resolveOriginal, resolveThumb } from "@/lib/media";
 import { buildRelatedSections, relatedCategoriesFrom } from "@/lib/related-sections";
 import {
@@ -251,6 +251,19 @@ async function fetchHolidayCards(newest: WallpaperCard[]): Promise<HolidayCards 
   const olderFirst = (cards: WallpaperCard[]) =>
     [...cards.filter((card) => !isNewest.has(card.id)), ...cards.filter((card) => isNewest.has(card.id))].slice(0, 12);
   return { christmas: olderFirst(christmas), newYear: olderFirst(newYear) };
+}
+
+/**
+ * Previous and next among the Christmas wallpapers, for a Christmas wallpaper's
+ * page. The page uses them only while the Christmas look is on, and its own
+ * collection the rest of the time. No read at all for other wallpapers.
+ */
+async function fetchChristmasNeighbors(detail: WallpaperDetail) {
+  if (holidayLook() !== "christmas" || !isChristmasItem(detail)) return null;
+  const ring = await cachedPublicRead("holiday-ring", PUBLIC_READ_TTL_MS, () =>
+    fetchCardList(null, { order: "fresh", limit: 100, device: "phone", search: "christmas" }),
+  );
+  return ringNeighbors(ring, detail.id);
 }
 
 export const getHomeFeed = createServerFn({ method: "GET" })
@@ -684,7 +697,7 @@ export const getWallpaper = createServerFn({ method: "GET" })
     const device = detail.deviceType === "tablet" ? "tablet" : "phone";
     const none: WallpaperCard[] = [];
     const noNeighbors = { previous: null, next: null };
-    const [categoryPool, relatedPool, neighbors, matchingPfps, matchingBanners] = await Promise.all([
+    const [categoryPool, relatedPool, neighbors, matchingPfps, matchingBanners, christmasNeighbors] = await Promise.all([
       settle(
         "detail:category",
         fetchCardList(context.userId, { order: "trending", limit: 24, categoryId: detail.categoryId, device }),
@@ -705,6 +718,7 @@ export const getWallpaper = createServerFn({ method: "GET" })
       settle("detail:neighbors", fetchCollectionNeighbors(context.userId, detail), noNeighbors),
       settle("detail:look-pfp", fetchMatchingKindCardsFilled(detail, "pfp", 4), none),
       settle("detail:look-banner", fetchMatchingKindCardsFilled(detail, "banner", 2), none),
+      settle("detail:christmas", fetchChristmasNeighbors(detail), null),
     ]);
     const sections = buildRelatedSections({
       currentId: detail.id,
@@ -722,6 +736,7 @@ export const getWallpaper = createServerFn({ method: "GET" })
       relatedCategories: relatedCategories.map(({ name, slug }) => ({ name, slug })),
       // Previous/next in the same collection, newest first.
       neighbors,
+      christmasNeighbors,
       // "Complete the look": matching profile pictures and TikTok banners.
       look: { pfps: matchingPfps, banners: matchingBanners },
       status: "ok" as const,
