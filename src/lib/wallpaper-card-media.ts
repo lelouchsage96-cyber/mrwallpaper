@@ -27,16 +27,42 @@ export const SHARP_GRID_WIDTH = 960;
  */
 const CDN_IMAGE = /^https:\/\/cdn\.mrwallpaper\.org\/(?:thumbs|previews)\/[^?#]+\.(?:jpe?g|png)$/i;
 
-function cdnWebp(url: string, width: number): string | null {
+function cdnWebp(url: string, width: number, quality = 75): string | null {
   if (typeof __DEPLOY_TARGET__ === "undefined" || __DEPLOY_TARGET__ !== "cloudflare") return null;
   if (!CDN_IMAGE.test(url)) return null;
-  return `/cdn-cgi/image/width=${width},quality=75,format=auto/${url}`;
+  return `/cdn-cgi/image/width=${width},quality=${quality},format=auto/${url}`;
 }
 
 export function cardSource(wallpaper: Card): string {
   const url = wallpaper.thumbnailUrl;
   if (url && isLegacyOriginal(url)) return optimizedImage(url, 480, 75);
   return (url && cdnWebp(url, 480)) || url;
+}
+
+/** A card shows the 720 to 960 px copy much smaller than it is, so strong
+ * compression doesn't show there and halves its weight. */
+const CARD_QUALITY = 40;
+
+/** The card-sized sharp copy of a CDN thumb. Any other address comes back unchanged. */
+export function sharpThumb(url: string): string {
+  if (!url || !CDN_THUMB.test(url)) return url;
+  return cdnWebp(url.replace("/thumbs/", "/previews/"), SHARP_GRID_WIDTH, CARD_QUALITY) || url;
+}
+
+/**
+ * The picture for a grid card. CDN thumbs are 480 px on the long edge, so a
+ * phone wallpaper's is only about 270 px wide and looks soft in a card on any
+ * sharp screen. Cards use the wider preview copy instead. It has the same
+ * width as the one on the wallpaper's own page, and Cloudflare doesn't count
+ * quality as a separate size, so it adds nothing to the monthly allowance.
+ * Originals (about 70 items) are resized to a true 480 and offer a larger copy.
+ */
+export function gridImage(card: Card, largeWidth = 1080): { src: string; srcSet?: string } {
+  const source = cardSource(card);
+  const thumb = card.thumbnailUrl;
+  if (thumb && CDN_THUMB.test(thumb)) return { src: sharpThumb(thumb) };
+  const sharp = highQualityPreview(card, source, largeWidth);
+  return sharp ? { src: source, srcSet: `${source} 480w, ${sharp} ${largeWidth}w` } : { src: source };
 }
 
 export function highQualityPreview(wallpaper: Card, source: string, width: number): string | null {

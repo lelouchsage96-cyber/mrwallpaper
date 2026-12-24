@@ -39,6 +39,7 @@ import { ColourRow } from "@/components/colour-row";
 import { colourForQuery } from "@/lib/colours";
 import type { Category, WallpaperCard } from "@/lib/types";
 import { categoryPreview } from "@/lib/media";
+import { fallBackToThumbnail, sharpThumb } from "@/lib/wallpaper-card-media";
 import { resolveCuratedCollections } from "@/lib/seo-discovery";
 import { parsePfpQuery } from "@/lib/pfp-filters";
 
@@ -412,7 +413,8 @@ function WallpapersIndex() {
               >
                 <div className="aspect-[4/5] overflow-hidden">
                   <img
-                    src={c.coverUrl || categoryPreview(c.slug)}
+                    src={sharpThumb(c.coverUrl || categoryPreview(c.slug))}
+                    onError={(event) => fallBackToThumbnail(event.currentTarget, c.coverUrl || categoryPreview(c.slug))}
                     alt={`${label} wallpaper collection`}
                     loading="lazy"
                     decoding="async"

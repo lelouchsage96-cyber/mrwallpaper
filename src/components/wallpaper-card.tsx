@@ -3,7 +3,7 @@ import { Star } from "lucide-react";
 import { SaveToBoardButton } from "@/components/save-to-board";
 import { LazyImage } from "@/components/lazy";
 import { deviceBadge, isLandscape } from "@/lib/device";
-import { cardSource, highQualityPreview } from "@/lib/wallpaper-card-media";
+import { gridImage } from "@/lib/wallpaper-card-media";
 import { wallpaperAlt } from "@/lib/seo";
 import type { WallpaperCard as Card } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -22,10 +22,7 @@ export function WallpaperCard({ wallpaper, priority, featureLabel, tag, classNam
   const badge = deviceBadge(wallpaper.deviceType);
   const alt = wallpaperAlt({ title: wallpaper.title, categoryName: wallpaper.categoryName, deviceType: wallpaper.deviceType, altText: wallpaper.altText });
   const previewRatio = aspectClass ?? (landscape ? "aspect-[16/10]" : wallpaper.deviceType === "tablet" ? "aspect-[3/4]" : "aspect-[9/16]");
-  const source = cardSource(wallpaper);
-  const sharpWidth = landscape ? 1440 : 1080;
-  const sharpPreview = highQualityPreview(wallpaper, source, sharpWidth);
-  const adaptiveSrcSet = sharpPreview ? `${source} 480w, ${sharpPreview} ${sharpWidth}w` : undefined;
+  const image = gridImage(wallpaper, landscape ? 1440 : 1080);
 
   return (
     <article
@@ -39,8 +36,8 @@ export function WallpaperCard({ wallpaper, priority, featureLabel, tag, classNam
       <Link to="/wallpaper/$id" params={{ id: wallpaper.slug || wallpaper.id }} className="block">
         <div className={cn("relative overflow-hidden", previewRatio)}>
           <LazyImage
-            src={source}
-            srcSet={adaptiveSrcSet}
+            src={image.src}
+            srcSet={image.srcSet}
             fallback={wallpaper.thumbnailUrl}
             alt={alt}
             width={wallpaper.width}

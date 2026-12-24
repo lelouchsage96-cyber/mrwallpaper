@@ -6,7 +6,7 @@ import { WallpaperGrid, WallpaperGridSkeleton } from "@/components/wallpaper-gri
 import { getPhoneShelves, searchWallpapers } from "@/lib/server/api";
 import { bannerPath, pfpPath, wallpaperPath } from "@/lib/seo";
 import type { MatchingSet, PhoneShelves, WallpaperCard as Card } from "@/lib/types";
-import { cardSource, fallBackToThumbnail } from "@/lib/wallpaper-card-media";
+import { cardSource, fallBackToThumbnail, gridImage } from "@/lib/wallpaper-card-media";
 import { cn } from "@/lib/utils";
 
 const hideScrollbar = "[-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
@@ -362,7 +362,7 @@ function Shelf({ title, moreHref, items, kind }: { title: string; moreHref: stri
                 )}
               >
                 <LazyImage
-                  src={cardSource(card)}
+                  src={kind === "pfp" ? cardSource(card) : gridImage(card).src}
                   fallback={card.thumbnailUrl}
                   alt={card.altText || card.title}
                   width={card.width}
@@ -396,7 +396,7 @@ function MatchingSets({ sets }: { sets: MatchingSet[] }) {
               >
                 <div className="aspect-[9/16]">
                   <img
-                    src={cardSource(set.wallpaper)}
+                    src={gridImage(set.wallpaper).src}
                     onError={(event) => fallBackToThumbnail(event.currentTarget, set.wallpaper.thumbnailUrl)}
                     alt={set.wallpaper.altText || set.wallpaper.title}
                     loading="lazy"

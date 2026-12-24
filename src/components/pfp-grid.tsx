@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { SaveToBoardButton } from "@/components/save-to-board";
 import type { ReactNode } from "react";
 import { InfiniteSentinel, LazyImage } from "@/components/lazy";
-import { cardSource, highQualityPreview } from "@/lib/wallpaper-card-media";
+import { gridImage } from "@/lib/wallpaper-card-media";
 import { pfpAlt } from "@/lib/seo";
 import type { WallpaperCard } from "@/lib/types";
 
@@ -18,9 +18,7 @@ export function PfpGrid({
   return (
     <div className={GRID_CLASSES}>
       {items.map((pfp, index) => {
-        const source = cardSource(pfp);
-        const sharpPreview = highQualityPreview(pfp, source, 1080);
-        const srcSet = sharpPreview ? `${source} 480w, ${sharpPreview} 1080w` : undefined;
+        const image = gridImage(pfp);
         const alt = pfpAlt({
           title: pfp.title,
           categoryName: pfp.categoryName,
@@ -35,8 +33,8 @@ export function PfpGrid({
             <Link to="/pfp/$id" params={{ id: pfp.slug || pfp.id }} className="mw-press block">
               <div className="relative aspect-square overflow-hidden">
                 <LazyImage
-                  src={source}
-                  srcSet={srcSet}
+                  src={image.src}
+                  srcSet={image.srcSet}
                   fallback={pfp.thumbnailUrl}
                   alt={alt}
                   width={pfp.width}

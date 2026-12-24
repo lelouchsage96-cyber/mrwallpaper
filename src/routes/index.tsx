@@ -31,7 +31,7 @@ import { ColourRow } from "@/components/colour-row";
 import { brand, HOME_PATH } from "@/lib/brand";
 import { categoryPreview } from "@/lib/media";
 import { catalogHref } from "@/lib/catalog-sort";
-import { cardSource, highQualityPreview } from "@/lib/wallpaper-card-media";
+import { cardSource, fallBackToThumbnail, gridImage, highQualityPreview, sharpThumb } from "@/lib/wallpaper-card-media";
 import { trackEvent } from "@/lib/analytics";
 import {
   compactCount,
@@ -280,7 +280,7 @@ function HomePage() {
                   {/* The middle one sits highest and is the largest picture on
                       screen, so it is the one to fetch first. */}
                   <LazyImage
-                    src={cardSource(wallpaper)}
+                    src={gridImage(wallpaper).src}
                     fallback={wallpaper.thumbnailUrl}
                     alt={wallpaper.altText || wallpaper.title}
                     width={wallpaper.width}
@@ -404,7 +404,8 @@ function HomePage() {
                   >
                     <div className="aspect-[4/3] overflow-hidden sm:aspect-video">
                       <img
-                        src={cover}
+                        src={sharpThumb(cover)}
+                        onError={(event) => fallBackToThumbnail(event.currentTarget, cover)}
                         alt={`${category.name} wallpaper collection`}
                         loading="lazy"
                         decoding="async"
