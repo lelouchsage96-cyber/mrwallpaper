@@ -10,9 +10,11 @@ import { ensureProfile, getAppConfig } from "@/lib/server/api";
 import { t } from "@/lib/i18n/en";
 
 export const Route = createFileRoute("/app")({
-  // This is a noindex PWA shell. Do not wake Neon for SSR requests from crawlers.
-  // Real visitors load the same route data in the browser after hydration.
-  ssr: false,
+  // Only the app's home page is drawn on the server. It is drawn as a guest from
+  // the saved catalogue (see `isPublicCatalogPath`), so it neither wakes Neon nor
+  // holds anything personal, and a slow phone shows its pictures seconds sooner.
+  // Every other screen in here is noindex and personal: the browser draws those.
+  ssr: ({ location }) => location.pathname.replace(/\/+$/, "") === "/app",
   head: () => noindexHead(`${brand.name} app`, "/app"),
   component: AppShell,
 });

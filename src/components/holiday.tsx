@@ -11,6 +11,15 @@ const CHRISTMAS_HREF = "/app/explore?q=christmas&device=phone";
 const NEW_YEAR_HREF = "/app/explore?sort=latest";
 /** Fewer than this looks empty, so the shelf stays off until there are enough. */
 const MIN_SHELF = 4;
+/** How many pictures of a row a phone shows before you swipe. */
+const ROW_ON_SCREEN = 3;
+
+/** Whether today's look has a row of wallpapers to show. */
+export function holidayShelfShown(cards: HolidayCards | null | undefined): boolean {
+  const look = holidayLook();
+  if (!cards || !look) return false;
+  return (look === "christmas" ? cards.christmas : cards.newYear).length >= MIN_SHELF;
+}
 
 function applyLook() {
   let look: string | null = holidayLook();
@@ -229,12 +238,23 @@ function Burst({ x, y, r, c, n }: { x: number; y: number; r: number; c: string; 
  * The holiday wallpapers, as a row to swipe. New Year has its own row, which
  * shows up by itself once enough New Year wallpapers have been uploaded.
  */
-export function HolidayShelf({ cards, className }: { cards: HolidayCards | null | undefined; className?: string }) {
+export function HolidayShelf({
+  cards,
+  className,
+  onTop = false,
+}: {
+  cards: HolidayCards | null | undefined;
+  className?: string;
+  /** The first pictures on the screen: load what shows first, the rest after. */
+  onTop?: boolean;
+}) {
   if (!cards) return null;
+  // Both rows are in the page and CSS shows one, so only that one may load first.
+  const look = onTop ? holidayLook() : null;
   return (
     <>
-      <Shelf look="christmas" title="Christmas wallpapers" href={CHRISTMAS_HREF} items={cards.christmas} className={className} />
-      <Shelf look="newyear" title="New Year wallpapers" href="/app/explore?q=new+year&device=phone" items={cards.newYear} className={className} />
+      <Shelf look="christmas" title="Christmas wallpapers" href={CHRISTMAS_HREF} items={cards.christmas} className={className} onTop={look === "christmas"} />
+      <Shelf look="newyear" title="New Year wallpapers" href="/app/explore?q=new+year&device=phone" items={cards.newYear} className={className} onTop={look === "newyear"} />
     </>
   );
 }
@@ -245,12 +265,14 @@ function Shelf({
   href,
   items,
   className,
+  onTop,
 }: {
   look: "christmas" | "newyear";
   title: string;
   href: string;
   items: HolidayCards["christmas"];
   className?: string;
+  onTop: boolean;
 }) {
   if (items.length < MIN_SHELF) return null;
   return (
@@ -267,7 +289,7 @@ function Shelf({
           <ChevronRight className="size-4" aria-hidden="true" />
         </SoftLink>
       </div>
-      <WallpaperRow items={items} label={title} />
+      <WallpaperRow items={items} label={title} eager={onTop ? ROW_ON_SCREEN : 0} />
     </section>
   );
 }

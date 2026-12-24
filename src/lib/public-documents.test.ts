@@ -6,6 +6,7 @@ import { isPublicCatalogPath } from "./public-documents.ts";
 test("public catalog pages render as guests", () => {
   for (const path of [
     "/",
+    "/app",
     "/wallpapers",
     "/wallpapers/",
     "/wallpapers/anime",
@@ -23,8 +24,9 @@ test("public catalog pages render as guests", () => {
 
 test("personal, admin and nested paths are never treated as public documents", () => {
   for (const path of [
-    "/app",
     "/app/favorites",
+    "/app/settings",
+    "/apps",
     "/app/profile",
     "/ops",
     "/ops/settings",

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { WallpaperCard, WallpaperCardSkeleton } from "@/components/wallpaper-card";
 import type { WallpaperCard as Card } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -109,7 +110,31 @@ export function WallpaperGridSkeleton({ count = 6 }: { count?: number }) {
  * a section costs half a screen instead of several; on desktop it is a grid
  * cut to whole rows (5 columns at lg, 6 at xl) so no row is left half empty.
  */
-export function WallpaperRow({ items, rows = 1, label }: { items: Card[]; rows?: number; label: string }) {
+export function WallpaperRow({
+  items,
+  rows = 1,
+  label,
+  eager = 0,
+}: {
+  items: Card[];
+  rows?: number;
+  label: string;
+  /** Set on the first row of a page: this many pictures load at once, and the
+   * ones you have to swipe to wait, so they don't slow the visible ones down. */
+  eager?: number;
+}) {
+  const [showAll, setShowAll] = useState(eager === 0);
+  useEffect(() => {
+    if (showAll) return;
+    const show = () => setShowAll(true);
+    // From lg up the row is a grid with every picture on screen.
+    if (document.readyState === "complete" || window.matchMedia("(min-width: 1024px)").matches) {
+      show();
+      return;
+    }
+    window.addEventListener("load", show, { once: true });
+    return () => window.removeEventListener("load", show);
+  }, [showAll]);
   const lgSlots = rows * 5;
   const xlSlots = rows * 6;
   let used = 0;
@@ -117,13 +142,14 @@ export function WallpaperRow({ items, rows = 1, label }: { items: Card[]; rows?:
     <div
       role="list"
       aria-label={label}
+      onScroll={showAll ? undefined : () => setShowAll(true)}
       className={cn(
         "-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-2.5 overflow-x-auto overscroll-x-contain px-4 pb-1",
         "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         "lg:mx-0 lg:grid lg:snap-none lg:grid-cols-5 lg:overflow-visible lg:px-0 lg:pb-0 xl:grid-cols-6",
       )}
     >
-      {items.map((w) => {
+      {items.map((w, i) => {
         const landscape = w.width > w.height;
         const start = used;
         used += landscape ? 2 : 1;
@@ -139,7 +165,11 @@ export function WallpaperRow({ items, rows = 1, label }: { items: Card[]; rows?:
               start >= xlSlots && "lg:hidden",
             )}
           >
-            <WallpaperCard wallpaper={w} className={landscape ? "col-span-1" : undefined} />
+            {showAll || i < eager ? (
+              <WallpaperCard wallpaper={w} priority={i < eager} className={landscape ? "col-span-1" : undefined} />
+            ) : (
+              <WallpaperCardSkeleton landscape={landscape} />
+            )}
           </div>
         );
       })}

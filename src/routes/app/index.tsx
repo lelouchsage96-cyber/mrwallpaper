@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { WallpaperGrid, WallpaperGridSkeleton } from "@/components/wallpaper-grid";
 import { LazyImage } from "@/components/lazy";
 import { brand } from "@/lib/brand";
+import { publicDocumentHeaders } from "@/lib/cache-headers";
 import { t } from "@/lib/i18n/en";
 import { buildHomeDisplay } from "@/lib/home-display";
 import { getHomeFeed, saveTaste } from "@/lib/server/api";
@@ -20,7 +21,7 @@ import { pageHead } from "@/lib/seo";
 import { discoveryCategoryOrder } from "@/lib/seo-discovery";
 import { readRecentlyViewed } from "@/lib/recently-viewed";
 import { cn } from "@/lib/utils";
-import { HolidayBanner, HolidayShelf } from "@/components/holiday";
+import { HolidayBanner, HolidayShelf, holidayShelfShown } from "@/components/holiday";
 import { MakerPromoTile } from "@/components/maker-promo";
 import { MwLockup } from "@/components/mw-mark";
 import { FilterChipGrid, HomeShelves, ShortcutRow, useNewTags } from "@/components/phone-home";
@@ -35,6 +36,8 @@ async function loadHomeFeed(tasteIds?: string[]): Promise<HomePayload> {
 export const Route = createFileRoute("/app/")({
   head: () => pageHead({ title: APP_HOME_TITLE, description: APP_HOME_DESCRIPTION, path: "/app" }),
   loader: () => loadHomeFeed(),
+  // Rendered as a guest; the account's own feed is fetched once it is known.
+  headers: () => publicDocumentHeaders(),
   staleTime: 15_000,
   component: HomePage,
 });
@@ -159,13 +162,14 @@ function HomePage() {
 
       <ShortcutRow />
 
-      <HolidayShelf cards={data?.holiday} className="mb-8" />
+      <HolidayShelf cards={data?.holiday} className="mb-8" onTop />
 
       {!data ? (
         <div className="space-y-8"><Skeleton className="aspect-[4/5] w-full rounded-[24px] lg:hidden" /><WallpaperGridSkeleton /></div>
       ) : (
         <div className="space-y-11 lg:space-y-14 xl:space-y-16">
           <FilterChipGrid
+            onTop={!holidayShelfShown(data.holiday)}
             forYou={homeDisplay.forYou}
             fresh={homeDisplay.fresh}
             trending={data.trending}

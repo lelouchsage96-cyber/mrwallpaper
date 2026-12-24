@@ -75,12 +75,15 @@ export function FilterChipGrid({
   trending,
   feature,
   newTags,
+  onTop = true,
 }: {
   forYou: Card[];
   fresh: Card[];
   trending: Card[];
   feature?: { id: string; label: string };
   newTags: Map<string, string>;
+  /** False when another row of pictures comes first on the screen. */
+  onTop?: boolean;
 }) {
   const [active, setActiveState] = useState<ChipId>(() => lastChip);
   const setActive = (next: ChipId) => {
@@ -189,7 +192,7 @@ export function FilterChipGrid({
       ) : (
         <WallpaperGrid
           items={items}
-          eager={active === "for-you" ? 2 : 0}
+          eager={onTop && active === "for-you" ? 2 : 0}
           mobileLimit={8}
           feature={featureForGrid}
           // A grid of only new wallpapers would say "New" on every tile.
