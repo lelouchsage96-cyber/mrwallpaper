@@ -68,9 +68,19 @@ export async function drawJpeg(bmp: ImageBitmap, longEdge: number, quality: numb
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("canvas");
   ctx.drawImage(bmp, 0, 0, w, h);
-  const dataUrl = canvas.toDataURL("image/jpeg", quality);
+  // One encode, not two: the text form is made from the finished picture.
   const blob = await canvasToJpeg(canvas, quality);
+  const dataUrl = await readDataUrl(blob);
   return { blob, dataUrl, w, h };
+}
+
+function readDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error ?? new Error("read"));
+    reader.readAsDataURL(blob);
+  });
 }
 
 export async function capToMax(file: File, max = MAX_ORIGINAL_BYTES): Promise<File> {

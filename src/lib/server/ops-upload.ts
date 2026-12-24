@@ -7,8 +7,10 @@ import { sniffImage } from "@/lib/media";
 import { slugify } from "@/lib/seo";
 import type { Category } from "@/lib/types";
 import { sha256Buffer } from "./dupes";
-import { fetchCategories, uniqueWallpaperSlug, WALLPAPER_ONLY_SQL } from "./queries";
-import { isOwnInboxKey, persistPlateMedia } from "./storage";
+import { publishWallpaper, type PublishFile } from "./publish-wallpaper";
+import { fetchCategories, WALLPAPER_ONLY_SQL } from "./queries";
+import { isOwnInboxKey, persistPlateMedia, storeItemFiles } from "./storage";
+import { findSeoConflicts, MAX_BATCH, wordSimilarity } from "@/lib/bulk-upload";
 import { MAX_ORIGINAL_BYTES } from "@/lib/upload-limit";
 import { buildWallpaperSeoFields, normalizeTag, trimAtWord } from "@/lib/wallpaper-seo";
 import { buildWallpaperSeoCatalogContext, buildWallpaperSeoDeveloperPrompt, MRWALLPAPER_AI_CONTEXT_VERSION } from "@/lib/mrwallpaper-ai";
@@ -138,26 +140,6 @@ function parseTags(form: FormData): string[] {
     if (out.length >= MAX_TAGS) break;
   }
   return out;
-}
-
-async function attachTags(sql: Sql, wallpaperId: string, names: string[]) {
-  for (const name of names) {
-    const slug = slugifyTag(name);
-    if (!slug) continue;
-    const id = `tag-${slug}`.slice(0, 40);
-    await sql.query(
-      `insert into tags (id, slug, name) values ($1, $2, $3)
-       on conflict (slug) do nothing`,
-      [id, slug, name],
-    );
-    const rows = await sql.query<{ id: string }>(`select id from tags where slug = $1 limit 1`, [slug]);
-    const tagId = rows[0]?.id;
-    if (!tagId) continue;
-    await sql.query(
-      `insert into wallpaper_tags (wallpaper_id, tag_id) values ($1, $2) on conflict do nothing`,
-      [wallpaperId, tagId],
-    );
-  }
 }
 
 export const getOpsUploadMeta = createServerFn({ method: "GET" })
@@ -488,19 +470,6 @@ export const generateWallpaperSeo = createServerFn({ method: "POST" })
     }
   });
 
-function normalizedWords(value: string): Set<string> {
-  return new Set(value.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((word) => word.length > 2));
-}
-
-function wordSimilarity(a: string, b: string): number {
-  const left = normalizedWords(a);
-  const right = normalizedWords(b);
-  if (!left.size || !right.size) return 0;
-  let shared = 0;
-  for (const word of left) if (right.has(word)) shared += 1;
-  return (2 * shared) / (left.size + right.size);
-}
-
 export const checkWallpaperSeoConflicts = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: {
@@ -528,6 +497,34 @@ export const checkWallpaperSeoConflicts = createServerFn({ method: "POST" })
     return { conflicts };
   });
 
+/** The same check for a whole batch, in one read. Answers a message per clashing item. */
+export const checkBatchSeoConflicts = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: {
+    items: Array<{ id: string; title: string; primaryKeyword: string; contentType: CatalogContentType }>;
+  }) => input)
+  .handler(async ({ context, data }): Promise<{ conflicts: Record<string, string> }> => {
+    const sql = await requireAdmin(context.userId);
+    // now() keeps the answer out of the database's one-minute read cache.
+    const rows = await sql.query<{ id: string; title: string; primary_keyword: string | null; canonical_path: string | null }>(
+      `select id, title, primary_keyword, canonical_path from wallpapers where now() is not null`,
+    );
+    return {
+      conflicts: findSeoConflicts(
+        data.items.slice(0, MAX_BATCH).map((item) => ({ ...item, contentType: parseContentType(item.contentType) })),
+        rows.map((row) => ({
+          id: row.id,
+          title: row.title,
+          primaryKeyword: row.primary_keyword || "",
+          contentType: row.canonical_path?.startsWith("/pfp/")
+            ? "pfp"
+            : row.canonical_path?.startsWith("/banner/")
+              ? "banner"
+              : "wallpaper",
+        })),
+      ),
+    };
+  });
 
 export const listMyWallpaperSubmissions = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
@@ -714,6 +711,13 @@ export const uploadCommunityWallpaperSubmission = createServerFn({ method: "POST
     return { ok: true as const, id: submissionId, status: "pending" as const };
   });
 
+/** Finish `work` after the answer has gone out on Cloudflare; elsewhere, before it. */
+async function afterResponse(work: () => Promise<void>): Promise<void> {
+  if (__DEPLOY_TARGET__ !== "cloudflare") return work();
+  const { waitUntil } = await import(/* @vite-ignore */ "cloudflare:workers");
+  waitUntil(work());
+}
+
 export const uploadOpsWallpaper = createServerFn({ method: "POST" })
   .middleware([authMiddleware, invalidatesPublicContent("uploadOpsWallpaper")])
   .validator((input: unknown) => {
@@ -721,7 +725,21 @@ export const uploadOpsWallpaper = createServerFn({ method: "POST" })
     throw new Error("Expected FormData");
   })
   .handler(async ({ context, data }) => {
-    const sql = await requireAdmin(context.userId);
+    const sql = await getSql();
+    const originalKey = formString(data, "originalKey");
+    // One id per staged original, so a publish that is sent twice is one item.
+    const wallpaperId = `w${sha256Buffer(Buffer.from(originalKey)).slice(0, 12)}`;
+    // now() keeps these answers out of the database's one-minute read cache.
+    const [[caller], cats] = await Promise.all([
+      sql.query<{ role: string; status: string; slug: string | null; duplicate: string | null }>(
+        `select role, status, (select slug from wallpapers where id = $2) as slug,
+                (select id from wallpapers where (sha256 = $3 or source_sha256 = $4) and id <> $2 limit 1) as duplicate
+         from profiles where user_id = $1 and now() is not null limit 1`,
+        [context.userId, wallpaperId, formHex(data, "fileSha256") ?? "", formHex(data, "sourceSha256") ?? ""],
+      ),
+      fetchCategories(),
+    ]);
+    if (!caller || caller.role !== "admin" || caller.status !== "active") throw new ForbiddenError();
     const title = formString(data, "title");
     const description = formString(data, "description").slice(0, 280);
     const altText = formString(data, "altText").slice(0, 180) || title;
@@ -736,13 +754,13 @@ export const uploadOpsWallpaper = createServerFn({ method: "POST" })
     });
     if (title.length < 2 || title.length > 60) return { ok: false as const, error: "title" };
 
-    const cats = await fetchCategories();
     if (!cats.some((c) => c.id === categoryId)) return { ok: false as const, error: "category" };
 
-    const originalKey = formString(data, "originalKey");
     if (!originalKey || !isOwnInboxKey(originalKey, context.userId)) {
       return { ok: false as const, error: "image" };
     }
+    if (caller.slug) return { ok: true as const, id: wallpaperId, slug: caller.slug, contentType };
+    if (caller.duplicate) return { ok: false as const, error: "duplicate" };
     const preview = await formBuffer(data, "preview", MAX_PREVIEW);
     const thumb = await formBuffer(data, "thumb", MAX_THUMB);
     if (!preview || !thumb) return { ok: false as const, error: "image" };
@@ -770,15 +788,12 @@ export const uploadOpsWallpaper = createServerFn({ method: "POST" })
 
     const fileSha = formHex(data, "fileSha256") ?? sha256Buffer(preview);
     const sourceSha = formHex(data, "sourceSha256") ?? fileSha;
-    const existing = await sql.query<{ id: string }>(
-      `select id from wallpapers where sha256 = $1 or source_sha256 = $2 limit 1`,
-      [fileSha, sourceSha],
-    );
-    if (existing[0]) return { ok: false as const, error: "duplicate" };
-
-    const wallpaperId = `w${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
-    const slug = await uniqueWallpaperSlug(slugify(title));
-    const stored = await persistPlateMedia(sql, {
+    // Files already in storage only need rows, saved with the item itself.
+    const kept = await storeItemFiles({ itemId: wallpaperId, originalKey, preview, thumb }).catch((err) => {
+      console.error("[ops-upload] storage failed, using database", err);
+      return null;
+    });
+    const stored = kept ?? (await persistPlateMedia(sql, {
       wallpaperId,
       original: Buffer.alloc(0),
       originalKey,
@@ -793,48 +808,59 @@ export const uploadOpsWallpaper = createServerFn({ method: "POST" })
       previewHeight: previewMeta.height,
       thumbWidth: thumbMeta.width,
       thumbHeight: thumbMeta.height,
+    }));
+    const files: PublishFile[] = kept
+      ? [
+          { id: kept.originalId, mime, bytes: originalBytes, width, height, key: kept.originalKey },
+          { id: kept.previewId, mime: "image/jpeg", bytes: preview.length, width: previewMeta.width, height: previewMeta.height, key: kept.previewKey },
+          { id: kept.thumbId, mime: "image/jpeg", bytes: thumb.length, width: thumbMeta.width, height: thumbMeta.height, key: kept.thumbKey },
+        ]
+      : [];
+
+    const saved = await publishWallpaper(sql, {
+      id: wallpaperId,
+      title,
+      description,
+      categoryId,
+      width,
+      height,
+      bytes: originalBytes,
+      format,
+      mime,
+      aspect: aspectLabel(width, height),
+      deviceType: formDevice(data, width, height),
+      sha256: fileSha,
+      sourceSha256: sourceSha,
+      slugBase: slugify(title),
+      pathPrefix: contentType === "wallpaper" ? null : `/${contentType}/`,
+      altText,
+      primaryKeyword: seo.primaryKeyword,
+      seoTitle: seo.seoTitle,
+      seoDescription: seo.seoDescription,
+      thumb: { path: stored.thumbPath, width: thumbMeta.width, height: thumbMeta.height, bytes: thumb.length },
+      preview: { path: stored.previewPath, width: previewMeta.width, height: previewMeta.height, bytes: preview.length },
+      originalPath: stored.originalPath,
+      files,
+      tags: tagNames.map((name) => {
+        const slug = slugifyTag(name);
+        return { id: `tag-${slug}`, slug, name };
+      }),
     });
+    if (!saved.ok) return saved;
+    const slug = saved.slug;
 
-    await sql.query(
-      `insert into wallpapers
-         (id, title, description, category_id, creator_id, access_type, status,
-          width, height, file_size_bytes, format, aspect_ratio, device_type,
-          sha256, source_sha256, published_at, slug, canonical_path, alt_text, primary_keyword, seo_title, seo_description, robots)
-       values
-         ($1, $2, $3, $4, null, 'free', 'approved', $5, $6, $7, $8, $9, $10,
-          $11, $12, now(), $13, $14, $15, $16, $17, $18, 'index')`,
-      [
-        wallpaperId, title, description, categoryId, width, height, originalBytes,
-        format, aspectLabel(width, height), formDevice(data, width, height), fileSha,
-        sourceSha, slug, contentType === "pfp" ? `/pfp/${slug}` : contentType === "banner" ? `/banner/${slug}` : null,
-        altText, seo.primaryKeyword, seo.seoTitle, seo.seoDescription,
-      ],
-    );
-
-    await sql.query(
-      `insert into wallpaper_assets
-         (id, wallpaper_id, kind, bucket, path, width, height, bytes, mime, is_public)
-       values
-         ($1, $2, 'thumbnail', 'public', $3, $4, $5, $6, 'image/jpeg', true),
-         ($7, $2, 'preview', 'public', $8, $9, $10, $11, 'image/jpeg', true),
-         ($12, $2, 'original', 'protected', $13, $14, $15, $16, $17, false)`,
-      [
-        `${wallpaperId}-athumb`, wallpaperId, stored.thumbPath, thumbMeta.width,
-        thumbMeta.height, thumb.length, `${wallpaperId}-aprev`, stored.previewPath,
-        previewMeta.width, previewMeta.height, preview.length, `${wallpaperId}-aorig`,
-        stored.originalPath, width, height, originalBytes, mime,
-      ],
-    );
-
-    await attachTags(sql, wallpaperId, tagNames);
     const category = cats.find((item) => item.id === categoryId);
     if (category && contentType === "wallpaper") {
-      await notifyTasteSubscribersForWallpaper({
-        wallpaperId,
-        categoryId,
-        categoryName: category.name,
-        categorySlug: category.slug,
-      }).catch((error) => console.error("[push] new wallpaper", error));
+      await afterResponse(async () => {
+        // Pictures published together land first, so each one counts them all.
+        if (__DEPLOY_TARGET__ === "cloudflare") await new Promise((resolve) => setTimeout(resolve, 2_000));
+        await notifyTasteSubscribersForWallpaper({
+          wallpaperId,
+          categoryId,
+          categoryName: category.name,
+          categorySlug: category.slug,
+        }).catch((error) => console.error("[push] new wallpaper", error));
+      });
     }
     return { ok: true as const, id: wallpaperId, slug, contentType };
   });

@@ -186,7 +186,8 @@ function createWorkersSql(): Promise<Sql> {
     if (!connectionString) throw new Error("No HYPERDRIVE binding or DATABASE_URL on this Worker");
     return toSql(async <T>(text: string, params: unknown[]) => {
       noteQueryForWakeLog();
-      const client = new Client({ connectionString, connectionTimeoutMillis: 10_000 });
+      // Without a query limit a stuck connection held a request for 10 minutes.
+      const client = new Client({ connectionString, connectionTimeoutMillis: 10_000, query_timeout: 30_000 });
       await client.connect();
       try {
         const res = await client.query(text, params);

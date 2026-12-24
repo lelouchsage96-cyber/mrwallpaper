@@ -99,10 +99,19 @@ export async function rebuildGuestCatalog(reason: string): Promise<void> {
   const cf = await workers();
   if (!cf) return;
   const mark = crypto.randomUUID();
-  await cf.bucket.put(CHANGED, mark);
+  // Storage takes about one write a second to the same file, and a bulk upload
+  // publishes faster than that. A mark that never lands only costs an extra rebuild.
+  let marked = false;
+  for (let attempt = 0; attempt < 6 && !marked; attempt += 1) {
+    if (attempt) await new Promise((resolve) => setTimeout(resolve, 500 + Math.random() * 1_000));
+    marked = await cf.bucket.put(CHANGED, mark).then(
+      () => true,
+      () => false,
+    );
+  }
   await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
   // A later change has taken over: its rebuild includes this one.
-  const latest = await cf.bucket.get(CHANGED);
+  const latest = marked ? await cf.bucket.get(CHANGED) : null;
   if (latest && (await latest.text()) !== mark) return;
   try {
     await build(cf.bucket, reason);

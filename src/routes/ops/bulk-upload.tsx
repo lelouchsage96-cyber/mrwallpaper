@@ -4,19 +4,31 @@ import {
   Check,
   Images,
   LoaderCircle,
+  RotateCcw,
   Sparkles,
   Trash2,
   Upload,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getBearerToken } from "@/lib/auth/client";
+import {
+  createBudget,
+  MAX_BATCH,
+  PREPARE_AT_ONCE,
+  PREPARE_PIXELS,
+  PUBLISH_AT_ONCE,
+  runPool,
+  SEO_AT_ONCE,
+  UNKNOWN_PIXELS,
+} from "@/lib/bulk-upload";
 import { inferDeviceType, type DeviceType } from "@/lib/device";
 import { encodePlate } from "@/lib/encode-plate";
 import { sha256Blob } from "@/lib/hash";
+import { sniffImage } from "@/lib/media";
 import {
-  checkWallpaperSeoConflicts,
+  checkBatchSeoConflicts,
   generateWallpaperSeo,
   getOpsUploadMeta,
   uploadOpsWallpaper,
@@ -25,8 +37,6 @@ import {
 import type { Category } from "@/lib/types";
 
 export const Route = createFileRoute("/ops/bulk-upload")({ component: OpsBulkUploadPage });
-
-const MAX_BATCH = 20;
 
 /** PFPs must be square and banners wide; wallpapers take any shape. */
 function shapeProblem(contentType: CatalogContentType, width: number, height: number): string | null {
@@ -61,33 +71,42 @@ type BatchItem = {
   allowSeoConflict: boolean;
   slug: string | null;
   seoGenerationPass: number;
+  /** Fingerprint of the file, to spot the same picture twice. */
+  sha256: string | null;
+  /** Where the original was stored, so a retry doesn't send it again. */
+  originalKey: string | null;
+  /** Failed on the way, so trying again as it is can work. */
+  retryable: boolean;
 };
 
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Send the whole original in one request. A dropped connection or a busy server is tried again. */
 async function putOriginal(file: File): Promise<string | null> {
   const token = getBearerToken();
-  const uploadId = crypto.randomUUID();
-  const chunkSize = 2 * 1024 * 1024;
-  const count = Math.max(1, Math.ceil(file.size / chunkSize));
-  let key: string | null = null;
-
-  for (let i = 0; i < count; i += 1) {
-    const blob = file.slice(i * chunkSize, Math.min(file.size, (i + 1) * chunkSize));
-    const headers: Record<string, string> = {
-      "content-type": "application/octet-stream",
-      "x-file-type": file.type || "image/jpeg",
-      "x-file-name": encodeURIComponent(file.name || "wallpaper.jpg"),
-      "x-upload-id": uploadId,
-      "x-chunk-index": String(i),
-      "x-chunk-count": String(count),
-    };
-    if (token) headers.authorization = `Bearer ${token}`;
-    const response = await fetch("/api/ops-original", { method: "POST", headers, body: blob });
-    if (!response.ok) return null;
-    const json = (await response.json()) as { key?: string };
-    if (typeof json.key === "string") key = json.key;
+  const headers: Record<string, string> = {
+    "content-type": "application/octet-stream",
+    "x-file-type": file.type || "image/jpeg",
+    "x-file-name": encodeURIComponent(file.name || "wallpaper.jpg"),
+  };
+  if (token) headers.authorization = `Bearer ${token}`;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (attempt) await pause(attempt * 2_000);
+    try {
+      const response = await fetch("/api/ops-original", { method: "POST", headers, body: file });
+      if (response.ok) return ((await response.json()) as { key?: string }).key ?? null;
+      if (response.status < 500 && response.status !== 429) return null;
+    } catch {
+      // Connection lost: try again.
+    }
   }
+  return null;
+}
 
-  return key;
+/** Pixels of a picture, read from its first bytes without opening it. */
+async function countPixels(file: File): Promise<number> {
+  const size = sniffImage(new Uint8Array(await file.slice(0, 262_144).arrayBuffer()));
+  return size ? size.width * size.height : UNKNOWN_PIXELS;
 }
 
 function filenameTitle(file: File): string {
@@ -108,6 +127,16 @@ function OpsBulkUploadPage() {
   const [batchContentType, setBatchContentType] = useState<CatalogContentType>("wallpaper");
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  // The newest items, for work that outlasts the render it started in.
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+
+  useEffect(() => {
+    if (!working) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [working]);
 
   useEffect(() => {
     void getOpsUploadMeta()
@@ -129,16 +158,16 @@ function OpsBulkUploadPage() {
   }
 
   async function addFiles(files: FileList | File[]) {
-    const incoming = Array.from(files).slice(0, Math.max(0, MAX_BATCH - items.length));
+    const chosen = Array.from(files);
+    const incoming = chosen.slice(0, Math.max(0, MAX_BATCH - items.length));
     if (!incoming.length) return;
 
     setWorking(true);
     setMessage(null);
 
-    for (const file of incoming) {
-      const id = crypto.randomUUID();
-      const initial: BatchItem = {
-        id,
+    const added = incoming.map(
+      (file): BatchItem => ({
+        id: crypto.randomUUID(),
         file,
         encoded: null,
         selected: true,
@@ -155,10 +184,18 @@ function OpsBulkUploadPage() {
         allowSeoConflict: false,
         slug: null,
         seoGenerationPass: 0,
-      };
+        sha256: null,
+        originalKey: null,
+        retryable: false,
+      }),
+    );
+    setItems((current) => [...current, ...added]);
 
-      setItems((current) => [...current, initial]);
-
+    const seen = new Set(items.map((item) => item.sha256));
+    const pixels = createBudget(PREPARE_PIXELS);
+    let prepared = 0;
+    await runPool(added, PREPARE_AT_ONCE, async ({ id, file }) => {
+      const release = await pixels(await countPixels(file).catch(() => UNKNOWN_PIXELS));
       try {
         const encoded = await encodePlate(file);
         if (!encoded.ok) {
@@ -168,22 +205,19 @@ function OpsBulkUploadPage() {
             selected: false,
             message: "Use a JPG, PNG or WebP wallpaper within the upload limit.",
           });
-          continue;
+          return;
         }
+        const { width, height } = encoded.plate;
+        const sha256 = await sha256Blob(file);
+        const repeated = seen.has(sha256);
+        seen.add(sha256);
+        const problem = repeated ? "This image is already in this batch." : shapeProblem(batchContentType, width, height);
         updateItem(id, {
           encoded,
-          status: "ready",
-          deviceType:
-            batchDevice === "auto"
-              ? inferDeviceType(encoded.plate.width, encoded.plate.height)
-              : batchDevice,
-          ...(shapeProblem(batchContentType, encoded.plate.width, encoded.plate.height)
-            ? {
-                status: "error" as const,
-                selected: false,
-                message: shapeProblem(batchContentType, encoded.plate.width, encoded.plate.height),
-              }
-            : {}),
+          sha256,
+          deviceType: batchDevice === "auto" ? inferDeviceType(width, height) : batchDevice,
+          status: problem ? "error" : "ready",
+          ...(problem ? { selected: false, message: problem } : {}),
         });
       } catch {
         updateItem(id, {
@@ -191,25 +225,31 @@ function OpsBulkUploadPage() {
           selected: false,
           message: "Could not process this image.",
         });
+      } finally {
+        release();
+        prepared += 1;
+        if (added.length > 1) setMessage(`Prepared ${prepared} of ${added.length}…`);
       }
-    }
+    });
 
     setWorking(false);
-    if (incoming.length < Array.from(files).length) {
-      setMessage(`A batch can contain up to ${MAX_BATCH} wallpapers. Extra files were not added.`);
-    }
+    setMessage(
+      incoming.length < chosen.length
+        ? `A batch can contain up to ${MAX_BATCH} wallpapers. ${chosen.length - incoming.length} extra files were not added.`
+        : null,
+    );
   }
 
-  async function generateSeoFor(id: string) {
-    const item = items.find((entry) => entry.id === id);
-    if (!item?.encoded?.ok || item.status === "published") return false;
+  async function generateSeoFor(id: string): Promise<"done" | "failed" | "limit"> {
+    const item = itemsRef.current.find((entry) => entry.id === id);
+    if (!item?.encoded?.ok || item.status === "published") return "failed";
 
     const variationIndex = item.seoGenerationPass + 1;
     const regenerate = item.seoGenerationPass > 0;
 
     updateItem(id, { status: "seo", message: null });
     try {
-      const result = await generateWallpaperSeo({
+      const request = {
         data: {
           imageDataUrl: item.encoded.plate.previewDataUrl,
           title: item.title,
@@ -221,16 +261,23 @@ function OpsBulkUploadPage() {
           deviceType: item.deviceType,
           width: item.encoded.plate.width,
           height: item.encoded.plate.height,
-          field: "all",
+          field: "all" as const,
           regenerate,
           variationIndex,
           contentType: item.contentType,
         },
-      });
+      };
+      let result = await generateWallpaperSeo(request);
+      // Several at once can pass the AI's limit per minute. Wait and try again.
+      for (const wait of [5_000, 15_000, 30_000]) {
+        if (result.ok || result.code !== "rate_limit") break;
+        await pause(wait);
+        result = await generateWallpaperSeo(request);
+      }
 
       if (!result.ok) {
         updateItem(id, { status: "error", message: result.error });
-        return false;
+        return result.code === "rate_limit" ? "limit" : "failed";
       }
 
       updateItem(id, {
@@ -245,10 +292,10 @@ function OpsBulkUploadPage() {
         allowSeoConflict: false,
         seoGenerationPass: variationIndex,
       });
-      return true;
+      return "done";
     } catch {
       updateItem(id, { status: "error", message: "SEO generation failed." });
-      return false;
+      return "failed";
     }
   }
 
@@ -264,47 +311,69 @@ function OpsBulkUploadPage() {
     setWorking(true);
     setMessage(`Generating SEO for ${targets.length} wallpaper${targets.length === 1 ? "" : "s"}…`);
     let completed = 0;
-    for (const item of targets) {
-      if (await generateSeoFor(item.id)) completed += 1;
-    }
+    let limited = false;
+    await runPool(targets, SEO_AT_ONCE, async (item) => {
+      if (limited) return;
+      const outcome = await generateSeoFor(item.id);
+      if (outcome === "limit") limited = true;
+      if (outcome === "done") completed += 1;
+      setMessage(`Generating SEO: ${completed} of ${targets.length} done…`);
+    });
     setWorking(false);
-    setMessage(`SEO generated for ${completed} of ${targets.length} selected wallpapers.`);
+    setMessage(
+      `SEO generated for ${completed} of ${targets.length} selected wallpapers.${
+        limited ? " The AI's limit was reached, so the rest were left as they were." : ""
+      }`,
+    );
   }
 
-  async function publishOne(id: string) {
-    const item = items.find((entry) => entry.id === id);
-    if (!item?.encoded?.ok || item.status === "published") return false;
-    if (item.title.trim().length < 2 || !item.categoryId) {
-      updateItem(id, { status: "error", message: "Add a title and category before publishing." });
-      return false;
-    }
-
-    if (!item.allowSeoConflict) {
-      const check = await checkWallpaperSeoConflicts({
-        data: {
-          title: item.title,
-          primaryKeyword: item.primaryKeyword,
-          contentType: item.contentType,
-        },
-      });
-      if (check.conflicts.length) {
-        updateItem(id, {
-          status: "error",
-          message: `${check.conflicts[0].message} Review it or allow this SEO conflict.`,
-        });
+  /** Mark what can't be published yet and return the rest. One read covers the whole batch. */
+  async function checkBeforePublishing(targets: BatchItem[]): Promise<BatchItem[]> {
+    const pictures = new Set<string>();
+    const complete = targets.filter((item) => {
+      if (item.sha256 && pictures.has(item.sha256)) {
+        updateItem(item.id, { status: "error", selected: false, message: "This image is already in this batch." });
         return false;
       }
-    }
+      if (item.sha256) pictures.add(item.sha256);
+      if (item.title.trim().length >= 2 && item.categoryId) return true;
+      updateItem(item.id, { status: "error", message: "Add a title and category before publishing." });
+      return false;
+    });
+    // A retry passed this check already, and may even be saved: it would clash with itself.
+    const cleared = (item: BatchItem) => item.allowSeoConflict || item.retryable;
+    const { conflicts } = await checkBatchSeoConflicts({
+      data: {
+        // Cleared ones still count for the others, so they go first.
+        items: [...complete]
+          .sort((a, b) => Number(cleared(b)) - Number(cleared(a)))
+          .map(({ id, title, primaryKeyword, contentType }) => ({ id, title, primaryKeyword, contentType })),
+      },
+    });
+    return complete.filter((item) => {
+      if (cleared(item) || !conflicts[item.id]) return true;
+      updateItem(item.id, {
+        status: "error",
+        message: `${conflicts[item.id]} Review it or allow this SEO conflict.`,
+      });
+      return false;
+    });
+  }
 
-    updateItem(id, { status: "publishing", message: "Uploading…" });
+  async function publishItem(item: BatchItem): Promise<boolean> {
+    const { id } = item;
+    if (!item.encoded?.ok) return false;
+    updateItem(id, { status: "publishing", message: "Uploading…", retryable: false });
 
     try {
       const plate = item.encoded.plate;
-      const originalKey = await putOriginal(plate.file);
+      const originalKey = item.originalKey ?? (await putOriginal(plate.file));
       if (!originalKey) {
-        updateItem(id, { status: "error", message: "Original upload failed." });
+        updateItem(id, { status: "error", message: "Original upload failed.", retryable: true });
         return false;
       }
+      updateItem(id, { originalKey });
+      const sha256 = item.sha256 ?? (await sha256Blob(plate.file));
 
       const form = new FormData();
       form.set("title", item.title.trim());
@@ -326,10 +395,14 @@ function OpsBulkUploadPage() {
         "format",
         plate.mime.includes("png") ? "png" : plate.mime.includes("webp") ? "webp" : "jpg",
       );
-      form.set("fileSha256", await sha256Blob(plate.file));
-      form.set("sourceSha256", await sha256Blob(item.file));
+      form.set("fileSha256", sha256);
+      form.set("sourceSha256", sha256);
 
-      const result = await uploadOpsWallpaper({ data: form });
+      // The server knows this upload by its original, so sending it twice adds it once.
+      const result = await uploadOpsWallpaper({ data: form }).catch(async () => {
+        await pause(2_000);
+        return uploadOpsWallpaper({ data: form });
+      });
       if (!result.ok) {
         updateItem(id, {
           status: "error",
@@ -339,8 +412,8 @@ function OpsBulkUploadPage() {
               : result.error === "pfp_shape"
                 ? "PFPs should be square (1:1)."
                 : result.error === "banner_shape"
-                ? "Banners should be wide (about 27:16)."
-                : "Upload failed. Review this item and try again.",
+                  ? "Banners should be wide (about 27:16)."
+                  : "Upload failed. Review this item and try again.",
         });
         return false;
       }
@@ -353,9 +426,35 @@ function OpsBulkUploadPage() {
       });
       return true;
     } catch {
-      updateItem(id, { status: "error", message: "Upload failed. Please try again." });
+      updateItem(id, { status: "error", message: "Upload failed. Please try again.", retryable: true });
       return false;
     }
+  }
+
+  async function publishBatch(targets: BatchItem[]) {
+    setWorking(true);
+    setMessage(`Checking ${targets.length} wallpaper${targets.length === 1 ? "" : "s"}…`);
+    let cleared: BatchItem[];
+    try {
+      cleared = await checkBeforePublishing(targets);
+    } catch {
+      setWorking(false);
+      setMessage("Could not check these wallpapers, so none were published. Please try again.");
+      return;
+    }
+    let published = 0;
+    const progress = () => setMessage(`Published ${published} of ${cleared.length}…`);
+    if (cleared.length) progress();
+    await runPool(cleared, PUBLISH_AT_ONCE, async (item) => {
+      if (await publishItem(item)) published += 1;
+      progress();
+    });
+    setWorking(false);
+    setMessage(
+      published === targets.length
+        ? `Published all ${published} selected wallpapers.`
+        : `Published ${published} of ${targets.length}. Review the items that need attention.`,
+    );
   }
 
   async function publishSelected() {
@@ -366,19 +465,7 @@ function OpsBulkUploadPage() {
       setMessage("Select at least one ready wallpaper.");
       return;
     }
-
-    setWorking(true);
-    setMessage(`Publishing ${targets.length} wallpaper${targets.length === 1 ? "" : "s"}…`);
-    let published = 0;
-    for (const item of targets) {
-      if (await publishOne(item.id)) published += 1;
-    }
-    setWorking(false);
-    setMessage(
-      published === targets.length
-        ? `Published all ${published} selected wallpapers.`
-        : `Published ${published} of ${targets.length}. Review the items that need attention.`,
-    );
+    await publishBatch(targets);
   }
 
   function applyCategory() {
@@ -434,8 +521,30 @@ function OpsBulkUploadPage() {
     );
   }
 
+  const latest = useRef<CardActions>(null!);
+  latest.current = {
+    update: updateItem,
+    remove: (id) => setItems((current) => current.filter((entry) => entry.id !== id)),
+    generateSeo: (id) => void generateSeoFor(id),
+    publish: (id) => {
+      const item = itemsRef.current.find((entry) => entry.id === id);
+      if (item?.encoded?.ok && item.status !== "published") void publishBatch([item]);
+    },
+  };
+  // Same object on every render, so an unchanged card isn't drawn again.
+  const actions = useMemo<CardActions>(
+    () => ({
+      update: (id, patch) => latest.current.update(id, patch),
+      remove: (id) => latest.current.remove(id),
+      generateSeo: (id) => latest.current.generateSeo(id),
+      publish: (id) => latest.current.publish(id),
+    }),
+    [],
+  );
+
   const selectedCount = items.filter((item) => item.selected).length;
   const publishedCount = items.filter((item) => item.status === "published").length;
+  const retryItems = items.filter((item) => item.status === "error" && item.retryable);
   const readyCount = items.filter((item) => item.encoded?.ok && item.status !== "published").length;
 
   return (
@@ -580,6 +689,12 @@ function OpsBulkUploadPage() {
                 <Upload className="size-4" />
                 Publish selected
               </Button>
+              {retryItems.length ? (
+                <Button variant="secondary" disabled={working} onClick={() => void publishBatch(retryItems)}>
+                  <RotateCcw className="size-4" />
+                  Try {retryItems.length} failed again
+                </Button>
+              ) : null}
               <p className="ml-auto text-xs text-subtle">
                 {selectedCount} selected · {readyCount} ready · {publishedCount} published
               </p>
@@ -593,303 +708,16 @@ function OpsBulkUploadPage() {
           ) : null}
 
           <div className="space-y-4">
-            {items.map((item, index) => {
-              const plate = item.encoded?.ok ? item.encoded.plate : null;
-              const busyItem = item.status === "processing" || item.status === "seo" || item.status === "publishing";
-              return (
-                <article
-                  key={item.id}
-                  className="rounded-2xl bg-elevated p-4 shadow-[var(--shadow-border)] sm:p-5"
-                >
-                  <div className="grid gap-5 lg:grid-cols-[150px_minmax(0,1fr)]">
-                    <div>
-                      <label className="flex items-center gap-2 text-sm text-fg">
-                        <input
-                          type="checkbox"
-                          checked={item.selected}
-                          disabled={item.status === "published" || working}
-                          onChange={(event) => updateItem(item.id, { selected: event.target.checked })}
-                        />
-                        Wallpaper {index + 1}
-                      </label>
-                      <div className="mt-3 overflow-hidden rounded-xl bg-surface">
-                        {plate ? (
-                          <img
-                            src={plate.previewDataUrl}
-                            alt=""
-                            className={
-                              item.contentType === "pfp"
-                                ? "aspect-square w-full object-cover"
-                                : item.contentType === "banner"
-                                  ? "aspect-[27/16] w-full object-cover"
-                                  : "aspect-[9/16] w-full object-cover"
-                            }
-                          />
-                        ) : (
-                          <div className="grid aspect-[9/16] place-items-center text-xs text-subtle">
-                            {item.status === "processing" ? "Processing…" : "No preview"}
-                          </div>
-                        )}
-                      </div>
-                      {plate ? (
-                        <p className="mt-2 text-xs text-subtle">
-                          {plate.width} × {plate.height}
-                        </p>
-                      ) : null}
-                    </div>
-
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 text-xs">
-                          {item.status === "published" ? (
-                            <span className="inline-flex items-center gap-1 text-success">
-                              <Check className="size-3.5" /> Published
-                            </span>
-                          ) : busyItem ? (
-                            <span className="inline-flex items-center gap-1 text-muted">
-                              <LoaderCircle className="size-3.5 animate-spin" />
-                              {item.status === "seo"
-                                ? "Generating SEO"
-                                : item.status === "publishing"
-                                  ? "Publishing"
-                                  : "Processing"}
-                            </span>
-                          ) : item.status === "error" ? (
-                            <span className="inline-flex items-center gap-1 text-danger">
-                              <AlertTriangle className="size-3.5" /> Needs attention
-                            </span>
-                          ) : (
-                            <span className="text-muted">Ready for review</span>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          {item.slug ? (
-                            <a
-                              href={
-                                item.contentType === "pfp"
-                                  ? `/pfp/${item.slug}`
-                                  : item.contentType === "banner"
-                                    ? `/banner/${item.slug}`
-                                    : `/wallpaper/${item.slug}`
-                              }
-                              className="text-xs text-muted hover:text-fg"
-                            >
-                              View
-                            </a>
-                          ) : null}
-                          <button
-                            type="button"
-                            aria-label="Remove wallpaper from batch"
-                            disabled={working || item.status === "published"}
-                            className="grid size-9 place-items-center rounded-full text-muted hover:bg-surface hover:text-fg disabled:opacity-40"
-                            onClick={() =>
-                              setItems((current) => current.filter((entry) => entry.id !== item.id))
-                            }
-                          >
-                            <Trash2 className="size-4" />
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                        <label className="text-sm text-muted sm:col-span-2">
-                          Title
-                          <Input
-                            className="mt-1"
-                            value={item.title}
-                            maxLength={60}
-                            disabled={item.status === "published"}
-                            onChange={(event) =>
-                              updateItem(item.id, {
-                                title: event.target.value,
-                                allowSeoConflict: false,
-                                status: item.status === "error" ? "ready" : item.status,
-                                message: null,
-                              })
-                            }
-                          />
-                        </label>
-
-                        <label className="text-sm text-muted">
-                          Category
-                          <select
-                            className="mt-1 h-11 w-full rounded-md bg-surface px-3 text-sm text-fg shadow-[var(--shadow-border)]"
-                            value={item.categoryId}
-                            disabled={item.status === "published"}
-                            onChange={(event) =>
-                              updateItem(item.id, {
-                                categoryId: event.target.value,
-                                status: item.status === "error" ? "ready" : item.status,
-                                message: null,
-                              })
-                            }
-                          >
-                            {categories.map((category) => (
-                              <option key={category.id} value={category.id}>
-                                {category.name}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-
-                        <label className="text-sm text-muted">
-                          Content type
-                          <select
-                            className="mt-1 h-11 w-full rounded-md bg-surface px-3 text-sm text-fg shadow-[var(--shadow-border)]"
-                            value={item.contentType}
-                            disabled={item.status === "published"}
-                            onChange={(event) => {
-                              const contentType = event.target.value as CatalogContentType;
-                              const problem = item.encoded?.ok
-                                ? shapeProblem(contentType, item.encoded.plate.width, item.encoded.plate.height)
-                                : null;
-                              if (problem) {
-                                updateItem(item.id, {
-                                  contentType,
-                                  status: "error",
-                                  selected: false,
-                                  message: problem,
-                                });
-                                return;
-                              }
-                              updateItem(item.id, {
-                                contentType,
-                                status: item.status === "error" ? "ready" : item.status,
-                                message: null,
-                                allowSeoConflict: false,
-                              });
-                            }}
-                          >
-                            <option value="wallpaper">Wallpaper</option>
-                            <option value="pfp">PFP / profile picture</option>
-                  <option value="banner">TikTok banner</option>
-                          </select>
-                        </label>
-
-                        <label className="text-sm text-muted">
-                          Device
-                          <select
-                            className="mt-1 h-11 w-full rounded-md bg-surface px-3 text-sm text-fg shadow-[var(--shadow-border)]"
-                            value={item.deviceType}
-                            disabled={item.status === "published"}
-                            onChange={(event) =>
-                              updateItem(item.id, { deviceType: event.target.value as DeviceType })
-                            }
-                          >
-                            <option value="phone">Phone</option>
-                            <option value="tablet">Tablet</option>
-                            <option value="both">Phone + tablet</option>
-                          </select>
-                        </label>
-
-                        <label className="text-sm text-muted sm:col-span-2">
-                          Description
-                          <textarea
-                            className="mt-1 min-h-20 w-full rounded-md bg-surface p-3 text-sm text-fg shadow-[var(--shadow-border)]"
-                            value={item.description}
-                            maxLength={280}
-                            disabled={item.status === "published"}
-                            onChange={(event) =>
-                              updateItem(item.id, { description: event.target.value })
-                            }
-                          />
-                        </label>
-
-                        <label className="text-sm text-muted sm:col-span-2">
-                          Tags
-                          <Input
-                            className="mt-1"
-                            value={item.tags}
-                            disabled={item.status === "published"}
-                            onChange={(event) => updateItem(item.id, { tags: event.target.value })}
-                            placeholder="minimal, dark, motivational"
-                          />
-                        </label>
-
-                        <label className="text-sm text-muted">
-                          Primary keyword
-                          <Input
-                            className="mt-1"
-                            value={item.primaryKeyword}
-                            maxLength={80}
-                            disabled={item.status === "published"}
-                            onChange={(event) =>
-                              updateItem(item.id, {
-                                primaryKeyword: event.target.value,
-                                allowSeoConflict: false,
-                                status: item.status === "error" ? "ready" : item.status,
-                                message: null,
-                              })
-                            }
-                          />
-                        </label>
-
-                        <label className="text-sm text-muted">
-                          Alt text
-                          <Input
-                            className="mt-1"
-                            value={item.altText}
-                            maxLength={180}
-                            disabled={item.status === "published"}
-                            onChange={(event) => updateItem(item.id, { altText: event.target.value })}
-                          />
-                        </label>
-                      </div>
-
-                      {item.message ? (
-                        <div
-                          className={`mt-3 rounded-lg px-3 py-2 text-xs ${
-                            item.status === "error"
-                              ? "bg-danger/10 text-danger"
-                              : "bg-surface text-muted"
-                          }`}
-                        >
-                          {item.message}
-                        </div>
-                      ) : null}
-
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        <Button
-                          variant="secondary"
-                          disabled={working || busyItem || !plate || item.status === "published"}
-                          onClick={() => void generateSeoFor(item.id)}
-                        >
-                          <Sparkles className="size-4" />
-                          {item.seoGenerationPass > 0 ? "Regenerate SEO" : "Generate SEO"}
-                        </Button>
-                        <Button
-                          disabled={working || busyItem || !plate || item.status === "published"}
-                          onClick={() => void (async () => {
-                            setWorking(true);
-                            await publishOne(item.id);
-                            setWorking(false);
-                          })()}
-                        >
-                          <Upload className="size-4" />
-                          Publish
-                        </Button>
-                        {item.status === "error" && item.message?.includes("allow this SEO conflict") ? (
-                          <Button
-                            variant="ghost"
-                            disabled={working}
-                            onClick={() =>
-                              updateItem(item.id, {
-                                allowSeoConflict: true,
-                                status: "ready",
-                                message: "SEO conflict allowed for this wallpaper.",
-                              })
-                            }
-                          >
-                            Allow SEO conflict
-                          </Button>
-                        ) : null}
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
+            {items.map((item, index) => (
+              <BatchCard
+                key={item.id}
+                item={item}
+                index={index}
+                categories={categories}
+                working={working}
+                actions={actions}
+              />
+            ))}
           </div>
         </>
       ) : (
@@ -900,3 +728,329 @@ function OpsBulkUploadPage() {
     </div>
   );
 }
+
+type CardActions = {
+  update: (id: string, patch: Partial<BatchItem>) => void;
+  remove: (id: string) => void;
+  generateSeo: (id: string) => void;
+  publish: (id: string) => void;
+};
+
+/** One picture of the batch. Drawn again only when it changes, so 100 of them stay quick to edit. */
+const BatchCard = memo(function BatchCard({
+  item,
+  index,
+  categories,
+  working,
+  actions,
+}: {
+  item: BatchItem;
+  index: number;
+  categories: Category[];
+  working: boolean;
+  actions: CardActions;
+}) {
+  const thumbBlob = item.encoded?.ok ? item.encoded.plate.thumbBlob : null;
+  const [thumbUrl, setThumbUrl] = useState<string>();
+  useEffect(() => {
+    if (!thumbBlob) return;
+    const url = URL.createObjectURL(thumbBlob);
+    setThumbUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [thumbBlob]);
+
+  const plate = item.encoded?.ok ? item.encoded.plate : null;
+  const busyItem = item.status === "processing" || item.status === "seo" || item.status === "publishing";
+  return (
+    <article
+      className="rounded-2xl bg-elevated p-4 shadow-[var(--shadow-border)] sm:p-5"
+    >
+      <div className="grid gap-5 lg:grid-cols-[150px_minmax(0,1fr)]">
+        <div>
+          <label className="flex items-center gap-2 text-sm text-fg">
+            <input
+              type="checkbox"
+              checked={item.selected}
+              disabled={item.status === "published" || working}
+              onChange={(event) => actions.update(item.id, { selected: event.target.checked })}
+            />
+            Wallpaper {index + 1}
+          </label>
+          <div className="mt-3 overflow-hidden rounded-xl bg-surface">
+            {plate && thumbUrl ? (
+              <img
+                src={thumbUrl}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className={
+                  item.contentType === "pfp"
+                    ? "aspect-square w-full object-cover"
+                    : item.contentType === "banner"
+                      ? "aspect-[27/16] w-full object-cover"
+                      : "aspect-[9/16] w-full object-cover"
+                }
+              />
+            ) : (
+              <div className="grid aspect-[9/16] place-items-center text-xs text-subtle">
+                {item.status === "processing" ? "Processing…" : "No preview"}
+              </div>
+            )}
+          </div>
+          {plate ? (
+            <p className="mt-2 text-xs text-subtle">
+              {plate.width} × {plate.height}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs">
+              {item.status === "published" ? (
+                <span className="inline-flex items-center gap-1 text-success">
+                  <Check className="size-3.5" /> Published
+                </span>
+              ) : busyItem ? (
+                <span className="inline-flex items-center gap-1 text-muted">
+                  <LoaderCircle className="size-3.5 animate-spin" />
+                  {item.status === "seo"
+                    ? "Generating SEO"
+                    : item.status === "publishing"
+                      ? "Publishing"
+                      : "Processing"}
+                </span>
+              ) : item.status === "error" ? (
+                <span className="inline-flex items-center gap-1 text-danger">
+                  <AlertTriangle className="size-3.5" /> Needs attention
+                </span>
+              ) : (
+                <span className="text-muted">Ready for review</span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              {item.slug ? (
+                <a
+                  href={
+                    item.contentType === "pfp"
+                      ? `/pfp/${item.slug}`
+                      : item.contentType === "banner"
+                        ? `/banner/${item.slug}`
+                        : `/wallpaper/${item.slug}`
+                  }
+                  className="text-xs text-muted hover:text-fg"
+                >
+                  View
+                </a>
+              ) : null}
+              <button
+                type="button"
+                aria-label="Remove wallpaper from batch"
+                disabled={working || item.status === "published"}
+                className="grid size-9 place-items-center rounded-full text-muted hover:bg-surface hover:text-fg disabled:opacity-40"
+                onClick={() =>
+                  actions.remove(item.id)
+                }
+              >
+                <Trash2 className="size-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <label className="text-sm text-muted sm:col-span-2">
+              Title
+              <Input
+                className="mt-1"
+                value={item.title}
+                maxLength={60}
+                disabled={item.status === "published"}
+                onChange={(event) =>
+                  actions.update(item.id, {
+                    title: event.target.value,
+                    retryable: false,
+                    allowSeoConflict: false,
+                    status: item.status === "error" ? "ready" : item.status,
+                    message: null,
+                  })
+                }
+              />
+            </label>
+
+            <label className="text-sm text-muted">
+              Category
+              <select
+                className="mt-1 h-11 w-full rounded-md bg-surface px-3 text-sm text-fg shadow-[var(--shadow-border)]"
+                value={item.categoryId}
+                disabled={item.status === "published"}
+                onChange={(event) =>
+                  actions.update(item.id, {
+                    categoryId: event.target.value,
+                    status: item.status === "error" ? "ready" : item.status,
+                    message: null,
+                  })
+                }
+              >
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="text-sm text-muted">
+              Content type
+              <select
+                className="mt-1 h-11 w-full rounded-md bg-surface px-3 text-sm text-fg shadow-[var(--shadow-border)]"
+                value={item.contentType}
+                disabled={item.status === "published"}
+                onChange={(event) => {
+                  const contentType = event.target.value as CatalogContentType;
+                  const problem = item.encoded?.ok
+                    ? shapeProblem(contentType, item.encoded.plate.width, item.encoded.plate.height)
+                    : null;
+                  if (problem) {
+                    actions.update(item.id, {
+                      contentType,
+                      status: "error",
+                      selected: false,
+                      message: problem,
+                    });
+                    return;
+                  }
+                  actions.update(item.id, {
+                    contentType,
+                    status: item.status === "error" ? "ready" : item.status,
+                    message: null,
+                    allowSeoConflict: false,
+                  });
+                }}
+              >
+                <option value="wallpaper">Wallpaper</option>
+                <option value="pfp">PFP / profile picture</option>
+      <option value="banner">TikTok banner</option>
+              </select>
+            </label>
+
+            <label className="text-sm text-muted">
+              Device
+              <select
+                className="mt-1 h-11 w-full rounded-md bg-surface px-3 text-sm text-fg shadow-[var(--shadow-border)]"
+                value={item.deviceType}
+                disabled={item.status === "published"}
+                onChange={(event) =>
+                  actions.update(item.id, { deviceType: event.target.value as DeviceType })
+                }
+              >
+                <option value="phone">Phone</option>
+                <option value="tablet">Tablet</option>
+                <option value="both">Phone + tablet</option>
+              </select>
+            </label>
+
+            <label className="text-sm text-muted sm:col-span-2">
+              Description
+              <textarea
+                className="mt-1 min-h-20 w-full rounded-md bg-surface p-3 text-sm text-fg shadow-[var(--shadow-border)]"
+                value={item.description}
+                maxLength={280}
+                disabled={item.status === "published"}
+                onChange={(event) =>
+                  actions.update(item.id, { description: event.target.value })
+                }
+              />
+            </label>
+
+            <label className="text-sm text-muted sm:col-span-2">
+              Tags
+              <Input
+                className="mt-1"
+                value={item.tags}
+                disabled={item.status === "published"}
+                onChange={(event) => actions.update(item.id, { tags: event.target.value })}
+                placeholder="minimal, dark, motivational"
+              />
+            </label>
+
+            <label className="text-sm text-muted">
+              Primary keyword
+              <Input
+                className="mt-1"
+                value={item.primaryKeyword}
+                maxLength={80}
+                disabled={item.status === "published"}
+                onChange={(event) =>
+                  actions.update(item.id, {
+                    primaryKeyword: event.target.value,
+                    retryable: false,
+                    allowSeoConflict: false,
+                    status: item.status === "error" ? "ready" : item.status,
+                    message: null,
+                  })
+                }
+              />
+            </label>
+
+            <label className="text-sm text-muted">
+              Alt text
+              <Input
+                className="mt-1"
+                value={item.altText}
+                maxLength={180}
+                disabled={item.status === "published"}
+                onChange={(event) => actions.update(item.id, { altText: event.target.value })}
+              />
+            </label>
+          </div>
+
+          {item.message ? (
+            <div
+              className={`mt-3 rounded-lg px-3 py-2 text-xs ${
+                item.status === "error"
+                  ? "bg-danger/10 text-danger"
+                  : "bg-surface text-muted"
+              }`}
+            >
+              {item.message}
+            </div>
+          ) : null}
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              disabled={working || busyItem || !plate || item.status === "published"}
+              onClick={() => actions.generateSeo(item.id)}
+            >
+              <Sparkles className="size-4" />
+              {item.seoGenerationPass > 0 ? "Regenerate SEO" : "Generate SEO"}
+            </Button>
+            <Button
+              disabled={working || busyItem || !plate || item.status === "published"}
+              onClick={() => actions.publish(item.id)}
+            >
+              <Upload className="size-4" />
+              Publish
+            </Button>
+            {item.status === "error" && item.message?.includes("allow this SEO conflict") ? (
+              <Button
+                variant="ghost"
+                disabled={working}
+                onClick={() =>
+                  actions.update(item.id, {
+                    allowSeoConflict: true,
+                    status: "ready",
+                    message: "SEO conflict allowed for this wallpaper.",
+                  })
+                }
+              >
+                Allow SEO conflict
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+});

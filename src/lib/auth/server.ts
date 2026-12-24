@@ -108,6 +108,7 @@ const workersPool = {
     const client = new Client({
       connectionString: await workersConnectionString(),
       connectionTimeoutMillis: 10_000,
+      query_timeout: 30_000,
     });
     await client.connect();
     return Object.assign(client, {

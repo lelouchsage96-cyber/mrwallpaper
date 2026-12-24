@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requireUserId } from "@/lib/auth/verify.server";
 import { getSql } from "@/lib/db";
-import { storeStudioOriginal, storeStudioPart } from "@/lib/server/storage";
+import { storeStudioOriginal, storeStudioPart, streamStudioOriginal } from "@/lib/server/storage";
 import { MAX_ORIGINAL_BYTES } from "@/lib/upload-limit";
 
 const ALLOWED = /^(image\/jpeg|image\/png|image\/webp|application\/octet-stream)$/i;
@@ -38,6 +38,19 @@ export const Route = createFileRoute("/api/ops-original")({
         const uploadId = request.headers.get("x-upload-id") || "";
         const index = Number(request.headers.get("x-chunk-index") || "0");
         const count = Number(request.headers.get("x-chunk-count") || "1");
+
+        // A whole file in one request goes straight through to storage.
+        const length = Number(request.headers.get("content-length") || "0");
+        if (count === 1 && request.body && length > 0) {
+          if (length > MAX_ORIGINAL_BYTES) return Response.json({ error: "size" }, { status: 413 });
+          try {
+            const stored = await streamStudioOriginal({ userId, body: request.body, length, mime, ext: safeExt });
+            if (stored) return Response.json(stored);
+          } catch (err) {
+            console.error("[ops-original]", err);
+            return Response.json({ error: "store" }, { status: 500 });
+          }
+        }
 
         const buf = Buffer.from(await request.arrayBuffer());
         if (buf.length < 1 || buf.length > Math.max(CHUNK + 64_000, MAX_ORIGINAL_BYTES)) {

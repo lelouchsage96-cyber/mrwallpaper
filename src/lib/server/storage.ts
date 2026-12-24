@@ -119,6 +119,95 @@ export async function storeStudioOriginal(opts: {
   return { key: `media:${id}`, bytes: opts.bytes.length };
 }
 
+type MediaBucket = {
+  put(
+    key: string,
+    value: ReadableStream<Uint8Array> | Uint8Array,
+    options?: { httpMetadata?: { contentType?: string } },
+  ): Promise<unknown>;
+};
+
+/** The wallpaper bucket as a Worker binding: no signing, and a body can be streamed. Null off Cloudflare. */
+async function mediaBucket(): Promise<MediaBucket | null> {
+  if (typeof __DEPLOY_TARGET__ === "undefined" || __DEPLOY_TARGET__ !== "cloudflare") return null;
+  // The binding names one bucket (vite.config.ts); another configured bucket uses signed requests.
+  if (!(await r2Configured()) || (await r2Config()).bucket !== "mrwallpaper") return null;
+  try {
+    const { env } = (await import(/* @vite-ignore */ "cloudflare:workers")) as unknown as {
+      env: { WALLPAPER_FILES?: MediaBucket };
+    };
+    return env.WALLPAPER_FILES ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Store a whole original as it arrives, without holding it in memory, so several
+ * large uploads can run in one Worker. Null when there is no bucket binding.
+ */
+export async function streamStudioOriginal(opts: {
+  userId: string;
+  body: ReadableStream<Uint8Array>;
+  length: number;
+  mime: string;
+  ext: string;
+}): Promise<{ key: string; bytes: number } | null> {
+  if (opts.length > MAX_ORIGINAL_BYTES) throw new Error("size");
+  const owner = inboxOwnerToken(opts.userId);
+  if (!owner) throw new Error("owner");
+  const bucket = await mediaBucket();
+  if (!bucket) return null;
+  const stamp = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
+  const key = `originals/inbox/${owner}-${stamp}.${opts.ext.replace(/^\./, "") || "jpg"}`;
+  // R2 needs the length up front; this also fails an upload that breaks off.
+  const { FixedLengthStream } = globalThis as unknown as {
+    FixedLengthStream: new (length: number) => ReadableWritablePair<Uint8Array, Uint8Array>;
+  };
+  await bucket.put(key, opts.body.pipeThrough(new FixedLengthStream(opts.length)), {
+    httpMetadata: { contentType: opts.mime },
+  });
+  return { key, bytes: opts.length };
+}
+
+/**
+ * Preview and thumbnail of an item whose original is already staged in storage.
+ * Names come from `itemId` alone, so a repeated publish writes the same files.
+ * Returns null when the files must go through `persistPlateMedia` instead.
+ */
+export async function storeItemFiles(opts: {
+  itemId: string;
+  originalKey: string;
+  preview: Uint8Array;
+  thumb: Uint8Array;
+}): Promise<(StoredPlate & { originalKey: string; previewKey: string; thumbKey: string }) | null> {
+  if (!opts.originalKey.startsWith("originals/inbox/") || !(await r2Configured())) return null;
+  const stamp = opts.itemId.slice(-8);
+  const previewKey = `previews/${opts.itemId}-${stamp}.jpg`;
+  const thumbKey = `thumbs/${opts.itemId}-${stamp}.jpg`;
+  const bucket = await mediaBucket();
+  const put = async (key: string, bytes: Uint8Array) => {
+    if (bucket) await bucket.put(key, bytes, { httpMetadata: { contentType: "image/jpeg" } });
+    else await r2Put(key, Buffer.from(bytes), "image/jpeg");
+  };
+  await Promise.all([put(previewKey, opts.preview), put(thumbKey, opts.thumb)]);
+  const cfg = await r2Config();
+  const originalId = `${opts.itemId}-orig-${stamp}`;
+  const previewId = `${opts.itemId}-prev-${stamp}`;
+  const thumbId = `${opts.itemId}-thumb-${stamp}`;
+  return {
+    originalId,
+    previewId,
+    thumbId,
+    originalPath: mediaUrl(originalId),
+    previewPath: r2PublicUrlFor(previewKey, cfg) ?? mediaUrl(previewId),
+    thumbPath: r2PublicUrlFor(thumbKey, cfg) ?? mediaUrl(thumbId),
+    originalKey: opts.originalKey,
+    previewKey,
+    thumbKey,
+  };
+}
+
 const g = globalThis as typeof globalThis & {
   __mwUploadParts?: Map<string, { userId: string; mime: string; count: number; parts: Array<Buffer | null> }>;
 };
