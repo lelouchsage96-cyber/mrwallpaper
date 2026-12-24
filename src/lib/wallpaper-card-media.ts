@@ -30,7 +30,7 @@ const CDN_IMAGE = /^https:\/\/cdn\.mrwallpaper\.org\/(?:thumbs|previews)\/[^?#]+
 function cdnWebp(url: string, width: number, quality = 75): string | null {
   if (typeof __DEPLOY_TARGET__ === "undefined" || __DEPLOY_TARGET__ !== "cloudflare") return null;
   if (!CDN_IMAGE.test(url)) return null;
-  return `/cdn-cgi/image/width=${width},quality=${quality},format=auto/${url}`;
+  return `https://mrwallpaper.org/cdn-cgi/image/width=${width},quality=${quality},format=auto/${url}`;
 }
 
 export function cardSource(wallpaper: Card): string {
