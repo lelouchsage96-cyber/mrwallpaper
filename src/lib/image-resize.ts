@@ -5,7 +5,7 @@
  */
 export function resizedImageUrl(url: string, width: number, quality: number): string {
   if (__DEPLOY_TARGET__ === "cloudflare") {
-    return `/cdn-cgi/image/width=${width},quality=${quality},format=auto/${url}`;
+    return `https://mrwallpaper.org/cdn-cgi/image/width=${width},quality=${quality},format=auto/${url}`;
   }
   return `/_vercel/image?url=${encodeURIComponent(url)}&w=${width}&q=${quality}`;
 }
@@ -19,5 +19,5 @@ export function resizedImageUrl(url: string, width: number, quality: number): st
 export function resizedDownloadUrl(url: string | null | undefined, width: number): string | null {
   if (typeof __DEPLOY_TARGET__ === "undefined" || __DEPLOY_TARGET__ !== "cloudflare") return null;
   if (!url || !/^https:\/\//.test(url)) return null;
-  return `/cdn-cgi/image/width=${width},fit=scale-down,quality=85,format=jpeg,metadata=none/${url}`;
+  return `https://mrwallpaper.org/cdn-cgi/image/width=${width},fit=scale-down,quality=85,format=jpeg,metadata=none/${url}`;
 }
