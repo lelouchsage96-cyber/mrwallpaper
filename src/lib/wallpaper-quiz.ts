@@ -488,6 +488,8 @@ export class QuizGame {
       const picked = question.options.find((option) => option.id === answer);
       if (picked?.traits.length === 1) yes(picked.traits[0]);
       if (picked?.id === "character") no("person");
+      // "Is it from an anime?" about a car sounds odd.
+      if (picked?.id === "car") (["anime", "hero", "cartoon", "game", "animal"] as const).forEach(no);
     }
     return known;
   }

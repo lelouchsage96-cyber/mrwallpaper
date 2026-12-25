@@ -102,6 +102,8 @@ test("an answer settles every later question it already covers", () => {
   without(after(["porsche", "yes"]), "car", "about");
   without(after(["about", "character"], ["character", "anime"]), "hero", "cartoon", "game", "person", "spiderman");
   without(after(["about", "person"]), "person", "character", "anime", "hero");
+  without(after(["about", "car"]), "car", "anime", "cartoon", "animal", "cat", "spiderman");
+  assert.ok(left(after(["about", "animal"])).includes("cartoon"));
   without(after(["colour", "pink"]), "mono");
   // A "Not sure" settles nothing, and other subjects stay open.
   assert.ok(left(after(["animal", "unsure"])).includes("cat"));
