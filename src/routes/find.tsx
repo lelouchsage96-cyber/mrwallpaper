@@ -275,6 +275,7 @@ function Answers({ question, onAnswer }: { question: QuizQuestion; onAnswer: (va
     taken.current = true;
     onAnswer(value);
   }
+  const none = question.kind === "pick" && question.none;
   const swatches = question.kind === "pick" && question.options.every((option) => option.hex);
   return (
     <div>
@@ -298,10 +299,10 @@ function Answers({ question, onAnswer }: { question: QuizQuestion; onAnswer: (va
       )}
       <button
         type="button"
-        onClick={() => choose("unsure")}
+        onClick={() => choose(none ? "none" : "unsure")}
         className="mt-3 h-11 w-full rounded-full text-sm text-muted active:text-fg"
       >
-        {question.kind === "yesno" ? "Not sure" : "None of these"}
+        {none ? "None of these" : "Not sure"}
       </button>
     </div>
   );

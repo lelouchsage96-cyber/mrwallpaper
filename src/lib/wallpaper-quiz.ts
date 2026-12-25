@@ -5,7 +5,9 @@
  * Wallpapers carry no mood or colour fields, so each one's traits are read from
  * the text it already has: title, keyword, tags, alt text and description. That
  * happens on the server, once per catalogue copy, so a new upload joins the game
- * by itself. The browser gets a small table of traits and does the guessing.
+ * by itself. Main colours come from the pictures instead, through a table made
+ * ahead of time (`server/quiz-colours.json`); a wallpaper that is not in it goes
+ * by its text. The browser gets a small table of traits and does the guessing.
  *
  * Pure: no server or app imports. `src/lib/wallpaper-quiz.test.ts` covers it.
  */
@@ -170,7 +172,8 @@ export function readTraits(item: QuizSource): Strength[] {
 /** An option stands for any one of its traits. */
 export type QuizOption = { id: string; label: string; traits: Trait[]; hex?: string };
 export type QuizQuestion =
-  | { id: string; kind: "pick"; text: string; options: QuizOption[] }
+  /** `none`: "None of these" is an answer of its own, not a "Not sure". */
+  | { id: string; kind: "pick"; text: string; options: QuizOption[]; none?: true }
   | { id: string; kind: "yesno"; text: string; trait: Trait };
 
 const yesNo = (trait: Trait, text: string): QuizQuestion => ({ id: trait, kind: "yesno", text, trait });
@@ -202,7 +205,7 @@ export const QUESTIONS: QuizQuestion[] = [
     ],
   },
   {
-    id: "about", kind: "pick", text: "What’s on it?",
+    id: "about", kind: "pick", text: "What’s on it?", none: true,
     options: [
       { id: "character", label: "A character", traits: ["anime", "hero", "cartoon", "game"] },
       { id: "words", label: "Words or a quote", traits: ["words"] },
@@ -215,7 +218,7 @@ export const QUESTIONS: QuizQuestion[] = [
     ],
   },
   {
-    id: "character", kind: "pick", text: "What kind of character?",
+    id: "character", kind: "pick", text: "What kind of character?", none: true,
     options: [
       { id: "anime", label: "Anime", traits: ["anime"] },
       { id: "hero", label: "Superhero or villain", traits: ["hero"] },
@@ -224,7 +227,7 @@ export const QUESTIONS: QuizQuestion[] = [
     ],
   },
   {
-    id: "place", kind: "pick", text: "What can you see in it?",
+    id: "place", kind: "pick", text: "What can you see in it?", none: true,
     options: [
       { id: "sky", label: "The sky", traits: ["sky"] },
       { id: "space", label: "Moon and stars", traits: ["space"] },
@@ -252,7 +255,7 @@ export const QUESTIONS: QuizQuestion[] = [
   yesNo("wildcat", "Is it a wild animal, like a lion or a wolf?"),
   yesNo("music", "Is it about music?"),
   yesNo("fashion", "Is it a streetwear or fashion look?"),
-  yesNo("money", "Does it feel rich?"),
+  yesNo("money", "Is it about money or luxury?"),
   yesNo("sky", "Can you see the sky?"),
   yesNo("space", "Is it up in space, or under the moon and stars?"),
   yesNo("water", "Is there water, like the sea or rain?"),
@@ -268,7 +271,7 @@ export const QUESTIONS: QuizQuestion[] = [
   yesNo("game", "Is it from a video game?"),
   yesNo("retro", "Does it look old school?"),
   yesNo("plain", "Do you want it clean and simple?"),
-  yesNo("neon", "Does it glow?"),
+  yesNo("neon", "Is something glowing, like neon or lightning?"),
   yesNo("spiderman", "Is it Spider-Man?"),
   yesNo("batman", "Is it Batman?"),
   yesNo("snoopy", "Is it Snoopy?"),
@@ -282,6 +285,31 @@ export const QUESTIONS: QuizQuestion[] = [
   yesNo("nike", "Is there a Nike logo?"),
 ];
 
+/** Trait -> the narrower traits inside it. No animal means no cat; a cat means an animal. */
+const NARROWER: Partial<Record<Trait, Trait[]>> = {
+  animal: ["cat", "dog", "wildcat", "snoopy"],
+  cartoon: ["snoopy"],
+  sport: ["football"],
+  football: ["ronaldo", "messi", "neymar"],
+  person: ["ronaldo", "messi", "neymar"],
+  hero: ["spiderman", "batman", "doom"],
+  anime: ["onepiece", "jujutsu"],
+  car: ["porsche"],
+  fashion: ["nike"],
+  // Moon and stars are in the sky.
+  sky: ["space"],
+};
+
+/** Only one of each group can be true, so a yes to one answers the others. */
+const ONE_OF: Trait[][] = [
+  ["person", "anime", "hero", "cartoon", "game"],
+  ["cat", "dog", "wildcat"],
+  ["ronaldo", "messi", "neymar"],
+  ["spiderman", "batman", "doom"],
+  ["onepiece", "jujutsu"],
+  ["mono", "red", "pink", "blue", "purple", "green", "yellow", "orange", "brown"],
+];
+
 // -- packing ----------------------------------------------------------------
 
 /** What the browser downloads: ids, a popularity step (0 to 9) and traits. */
@@ -291,11 +319,29 @@ export type PackedQuiz = { ids: string[]; pop: string; traits: string };
 const DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZa";
 const ROW = Math.ceil(TRAITS.length / 3);
 
-export function packQuiz(items: Array<QuizSource & { id: string; downloads: number }>): PackedQuiz {
+/** The colour traits, first to last, as `quiz-colours.json` stores them. */
+const COLOURS = TRAITS.slice(TRAITS.indexOf("black"), TRAITS.indexOf("mono") + 1);
+
+/** Puts the colours seen in the picture over the ones read from the text. */
+function useSeenColours(row: Strength[], code: string): void {
+  COLOURS.forEach((trait, i) => {
+    const seen = (Math.floor(DIGITS.indexOf(code[Math.floor(i / 3)]) / [9, 3, 1][i % 3]) % 3) as Strength;
+    const index = TRAITS.indexOf(trait);
+    // A colour the title insists on still counts a little.
+    row[index] = seen || (trait !== "mono" && row[index] === 2 ? 1 : 0);
+  });
+}
+
+/** `colours`: wallpaper id -> its colours as seen in the picture, packed like the traits. */
+export function packQuiz(
+  items: Array<QuizSource & { id: string; downloads: number }>,
+  colours: Record<string, string> = {},
+): PackedQuiz {
   let traits = "";
   let pop = "";
   for (const item of items) {
     const row = readTraits(item);
+    if (colours[item.id]) useSeenColours(row, colours[item.id]);
     for (let i = 0; i < TRAITS.length; i += 3) traits += DIGITS[row[i] * 9 + (row[i + 1] ?? 0) * 3 + (row[i + 2] ?? 0)];
     pop += Math.min(9, Math.floor(Math.log2(1 + Math.max(0, item.downloads))));
   }
@@ -304,18 +350,27 @@ export function packQuiz(items: Array<QuizSource & { id: string; downloads: numb
 
 // -- the game ---------------------------------------------------------------
 
-/** "unsure", "yes", "no", or a picked option's id. */
+/** "unsure", "yes", "no", "none" (of these), or a picked option's id. */
 export type QuizAnswer = string;
 
 /** How likely a "yes" is, by how clearly the text shows the trait. Text misses
  * things and people answer loosely, so nothing is ever ruled out for good. */
 const YES: Record<Strength, number> = { 0: 0.06, 1: 0.45, 2: 0.93 };
 const PICK: Record<Strength, number> = { 0: 0.05, 1: 0.5, 2: 1 };
+/** "None of these", by the clearest trait among the options. */
+const NONE: Record<Strength, number> = { 0: 0.5, 1: 0.25, 2: 0.1 };
 
 export const MIN_QUESTIONS = 5;
 export const MAX_QUESTIONS = 12;
 /** Sure enough to guess early. */
 const CONFIDENT = 0.45;
+
+/** The answers that say something, in the order of the table's columns. */
+function answersTo(question: QuizQuestion): QuizAnswer[] {
+  if (question.kind === "yesno") return ["yes", "no"];
+  const ids = question.options.map((option) => option.id);
+  return question.none ? [...ids, "none"] : ids;
+}
 
 export class QuizGame {
   readonly asked: Array<{ question: QuizQuestion; answer: QuizAnswer }> = [];
@@ -363,9 +418,10 @@ export class QuizGame {
    * per question, so choosing the next question stays instant on a phone.
    */
   private table(question: QuizQuestion): { answers: number; chances: Float32Array; known: Float32Array } {
-    let table = this.tables.get(question.id);
+    const key = question.kind === "yesno" ? question.id : [question.id, ...question.options.map((o) => o.id)].join();
+    let table = this.tables.get(key);
     if (table) return table;
-    const answers = question.kind === "yesno" ? 2 : question.options.length;
+    const answers = answersTo(question).length;
     const chances = new Float32Array(this.size * answers);
     const known = new Float32Array(this.size);
     for (let item = 0; item < this.size; item += 1) {
@@ -374,9 +430,11 @@ export class QuizGame {
         const yes = YES[this.strength(item, question.trait)];
         row = [yes, 1 - yes];
       } else {
-        const raw = question.options.map(
-          (option) => PICK[Math.max(...option.traits.map((trait) => this.strength(item, trait))) as Strength],
+        const clear = question.options.map(
+          (option) => Math.max(...option.traits.map((trait) => this.strength(item, trait))) as Strength,
         );
+        const raw = clear.map((strength) => PICK[strength]);
+        if (question.none) raw.push(NONE[Math.max(...clear) as Strength]);
         const sum = raw.reduce((a, b) => a + b, 0);
         row = raw.map((value) => value / sum);
       }
@@ -386,7 +444,7 @@ export class QuizGame {
       });
     }
     table = { answers, chances, known };
-    this.tables.set(question.id, table);
+    this.tables.set(key, table);
     return table;
   }
 
@@ -404,15 +462,45 @@ export class QuizGame {
     return bits - totals.reduce((sum, p) => sum + (p > 0 ? p * Math.log2(p) : 0), 0);
   }
 
-  /** Traits a picked option already settled ("Superhero" answers "Is there a superhero?"). */
-  private settled(): Set<Trait> {
-    const traits = new Set<Trait>();
+  /**
+   * What the answers so far already say, trait by trait: true, false, or not in
+   * the map. Asking about any of these again would sound like not listening.
+   */
+  private known(): Map<Trait, boolean> {
+    const known = new Map<Trait, boolean>();
+    const no = (trait: Trait) => {
+      if (known.has(trait)) return;
+      known.set(trait, false);
+      NARROWER[trait]?.forEach(no);
+    };
+    const yes = (trait: Trait) => {
+      known.set(trait, true);
+      for (const wider of TRAITS) if (NARROWER[wider]?.includes(trait) && !known.get(wider)) yes(wider);
+      for (const group of ONE_OF) if (group.includes(trait)) group.forEach(no);
+    };
     for (const { question, answer } of this.asked) {
-      if (question.kind !== "pick") continue;
+      if (question.kind === "yesno") {
+        if (answer === "yes") yes(question.trait);
+        else if (answer === "no") no(question.trait);
+        continue;
+      }
+      if (answer === "none") question.options.forEach((option) => option.traits.forEach(no));
       const picked = question.options.find((option) => option.id === answer);
-      if (picked?.traits.length === 1) traits.add(picked.traits[0]);
+      if (picked?.traits.length === 1) yes(picked.traits[0]);
+      if (picked?.id === "character") no("person");
     }
-    return traits;
+    return known;
+  }
+
+  /** The question as it can still be asked, without what is already answered, or null. */
+  private open(question: QuizQuestion, known: Map<Trait, boolean>): QuizQuestion | null {
+    if (question.kind === "yesno") return known.has(question.trait) ? null : question;
+    if (question.id === "character" && !this.asked.some((entry) => entry.answer === "character")) return null;
+    // One answer fits here, and it has been given.
+    if (question.id !== "place" && question.options.some((o) => o.traits.some((trait) => known.get(trait)))) return null;
+    const options = question.options.filter((option) => !option.traits.every((trait) => known.has(trait)));
+    if (options.length === question.options.length) return question;
+    return options.length < 3 ? null : { ...question, options };
   }
 
   /** The next question, or null when it is time to guess. */
@@ -421,10 +509,10 @@ export class QuizGame {
     if (this.asked.length >= MAX_QUESTIONS) return null;
     if (this.asked.length >= MIN_QUESTIONS && Math.max(...this.weights) >= CONFIDENT) return null;
     const used = new Set(this.asked.map((entry) => entry.question.id));
-    const settled = this.settled();
-    const ranked = QUESTIONS.filter(
-      (question) => !used.has(question.id) && !(question.kind === "yesno" && settled.has(question.trait)),
-    )
+    const known = this.known();
+    const ranked = QUESTIONS.filter((question) => !used.has(question.id))
+      .map((question) => this.open(question, known))
+      .filter((question) => question !== null)
       .map((question) => ({ question, gain: this.gain(question) }))
       .sort((a, b) => b.gain - a.gain);
     const best = ranked[0];
@@ -449,10 +537,7 @@ export class QuizGame {
   private replay(): void {
     const weights = Float64Array.from(this.prior);
     for (const { question, answer } of this.asked) {
-      const index =
-        question.kind === "yesno"
-          ? ["yes", "no"].indexOf(answer)
-          : question.options.findIndex((option) => option.id === answer);
+      const index = answersTo(question).indexOf(answer);
       if (index < 0) continue; // not sure
       const { answers, chances } = this.table(question);
       for (let item = 0; item < this.size; item += 1) weights[item] *= chances[item * answers + index];

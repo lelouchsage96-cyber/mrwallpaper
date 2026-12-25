@@ -7,13 +7,14 @@ import { packQuiz, type PackedQuiz } from "@/lib/wallpaper-quiz";
 import { sharedCatalog } from "./guest-catalog-store";
 import { publicServerFnCache } from "./public-cache";
 import { mapCard } from "./queries";
+import colours from "./quiz-colours.json";
 
 /**
  * The guessing game (/find). Both reads come from the saved catalogue only, for
  * signed-in visitors too, so playing never wakes the database.
  */
 
-/** Traits are read from the text once per catalogue copy. */
+/** Traits are read once per catalogue copy. */
 const packed = new WeakMap<GuestCatalog, PackedQuiz>();
 
 export const getQuiz = createServerFn({ method: "GET" })
@@ -23,7 +24,7 @@ export const getQuiz = createServerFn({ method: "GET" })
     if (!catalog) return null;
     let quiz = packed.get(catalog);
     if (!quiz) {
-      quiz = packQuiz(catalog.quizItems());
+      quiz = packQuiz(catalog.quizItems(), colours);
       packed.set(catalog, quiz);
     }
     return quiz;
