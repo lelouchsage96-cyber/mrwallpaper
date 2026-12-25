@@ -210,3 +210,11 @@ export async function fromGuestCatalog<T>(
     return undefined;
   }
 }
+
+/**
+ * The copy itself, whoever asks, for reads that are the same for every visitor
+ * and have no Neon version (the guessing game). Null when there is no copy.
+ */
+export async function sharedCatalog(): Promise<GuestCatalog | null> {
+  return enabled() ? load() : null;
+}

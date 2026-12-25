@@ -17,6 +17,7 @@ import { Route as ContactRouteImport } from './routes/contact'
 import { Route as CreateRouteImport } from './routes/create'
 import { Route as CreatorsRouteImport } from './routes/creators'
 import { Route as FaqRouteImport } from './routes/faq'
+import { Route as FindRouteImport } from './routes/find'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as OpsRouteImport } from './routes/ops'
@@ -119,6 +120,11 @@ const CreatorsRoute = CreatorsRouteImport.update({
 const FaqRoute = FaqRouteImport.update({
   id: '/faq',
   path: '/faq',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FindRoute = FindRouteImport.update({
+  id: '/find',
+  path: '/find',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -446,6 +452,7 @@ export interface FileRoutesByFullPath {
   '/create': typeof CreateRoute
   '/creators': typeof CreatorsRoute
   '/faq': typeof FaqRoute
+  '/find': typeof FindRoute
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/ops': typeof OpsRouteWithChildren
@@ -518,6 +525,7 @@ export interface FileRoutesByTo {
   '/create': typeof CreateRoute
   '/creators': typeof CreatorsRoute
   '/faq': typeof FaqRoute
+  '/find': typeof FindRoute
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/request': typeof RequestRoute
@@ -591,6 +599,7 @@ export interface FileRoutesById {
   '/create': typeof CreateRoute
   '/creators': typeof CreatorsRoute
   '/faq': typeof FaqRoute
+  '/find': typeof FindRoute
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/ops': typeof OpsRouteWithChildren
@@ -666,6 +675,7 @@ export interface FileRouteTypes {
     | '/create'
     | '/creators'
     | '/faq'
+    | '/find'
     | '/login'
     | '/onboarding'
     | '/ops'
@@ -738,6 +748,7 @@ export interface FileRouteTypes {
     | '/create'
     | '/creators'
     | '/faq'
+    | '/find'
     | '/login'
     | '/onboarding'
     | '/request'
@@ -810,6 +821,7 @@ export interface FileRouteTypes {
     | '/create'
     | '/creators'
     | '/faq'
+    | '/find'
     | '/login'
     | '/onboarding'
     | '/ops'
@@ -884,6 +896,7 @@ export interface RootRouteChildren {
   CreateRoute: typeof CreateRoute
   CreatorsRoute: typeof CreatorsRoute
   FaqRoute: typeof FaqRoute
+  FindRoute: typeof FindRoute
   LoginRoute: typeof LoginRoute
   OnboardingRoute: typeof OnboardingRoute
   OpsRoute: typeof OpsRouteWithChildren
@@ -976,6 +989,13 @@ declare module '@tanstack/react-router' {
       path: '/faq'
       fullPath: '/faq'
       preLoaderRoute: typeof FaqRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/find': {
+      id: '/find'
+      path: '/find'
+      fullPath: '/find'
+      preLoaderRoute: typeof FindRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -1514,6 +1534,7 @@ const rootRouteChildren: RootRouteChildren = {
   CreateRoute: CreateRoute,
   CreatorsRoute: CreatorsRoute,
   FaqRoute: FaqRoute,
+  FindRoute: FindRoute,
   LoginRoute: LoginRoute,
   OnboardingRoute: OnboardingRoute,
   OpsRoute: OpsRouteWithChildren,

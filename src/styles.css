@@ -456,6 +456,35 @@ html.light .mw-glass-button {
     0 10px 28px rgb(24 20 12 / 0.09);
 }
 
+/* The guessing game (/find): each question slides in, the phone breathes. */
+.mw-quiz-step {
+  animation: mw-quiz-step 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes mw-quiz-step {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+.mw-quiz-phone {
+  transition: background-color 500ms ease-out;
+}
+
+.mw-quiz-thinking {
+  animation: mw-quiz-thinking 900ms ease-in-out infinite alternate;
+}
+
+@keyframes mw-quiz-thinking {
+  from { transform: rotate(-4deg) scale(0.97); }
+  to { transform: rotate(4deg) scale(1.03); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mw-quiz-step,
+  .mw-quiz-thinking { animation: none; }
+  .mw-quiz-phone { transition: none; }
+}
+
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .mw-glass,
   .mw-glass-nav,
@@ -1462,7 +1491,7 @@ html.light .mw-glass-pill {
     0 12px 30px rgb(24 20 12 / 0.14);
 }
 
-/* The Make your own button eases in once, after the page has settled. */
+/* The floating quiz button eases in once, after the page has settled. */
 .mw-fab {
   animation: mw-fab-in 320ms cubic-bezier(0.22, 1, 0.36, 1) 400ms both;
 }

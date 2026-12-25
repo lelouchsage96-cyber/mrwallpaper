@@ -1,7 +1,8 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Bell, Bookmark, ChevronLeft, ChevronRight, CircleUserRound, Compass, Home, PanelTop, Sparkles, User } from "lucide-react";
+import { Bell, Bookmark, ChevronLeft, ChevronRight, CircleUserRound, Compass, Home, PanelTop, User } from "lucide-react";
 import { useRef } from "react";
 import { MwLockup } from "@/components/mw-mark";
+import { QuizMark } from "@/components/quiz-mark";
 import { SoftLink } from "@/components/soft-link";
 import { DesktopSearch } from "@/components/smart-search";
 import { brand, HOME_PATH } from "@/lib/brand";
@@ -168,18 +169,18 @@ export function DesktopNav() {
 
 export function BottomNav() {
   const pathname = useActivePath();
-  // The maker has its own Download bar, so the shortcut to it stays off there.
-  const showMakeButton = !pathname.startsWith("/create");
+  // The maker has its own Download bar in this corner, so the button stays off there.
+  const showQuizButton = !pathname.startsWith("/create");
 
   return (
     <>
-      {showMakeButton ? (
+      {showQuizButton ? (
         <SoftLink
-          href="/create?from=fab"
-          aria-label="Make your own wallpaper, PFP or banner"
+          href="/find?from=fab"
+          aria-label="Find your wallpaper: a quick guessing game"
           className="mw-fab fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 grid size-13 place-items-center rounded-full bg-brand text-white shadow-[0_10px_28px_-6px_rgb(139_92_246_/_0.7)] ring-1 ring-white/20 transition-transform duration-150 ease-out active:scale-90 lg:hidden"
         >
-          <Sparkles className="size-5.5" strokeWidth={2} />
+          <QuizMark className="size-7" />
         </SoftLink>
       ) : null}
       <nav

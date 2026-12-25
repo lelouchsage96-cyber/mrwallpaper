@@ -586,6 +586,17 @@ export class GuestCatalog {
     return [...words].map(([text, n]) => ({ text, n }));
   }
 
+  /** Phone wallpapers with the text the guessing game reads (`wallpaper-quiz.ts`). */
+  quizItems() {
+    return this.of("wallpaper")
+      .filter((item) => this.onDevice(item, "phone") && item.thumb !== null)
+      .map((item) => ({
+        id: item.id, downloads: item.downloads, title: item.title, keyword: item.primaryKeyword,
+        tags: item.tags.map((index) => this.data.tags[index]), alt: item.altText,
+        description: item.description, category: item.category.slug,
+      }));
+  }
+
   /** The two item queries of loadSuggestIndex. */
   suggestRows() {
     const items = this.of("wallpaper");
