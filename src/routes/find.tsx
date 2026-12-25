@@ -142,7 +142,7 @@ function FindPage() {
   const done = stage.name === "guess" || stage.name === "over";
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+    <main className="mw-quiz mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <header className="flex h-11 items-center gap-3">
         {playing ? (
           <IconButton label="Previous question" onClick={back}><ArrowLeft className="size-5" /></IconButton>
@@ -195,8 +195,8 @@ function FindPage() {
 
       {stage.name === "question" ? (
         <section key={stage.question.id} className="mw-quiz-step flex flex-1 flex-col">
-          <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
-            <Phone tint={tint} className="w-20" />
+          <div className="flex flex-1 flex-col items-center justify-center py-5 text-center">
+            <Phone tint={tint} className="w-20 [@media(max-height:720px)]:hidden" />
             <p className="mt-6 text-sm text-muted">Question {asked + 1}</p>
             <h1 aria-live="polite" className="mt-1 text-[2rem] text-fg">{stage.question.text}</h1>
           </div>
@@ -290,7 +290,7 @@ function Answers({ question, onAnswer }: { question: QuizQuestion; onAnswer: (va
           <button type="button" className={answerClass} onClick={() => choose("no")}>No</button>
         </div>
       ) : swatches ? (
-        <div className="grid grid-cols-4 gap-x-2 gap-y-4">
+        <div className="grid grid-cols-6 gap-x-1 gap-y-4">
           {question.options.map((option) => <Swatch key={option.id} option={option} onPick={() => choose(option.id)} />)}
         </div>
       ) : (
@@ -318,7 +318,7 @@ function Swatch({ option, onPick }: { option: QuizOption; onPick: () => void }) 
     <button type="button" onClick={onPick} className="group flex flex-col items-center gap-1.5 text-xs text-muted">
       <span
         aria-hidden="true"
-        className="size-13 rounded-full ring-1 ring-inset ring-fg/25 transition-transform duration-150 ease-out group-active:scale-90"
+        className="size-11 rounded-full ring-1 ring-inset ring-fg/25 transition-transform duration-150 ease-out group-active:scale-90"
         style={{ background: `radial-gradient(circle at 32% 28%, rgb(255 255 255 / 0.45), transparent 55%), ${option.hex}` }}
       />
       {option.label}

@@ -466,6 +466,9 @@ html.light .mw-glass-button {
   to { opacity: 1; transform: none; }
 }
 
+/* Test copies only: their look switch would cover the answers. */
+.mw-quiz ~ [aria-label="Preview a look"] { display: none; }
+
 .mw-quiz-phone {
   transition: background-color 500ms ease-out;
 }
