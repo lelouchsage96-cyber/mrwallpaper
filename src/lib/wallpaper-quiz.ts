@@ -310,6 +310,9 @@ const ONE_OF: Trait[][] = [
   ["mono", "red", "pink", "blue", "purple", "green", "yellow", "orange", "brown"],
 ];
 
+/** Not worth asking about once it is a car. */
+const CAR_IS_NOT: Trait[] = ["anime", "hero", "cartoon", "game", "animal", "pattern", "statue", "flower", "gothic", "warrior"];
+
 // -- packing ----------------------------------------------------------------
 
 /** What the browser downloads: ids, a popularity step (0 to 9) and traits. */
@@ -489,7 +492,7 @@ export class QuizGame {
       if (picked?.traits.length === 1) yes(picked.traits[0]);
       if (picked?.id === "character") no("person");
       // "Is it from an anime?" about a car sounds odd.
-      if (picked?.id === "car") (["anime", "hero", "cartoon", "game", "animal"] as const).forEach(no);
+      if (picked?.id === "car") CAR_IS_NOT.forEach(no);
     }
     return known;
   }
