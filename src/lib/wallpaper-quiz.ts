@@ -224,7 +224,7 @@ export const QUESTIONS: QuizQuestion[] = [
     ],
   },
   {
-    id: "place", kind: "pick", text: "Where does it take you?",
+    id: "place", kind: "pick", text: "What can you see in it?",
     options: [
       { id: "sky", label: "The sky", traits: ["sky"] },
       { id: "space", label: "Moon and stars", traits: ["space"] },
