@@ -326,12 +326,16 @@ const ROW = Math.ceil(TRAITS.length / 3);
 const COLOURS = TRAITS.slice(TRAITS.indexOf("black"), TRAITS.indexOf("mono") + 1);
 
 /** Puts the colours seen in the picture over the ones read from the text. */
-function useSeenColours(row: Strength[], code: string): void {
+function useSeenColours(row: Strength[], code: string, item: QuizSource): void {
+  // "Red Porsche" is what people call it, even when most of the picture is dark.
+  // A colour only mentioned elsewhere ("red taillights") does not count.
+  const title = traitsIn(item.title);
+  const keyword = traitsIn(item.keyword ?? "");
   COLOURS.forEach((trait, i) => {
-    const seen = (Math.floor(DIGITS.indexOf(code[Math.floor(i / 3)]) / [9, 3, 1][i % 3]) % 3) as Strength;
     const index = TRAITS.indexOf(trait);
-    // A colour the title insists on still counts a little.
-    row[index] = seen || (trait !== "mono" && row[index] === 2 ? 1 : 0);
+    const seen = Math.floor(DIGITS.indexOf(code[Math.floor(i / 3)]) / [9, 3, 1][i % 3]) % 3;
+    const named = trait === "mono" ? 0 : Number(title.has(index)) + Number(keyword.has(index));
+    row[index] = Math.min(2, seen + named) as Strength;
   });
 }
 
@@ -344,7 +348,7 @@ export function packQuiz(
   let pop = "";
   for (const item of items) {
     const row = readTraits(item);
-    if (colours[item.id]) useSeenColours(row, colours[item.id]);
+    if (colours[item.id]) useSeenColours(row, colours[item.id], item);
     for (let i = 0; i < TRAITS.length; i += 3) traits += DIGITS[row[i] * 9 + (row[i + 1] ?? 0) * 3 + (row[i + 2] ?? 0)];
     pop += Math.min(9, Math.floor(Math.log2(1 + Math.max(0, item.downloads))));
   }

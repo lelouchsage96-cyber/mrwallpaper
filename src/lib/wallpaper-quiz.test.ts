@@ -130,5 +130,10 @@ test("colours seen in the picture win over the text", () => {
   const code = "SDAA";
   const game = new QuizGame(packQuiz(catalogue, { w1: code }), middle);
   const at = (trait: Trait) => (game as unknown as { strength(i: number, t: Trait): number }).strength(1, trait);
+  // Its title says red, so red still counts a little.
   assert.deepEqual([at("black"), at("white"), at("red"), at("pink"), at("blue")], [2, 0, 1, 0, 1]);
+  // A colour that only the description or a tag mentions does not.
+  const lights = { ...item("Porsche at Night", "red taillights"), id: "p", downloads: 0, description: "Glowing red taillights." };
+  const dark = new QuizGame(packQuiz([lights], { p: "SAAA" }), middle) as unknown as { strength(i: number, t: Trait): number };
+  assert.equal(dark.strength(0, "red"), 0);
 });
