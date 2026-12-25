@@ -175,7 +175,7 @@ function FindPage() {
 
       {stage.name === "intro" ? (
         <section className="mw-quiz-step flex flex-1 flex-col items-center justify-center text-center">
-          <Phone tint={null} className="w-32" />
+          <Phone tint={null} className="w-32 text-[4rem]" />
           <h1 className="mt-8 text-4xl text-fg">Picture a wallpaper</h1>
           <p className="mt-3 max-w-xs text-base text-muted">
             Answer a few quick questions and I’ll guess the one for you.
@@ -188,7 +188,7 @@ function FindPage() {
 
       {stage.name === "thinking" ? (
         <section role="status" className="flex flex-1 flex-col items-center justify-center text-center">
-          <div className="mw-quiz-thinking"><Phone tint={tint} className="w-32" /></div>
+          <div className="mw-quiz-thinking"><Phone tint={tint} className="w-32 text-[4rem]" /></div>
           <p className="mt-8 font-display text-2xl text-fg">Let me think…</p>
         </section>
       ) : null}
@@ -196,8 +196,8 @@ function FindPage() {
       {stage.name === "question" ? (
         <section key={stage.question.id} className="mw-quiz-step flex flex-1 flex-col">
           <div className="flex flex-1 flex-col items-center justify-center py-5 text-center">
-            <Phone tint={tint} className="w-20 [@media(max-height:720px)]:hidden" />
-            <p className="mt-6 text-sm text-muted">Question {asked + 1}</p>
+            <Phone tint={tint} className="w-20 text-[2.75rem] [@media(max-height:740px)]:w-12 [@media(max-height:740px)]:text-[1.75rem] [@media(max-height:560px)]:hidden" />
+            <p className="mt-5 text-sm text-muted">Question {asked + 1}</p>
             <h1 aria-live="polite" className="mt-1 text-[2rem] text-fg">{stage.question.text}</h1>
           </div>
           <Answers question={stage.question} onAnswer={(value) => answer(stage.question, value)} />
@@ -259,14 +259,8 @@ function Phone({ tint, className }: { tint: string | null; className?: string })
     >
       <span className="absolute inset-0 bg-gradient-to-br from-white/35 via-transparent to-black/45" />
       <span className="absolute top-[4%] h-[3%] w-1/4 rounded-full bg-black/60" />
-      <QuestionGlyph />
+      <span className="relative font-display leading-none text-white [text-shadow:0_2px_10px_rgb(0_0_0_/_0.55)]">?</span>
     </div>
-  );
-}
-
-function QuestionGlyph() {
-  return (
-    <span className="relative font-display text-[2.75rem] leading-none text-white [text-shadow:0_2px_10px_rgb(0_0_0_/_0.55)]">?</span>
   );
 }
 
