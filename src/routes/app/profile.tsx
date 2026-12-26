@@ -35,8 +35,7 @@ import { t } from "@/lib/i18n/en";
 import { brand } from "@/lib/brand";
 import { listDownloads, listNotifications, updateNotificationPref } from "@/lib/server/api";
 import { getOpsSession } from "@/lib/server/ops";
-import { saveQuickTools, useQuickTools } from "@/lib/quick-tools";
-import type { DownloadHistoryItem } from "@/lib/types";
+import type { DownloadHistoryItem, OpsSession } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DownloadHistoryList } from "@/components/download-history";
 import { showActionToast } from "@/components/action-toast";
@@ -48,7 +47,7 @@ function ProfilePage() {
   const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
   const [showOps, setShowOps] = useState(false);
-  const tools = useQuickTools();
+  const [tools, setTools] = useState<NonNullable<OpsSession["tools"]>>([]);
   const [downloads, setDownloads] = useState<DownloadHistoryItem[]>([]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -79,7 +78,7 @@ function ProfilePage() {
     void getOpsSession()
       .then((s) => {
         setShowOps(s.canModerate || s.canClaim);
-        saveQuickTools(userId, s.tools);
+        setTools(s.tools ?? []);
       })
       .catch(() => undefined);
     void listDownloads()

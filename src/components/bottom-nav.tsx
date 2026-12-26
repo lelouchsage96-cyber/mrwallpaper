@@ -2,7 +2,6 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { Bell, Bookmark, ChevronLeft, ChevronRight, CircleUserRound, Compass, Home, PanelTop, User } from "lucide-react";
 import { useRef } from "react";
 import { MwLockup } from "@/components/mw-mark";
-import { QuickToolLinks } from "@/components/quick-tools";
 import { QuizMark } from "@/components/quiz-mark";
 import { SoftLink } from "@/components/soft-link";
 import { DesktopSearch } from "@/components/smart-search";
@@ -92,16 +91,13 @@ export function DesktopNav() {
             </a>
           </li>
         </ul>
-        <div className="flex shrink-0 items-center gap-1">
-          <QuickToolLinks />
-          <Link
-            to="/app/notifications"
-            aria-label={t.home.notifications}
-            className="grid size-10 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-elevated hover:text-fg"
-          >
-            <Bell className="size-4.5" strokeWidth={1.7} />
-          </Link>
-        </div>
+        <Link
+          to="/app/notifications"
+          aria-label={t.home.notifications}
+          className="grid size-10 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-elevated hover:text-fg"
+        >
+          <Bell className="size-4.5" strokeWidth={1.7} />
+        </Link>
       </div>
 
       {showHomeBrowse ? (

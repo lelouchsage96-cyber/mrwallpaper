@@ -23,7 +23,6 @@ import { readRecentlyViewed } from "@/lib/recently-viewed";
 import { cn } from "@/lib/utils";
 import { HolidayBanner, HolidayShelf, holidayShelfShown } from "@/components/holiday";
 import { MakerPromoTile } from "@/components/maker-promo";
-import { QuickToolLinks } from "@/components/quick-tools";
 import { MwLockup } from "@/components/mw-mark";
 import { FilterChipGrid, HomeShelves, ShortcutRow, useNewTags } from "@/components/phone-home";
 
@@ -117,7 +116,6 @@ function HomePage() {
             <MwLockup wordClassName="h-6" />
           </Link>
           <div className="flex items-center gap-1">
-            <QuickToolLinks />
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
