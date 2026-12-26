@@ -1,6 +1,7 @@
 import { ChevronRight, CircleUserRound, Image as ImageIcon, PanelTop, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { LazyImage } from "@/components/lazy";
+import { QuickToolShortcuts } from "@/components/quick-tools";
 import { SoftLink } from "@/components/soft-link";
 import { WallpaperGrid, WallpaperGridSkeleton } from "@/components/wallpaper-grid";
 import { getPhoneShelves, searchWallpapers } from "@/lib/server/api";
@@ -27,6 +28,7 @@ export function ShortcutRow() {
   return (
     <nav aria-label="Shortcuts" className="-mx-4 mb-6 lg:hidden">
       <ul className={cn("flex justify-between gap-1 overflow-x-auto px-3", hideScrollbar)}>
+        <QuickToolShortcuts />
         {SHORTCUTS.map(({ href, label, icon: Icon }) => (
           <li key={href} className="min-w-[4.25rem] flex-1">
             <SoftLink

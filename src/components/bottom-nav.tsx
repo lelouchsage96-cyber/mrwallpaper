@@ -92,17 +92,16 @@ export function DesktopNav() {
             </a>
           </li>
         </ul>
-        <QuickToolLinks
-          className="size-10 rounded-full text-muted transition-colors hover:bg-elevated hover:text-fg"
-          iconClassName="size-4.5"
-        />
-        <Link
-          to="/app/notifications"
-          aria-label={t.home.notifications}
-          className="grid size-10 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-elevated hover:text-fg"
-        >
-          <Bell className="size-4.5" strokeWidth={1.7} />
-        </Link>
+        <div className="flex shrink-0 items-center gap-1">
+          <QuickToolLinks />
+          <Link
+            to="/app/notifications"
+            aria-label={t.home.notifications}
+            className="grid size-10 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-elevated hover:text-fg"
+          >
+            <Bell className="size-4.5" strokeWidth={1.7} />
+          </Link>
+        </div>
       </div>
 
       {showHomeBrowse ? (
