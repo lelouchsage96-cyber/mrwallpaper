@@ -19,7 +19,6 @@ import {
   Pin,
   Share2,
   ShieldCheck,
-  Smartphone,
   Sparkles,
   Upload,
   type LucideIcon,
@@ -30,6 +29,7 @@ import { authClient, signOut } from "@/lib/auth/client";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { Button } from "@/components/ui/button";
 import { MwMark } from "@/components/mw-mark";
+import { ToolMark } from "@/components/tool-mark";
 import { useTheme, type Theme } from "@/components/theme-provider";
 import { t } from "@/lib/i18n/en";
 import { brand } from "@/lib/brand";
@@ -170,8 +170,8 @@ function ProfilePage() {
       {(user ? tools : []).map((tool) => (
         // A page of its own outside this app, so a normal link instead of a router link.
         <a key={tool.href} href={tool.href} className="mt-4 flex items-center gap-3 rounded-[18px] bg-elevated p-4 ring-1 ring-border">
-          <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-brand/15 text-fg" aria-hidden>
-            <Smartphone className="size-5" />
+          <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-brand" aria-hidden>
+            <ToolMark className="size-[30px]" />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-medium text-fg">{tool.label}</span>
