@@ -6,35 +6,27 @@ import type { OpsSession } from "@/lib/types";
  *
  * The server alone decides who gets them (see `getOpsSession`), and the pages
  * check again themselves, so this is only a convenience. The last answer is
- * kept on the device: the links show at once, public pages never ask, and
- * signed-out visitors cause no request at all.
+ * kept on the device when Profile, which asks anyway, is opened. Showing the
+ * links never adds a request or a database read, for anyone, on any page.
  */
 export type QuickTool = NonNullable<OpsSession["tools"]>[number];
-type Saved = { userId: string; tools: QuickTool[]; at: number };
+type Saved = { userId: string; tools: QuickTool[] };
 
 const KEY = "mrwallpapers.quick.v1";
-const HOUR = 3_600_000;
 const NONE: QuickTool[] = [];
 const listeners = new Set<() => void>();
 let saved: Saved | null | undefined;
-
-/** Ask again after an hour with links, or a day without, so most accounts cost next to nothing. */
-export function quickToolsStale(entry: Saved | null, userId: string, now: number): boolean {
-  if (!entry || entry.userId !== userId) return true;
-  const age = now - entry.at;
-  return age < 0 || age > (entry.tools.length > 0 ? HOUR : 24 * HOUR);
-}
 
 /** Only links inside this site are ever shown, whatever the device has stored. */
 export function parseQuickTools(raw: string | null): Saved | null {
   try {
     const value = JSON.parse(raw ?? "null") as Partial<Saved> | null;
-    if (!value || typeof value.userId !== "string" || typeof value.at !== "number" || !Array.isArray(value.tools)) return null;
+    if (!value || typeof value.userId !== "string" || !Array.isArray(value.tools)) return null;
     const tools = value.tools.filter(
       (t): t is QuickTool =>
         Boolean(t) && typeof t.href === "string" && /^\/[\w-]/.test(t.href) && typeof t.label === "string" && typeof t.hint === "string",
     );
-    return { userId: value.userId, tools, at: value.at };
+    return { userId: value.userId, tools };
   } catch {
     return null;
   }
@@ -63,7 +55,8 @@ function write(next: Saved | null) {
 }
 
 export function saveQuickTools(userId: string, tools: QuickTool[] | undefined) {
-  write({ userId, tools: tools ?? [], at: Date.now() });
+  if (tools?.length) write({ userId, tools });
+  else clearQuickTools();
 }
 
 export function clearQuickTools() {
@@ -81,25 +74,9 @@ export function useQuickTools(): QuickTool[] {
   return useSyncExternalStore(subscribe, () => read()?.tools ?? NONE, () => NONE);
 }
 
-/** Runs once in the app shell, which already knows who is signed in. */
-export function useQuickToolsSync(userId: string | null, isPending: boolean) {
+/** Drops the links once the app shell knows this account is signed out or another one is in. */
+export function useQuickToolsOwner(userId: string | null, known: boolean) {
   useEffect(() => {
-    if (isPending) return;
-    if (!userId) {
-      clearQuickTools();
-      return;
-    }
-    if (read() && read()?.userId !== userId) clearQuickTools();
-    if (!quickToolsStale(read(), userId, Date.now())) return;
-    let cancelled = false;
-    void import("@/lib/server/ops")
-      .then((ops) => ops.getOpsSession())
-      .then((session) => {
-        if (!cancelled) saveQuickTools(userId, session.tools);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [userId, isPending]);
+    if (known && read() && read()?.userId !== userId) clearQuickTools();
+  }, [userId, known]);
 }
