@@ -159,7 +159,8 @@ function FindPage() {
 
   const asked = game.current?.asked.length ?? 0;
   const playing = stage.name === "question";
-  const done = stage.name === "guess" || stage.name === "won" || stage.name === "lost";
+  // Not while guessing: starting over there would dodge a lost game.
+  const done = stage.name === "won" || stage.name === "lost";
 
   return (
     <main className="mw-quiz mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
@@ -377,7 +378,7 @@ function Tries({ at }: { at: number }) {
 function Streak({ score }: { score: QuizScore }) {
   return (
     <p className="mw-quiz-step inline-flex h-9 items-center gap-2 rounded-full bg-elevated px-4 text-sm text-fg ring-1 ring-border">
-      <Flame aria-hidden="true" className={cn("size-4", score.streak > 0 ? "fill-warn text-warn" : "text-muted")} />
+      <Flame aria-hidden="true" className={cn("size-4", score.streak > 0 ? "fill-orange-400 text-orange-400" : "text-muted")} />
       {score.streak > 0 ? `${score.streak} in a row` : "No streak yet"}
       <span className="text-muted">Best {score.best}</span>
     </p>
@@ -390,7 +391,7 @@ function StreakCount({ result }: { result: QuizResult }) {
   return (
     <div className="mw-quiz-pop mt-6 flex flex-col items-center">
       <div className="flex items-center gap-2 font-display text-7xl leading-none text-fg">
-        <Flame aria-hidden="true" className="size-14 fill-warn text-warn" strokeWidth={1.5} />
+        <Flame aria-hidden="true" className="size-14 fill-orange-400 text-orange-400" strokeWidth={1.5} />
         {result.streak}
       </div>
       <p className="mt-3 text-base text-fg">{result.streak === 1 ? "Your streak starts here" : "wins in a row"}</p>
