@@ -180,7 +180,7 @@ export function BottomNav() {
           aria-label="Find your wallpaper: a quick guessing game"
           className="mw-fab fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 grid size-13 place-items-center rounded-full bg-brand text-white shadow-[0_10px_28px_-6px_rgb(139_92_246_/_0.7)] ring-1 ring-white/20 transition-transform duration-150 ease-out active:scale-90 lg:hidden"
         >
-          <QuizMark className="size-7" />
+          <QuizMark className="size-9" />
         </SoftLink>
       ) : null}
       <nav
