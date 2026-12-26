@@ -35,7 +35,8 @@ import { t } from "@/lib/i18n/en";
 import { brand } from "@/lib/brand";
 import { listDownloads, listNotifications, updateNotificationPref } from "@/lib/server/api";
 import { getOpsSession } from "@/lib/server/ops";
-import type { DownloadHistoryItem, OpsSession } from "@/lib/types";
+import { saveQuickTools, useQuickTools } from "@/lib/quick-tools";
+import type { DownloadHistoryItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DownloadHistoryList } from "@/components/download-history";
 import { showActionToast } from "@/components/action-toast";
@@ -47,7 +48,7 @@ function ProfilePage() {
   const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
   const [showOps, setShowOps] = useState(false);
-  const [tools, setTools] = useState<NonNullable<OpsSession["tools"]>>([]);
+  const tools = useQuickTools();
   const [downloads, setDownloads] = useState<DownloadHistoryItem[]>([]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -78,7 +79,7 @@ function ProfilePage() {
     void getOpsSession()
       .then((s) => {
         setShowOps(s.canModerate || s.canClaim);
-        setTools(s.tools ?? []);
+        saveQuickTools(userId, s.tools);
       })
       .catch(() => undefined);
     void listDownloads()
@@ -166,6 +167,20 @@ function ProfilePage() {
           </Button>
         ) : null}
       </section>
+
+      {(user ? tools : []).map((tool) => (
+        // A page of its own outside this app, so a normal link instead of a router link.
+        <a key={tool.href} href={tool.href} className="mt-4 flex items-center gap-3 rounded-[18px] bg-elevated p-4 ring-1 ring-border">
+          <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-brand/15 text-fg" aria-hidden>
+            <Smartphone className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium text-fg">{tool.label}</span>
+            <span className="text-xs text-muted">{tool.hint}</span>
+          </span>
+          <ChevronRight className="size-4 shrink-0 text-subtle" aria-hidden />
+        </a>
+      ))}
 
       <nav aria-label="Your stuff" className="mt-4 grid grid-cols-4 gap-2">
         <QuickTile to="/app/boards" icon={Bookmark} label="Saved" />
@@ -284,19 +299,6 @@ function ProfilePage() {
             </span>
             <ChevronRight className="size-4 shrink-0 text-subtle" aria-hidden />
           </Link>
-          {tools.map((tool) => (
-            // A page of its own outside this app, so a normal link instead of a router link.
-            <a key={tool.href} href={tool.href} className="flex items-center gap-3 rounded-[18px] bg-elevated p-4 ring-1 ring-border">
-              <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-brand/15 text-fg" aria-hidden>
-                <Smartphone className="size-5" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium text-fg">{tool.label}</span>
-                <span className="text-xs text-muted">{tool.hint}</span>
-              </span>
-              <ChevronRight className="size-4 shrink-0 text-subtle" aria-hidden />
-            </a>
-          ))}
         </section>
       ) : null}
 

@@ -23,6 +23,7 @@ import { readRecentlyViewed } from "@/lib/recently-viewed";
 import { cn } from "@/lib/utils";
 import { HolidayBanner, HolidayShelf, holidayShelfShown } from "@/components/holiday";
 import { MakerPromoTile } from "@/components/maker-promo";
+import { QuickToolLinks } from "@/components/quick-tools";
 import { MwLockup } from "@/components/mw-mark";
 import { FilterChipGrid, HomeShelves, ShortcutRow, useNewTags } from "@/components/phone-home";
 
@@ -116,6 +117,7 @@ function HomePage() {
             <MwLockup wordClassName="h-6" />
           </Link>
           <div className="flex items-center gap-1">
+            <QuickToolLinks className="size-10 rounded-full text-fg transition-colors hover:bg-elevated" />
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
@@ -146,6 +148,7 @@ function HomePage() {
           <p className="mt-1 max-w-sm text-sm text-muted">Find it. Preview it. Download it.</p>
         </div>
         <div className="flex items-center gap-1">
+          <QuickToolLinks className="size-11 rounded-[12px] text-fg" />
           <button type="button" onClick={() => setSearchOpen(true)} aria-label={t.home.search} aria-expanded={searchOpen} className="grid size-11 place-items-center rounded-[12px] text-fg">
             <Search className="size-5" strokeWidth={1.75} />
           </button>

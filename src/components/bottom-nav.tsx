@@ -2,6 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { Bell, Bookmark, ChevronLeft, ChevronRight, CircleUserRound, Compass, Home, PanelTop, User } from "lucide-react";
 import { useRef } from "react";
 import { MwLockup } from "@/components/mw-mark";
+import { QuickToolLinks } from "@/components/quick-tools";
 import { QuizMark } from "@/components/quiz-mark";
 import { SoftLink } from "@/components/soft-link";
 import { DesktopSearch } from "@/components/smart-search";
@@ -91,6 +92,10 @@ export function DesktopNav() {
             </a>
           </li>
         </ul>
+        <QuickToolLinks
+          className="size-10 rounded-full text-muted transition-colors hover:bg-elevated hover:text-fg"
+          iconClassName="size-4.5"
+        />
         <Link
           to="/app/notifications"
           aria-label={t.home.notifications}
