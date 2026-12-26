@@ -1,14 +1,14 @@
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
-import { ArrowLeft, RotateCcw, Share2, X } from "lucide-react";
+import { ArrowLeft, Flame, RotateCcw, Share2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { showActionToast } from "@/components/action-toast";
 import { LazyImage } from "@/components/lazy";
-import { QuizMark } from "@/components/quiz-mark";
 import { SoftLink } from "@/components/soft-link";
 import { WallpaperCard as GridCard } from "@/components/wallpaper-card";
 import { Button } from "@/components/ui/button";
 import { trackEvent } from "@/lib/analytics";
 import { publicDocumentHeaders } from "@/lib/cache-headers";
+import { readScore, recordGame, type QuizResult, type QuizScore } from "@/lib/quiz-streak";
 import { noindexHead } from "@/lib/seo";
 import { getQuiz, getQuizCards } from "@/lib/server/quiz";
 import type { WallpaperCard } from "@/lib/types";
@@ -32,11 +32,12 @@ type Stage =
   | { name: "question"; question: QuizQuestion }
   | { name: "thinking" }
   | { name: "guess"; at: number }
-  | { name: "over" }
+  | { name: "won" }
+  | { name: "lost"; at: number }
   | { name: "error" };
 
-/** Kept while the tab is open, so coming back from a wallpaper shows the guess again. */
-let kept: { game: QuizGame; cards: WallpaperCard[]; at: number } | null = null;
+/** Kept while the tab is open, so coming back from a wallpaper shows the same screen again. */
+let kept: { game: QuizGame; cards: WallpaperCard[]; at: number; result: QuizResult | null } | null = null;
 
 function FindPage() {
   const router = useRouter();
@@ -44,6 +45,9 @@ function FindPage() {
   const [stage, setStage] = useState<Stage>({ name: "intro" });
   const [cards, setCards] = useState<WallpaperCard[]>([]);
   const [tint, setTint] = useState<string | null>(null);
+  // Read after the first paint: the page is the same cached copy for everyone.
+  const [score, setScore] = useState<QuizScore>({ streak: 0, best: 0 });
+  const [result, setResult] = useState<QuizResult | null>(null);
   const game = useRef<QuizGame | null>(null);
   const packed = useRef<Promise<PackedQuiz | null> | null>(null);
   // Bumped on every restart, so a slow answer from an earlier game is ignored.
@@ -55,10 +59,13 @@ function FindPage() {
   }, []);
 
   useEffect(() => {
+    setScore(readScore());
     if (kept) {
       game.current = kept.game;
       setCards(kept.cards);
-      setStage(kept.at < GUESSES ? { name: "guess", at: kept.at } : { name: "over" });
+      setResult(kept.result);
+      if (!kept.result) setStage({ name: "guess", at: kept.at });
+      else setStage(kept.result.won ? { name: "won" } : { name: "lost", at: kept.at });
     }
     // The table arrives while the visitor reads the first screen.
     void load();
@@ -69,6 +76,7 @@ function FindPage() {
     kept = null;
     setCards([]);
     setTint(null);
+    setResult(null);
     setStage({ name: "thinking" });
     const quiz = await load();
     if (mine !== round.current) return;
@@ -95,12 +103,12 @@ function FindPage() {
     try {
       const [found] = await Promise.all([
         getQuizCards({ data: { ids: current.best(GUESSES + 6).map((entry) => entry.id) } }),
-        new Promise((resolve) => setTimeout(resolve, 700)),
+        new Promise((resolve) => setTimeout(resolve, 1100)),
       ]);
       if (mine !== round.current) return;
       if (!found.length) throw new Error("No cards");
       setCards(found);
-      kept = { game: current, cards: found, at: 0 };
+      kept = { game: current, cards: found, at: 0, result: null };
       setStage({ name: "guess", at: 0 });
       window.scrollTo(0, 0);
     } catch {
@@ -124,10 +132,22 @@ function FindPage() {
     else setStage({ name: "intro" });
   }
 
+  /** The game ends here, once: the streak grows or starts again. */
+  function finish(won: boolean, at: number) {
+    if (kept?.result) return;
+    const ended = recordGame(won);
+    if (kept) kept = { ...kept, at, result: ended };
+    setResult(ended);
+    setScore(ended);
+    setStage(won ? { name: "won" } : { name: "lost", at });
+    window.scrollTo(0, 0);
+  }
+
   function wrong(at: number) {
     const next = at + 1;
+    if (next >= Math.min(GUESSES, cards.length)) return finish(true, at);
     if (kept) kept.at = next;
-    setStage(next < Math.min(GUESSES, cards.length) ? { name: "guess", at: next } : { name: "over" });
+    setStage({ name: "guess", at: next });
     window.scrollTo(0, 0);
   }
 
@@ -139,7 +159,7 @@ function FindPage() {
 
   const asked = game.current?.asked.length ?? 0;
   const playing = stage.name === "question";
-  const done = stage.name === "guess" || stage.name === "over";
+  const done = stage.name === "guess" || stage.name === "won" || stage.name === "lost";
 
   return (
     <main className="mw-quiz mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
@@ -164,6 +184,8 @@ function FindPage() {
                 style={{ width: `${Math.max(6, (asked / MAX_QUESTIONS) * 100)}%` }}
               />
             </div>
+          ) : stage.name === "guess" ? (
+            <Tries at={stage.at} />
           ) : null}
         </div>
         {playing ? (
@@ -176,13 +198,14 @@ function FindPage() {
       {stage.name === "intro" ? (
         <section className="mw-quiz-step flex flex-1 flex-col items-center justify-center text-center">
           <Phone tint={null} className="w-32 text-[4rem]" />
-          <h1 className="mt-8 text-4xl text-fg">Picture a wallpaper</h1>
+          <h1 className="mt-8 text-4xl text-fg">Can you beat me?</h1>
           <p className="mt-3 max-w-xs text-base text-muted">
-            Answer a few quick questions and I’ll guess the one for you.
+            Picture any wallpaper from this site. If I can’t guess it in three tries, you win.
           </p>
           <Button className="mt-8 h-13 w-full max-w-xs rounded-full text-base" onClick={() => void start()}>
-            Start
+            {score.streak > 0 ? "Keep my streak going" : "Start"}
           </Button>
+          <div className="mt-5 h-9">{score.best > 0 ? <Streak score={score} /> : null}</div>
         </section>
       ) : null}
 
@@ -205,18 +228,31 @@ function FindPage() {
       ) : null}
 
       {stage.name === "guess" && cards[stage.at] ? (
-        <Guess key={cards[stage.at].id} card={cards[stage.at]} at={stage.at} onWrong={() => wrong(stage.at)} />
+        <Guess key={cards[stage.at].id} card={cards[stage.at]} at={stage.at} onRight={() => finish(false, stage.at)} onWrong={() => wrong(stage.at)} />
       ) : null}
 
-      {stage.name === "over" ? (
-        <section className="mw-quiz-step pt-6">
-          <h1 className="text-center text-3xl text-fg">You got me this time</h1>
-          <p className="mt-2 text-center text-sm text-muted">These came closest to your answers.</p>
-          <div className="mt-6 grid grid-cols-2 gap-3">
-            {cards.slice(GUESSES).map((card) => <GridCard key={card.id} wallpaper={card} />)}
-          </div>
-          <Button className="mt-6 h-12 w-full rounded-full" onClick={() => void start()}>Play again</Button>
+      {stage.name === "won" && result ? (
+        <section className="mw-quiz-step relative pt-4 text-center">
+          <Confetti />
+          <p className="text-sm text-muted">I’m out of guesses</p>
+          <h1 className="mt-1 text-4xl text-fg">You beat me!</h1>
+          <StreakCount result={result} />
+          <Button className="mt-6 h-13 w-full rounded-full text-base" onClick={() => void start()}>
+            Go for {result.streak + 1} in a row
+          </Button>
+          {cards.length > GUESSES ? (
+            <>
+              <h2 className="mt-9 text-xl text-fg">Was yours one of these?</h2>
+              <div className="mt-4 grid grid-cols-2 gap-3 text-left">
+                {cards.slice(GUESSES).map((card) => <GridCard key={card.id} wallpaper={card} />)}
+              </div>
+            </>
+          ) : null}
         </section>
+      ) : null}
+
+      {stage.name === "lost" && result && cards[stage.at] ? (
+        <Lost card={cards[stage.at]} at={stage.at} result={result} onAgain={() => void start()} />
       ) : null}
 
       {stage.name === "error" ? (
@@ -321,9 +357,129 @@ function Swatch({ option, onPick }: { option: QuizOption; onPick: () => void }) 
   );
 }
 
-function Guess({ card, at, onWrong }: { card: WallpaperCard; at: number; onWrong: () => void }) {
+/** Three dots, one for each try: used, this one, still to come. */
+function Tries({ at }: { at: number }) {
+  return (
+    <div role="img" aria-label={`Guess ${at + 1} of ${GUESSES}`} className="flex items-center justify-center gap-2">
+      {Array.from({ length: GUESSES }, (_, i) => (
+        <span
+          key={i}
+          className={cn(
+            "h-2 rounded-full transition-all duration-300 ease-out",
+            i === at ? "w-7 bg-brand" : i < at ? "w-2 bg-fg/25" : "w-2 bg-brand/40",
+          )}
+        />
+      ))}
+    </div>
+  );
+}
+
+function Streak({ score }: { score: QuizScore }) {
+  return (
+    <p className="mw-quiz-step inline-flex h-9 items-center gap-2 rounded-full bg-elevated px-4 text-sm text-fg ring-1 ring-border">
+      <Flame aria-hidden="true" className={cn("size-4", score.streak > 0 ? "fill-warn text-warn" : "text-muted")} />
+      {score.streak > 0 ? `${score.streak} in a row` : "No streak yet"}
+      <span className="text-muted">Best {score.best}</span>
+    </p>
+  );
+}
+
+/** After a win: the new streak, and what is left to reach the best one. */
+function StreakCount({ result }: { result: QuizResult }) {
+  const left = result.best - result.streak;
+  return (
+    <div className="mw-quiz-pop mt-6 flex flex-col items-center">
+      <div className="flex items-center gap-2 font-display text-7xl leading-none text-fg">
+        <Flame aria-hidden="true" className="size-14 fill-warn text-warn" strokeWidth={1.5} />
+        {result.streak}
+      </div>
+      <p className="mt-3 text-base text-fg">{result.streak === 1 ? "Your streak starts here" : "wins in a row"}</p>
+      <p className="mt-1 text-sm text-muted">
+        {result.record
+          ? "That’s your new best"
+          : left > 0
+            ? `${left + 1} more to beat your best of ${result.best}`
+            : result.streak > 1
+              ? "Level with your best. One more beats it"
+              : "Win again to make it grow"}
+      </p>
+    </div>
+  );
+}
+
+const CONFETTI = ["#8b5cf6", "#f9a8d4", "#fcd34d", "#67e8f9", "#c4b5fd"];
+
+function Confetti() {
+  return (
+    <div aria-hidden="true" className="mw-quiz-confetti pointer-events-none absolute inset-x-0 top-0 h-0">
+      {Array.from({ length: 18 }, (_, i) => (
+        <span
+          key={i}
+          style={{
+            left: `${(i * 37 + 6) % 100}%`,
+            backgroundColor: CONFETTI[i % CONFETTI.length],
+            animationDelay: `${(i * 53) % 420}ms`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function wallpaperPath(card: WallpaperCard) {
+  return `/wallpaper/${card.slug || card.id}`;
+}
+
+function Picture({ card, className }: { card: WallpaperCard; className?: string }) {
   const image = gridImage(card, 1080);
-  const path = `/wallpaper/${card.slug || card.id}`;
+  return (
+    <SoftLink
+      href={wallpaperPath(card)}
+      aria-label={`Open ${card.title}`}
+      className={cn(
+        "mw-quiz-reveal mt-4 block w-[min(68vw,calc((100dvh-20.5rem)*9/16))] min-w-40 overflow-hidden rounded-[26px] shadow-[0_24px_60px_-18px_rgb(139_92_246_/_0.7)] ring-2 ring-fg/15",
+        className,
+      )}
+    >
+      <span className="block aspect-[9/16] bg-elevated">
+        <LazyImage
+          src={image.src}
+          srcSet={image.srcSet}
+          sizes="68vw"
+          fallback={card.thumbnailUrl}
+          alt={card.altText}
+          width={card.width}
+          height={card.height}
+          priority
+          className="size-full object-cover"
+        />
+      </span>
+    </SoftLink>
+  );
+}
+
+function Guess({ card, at, onRight, onWrong }: { card: WallpaperCard; at: number; onRight: () => void; onWrong: () => void }) {
+  return (
+    <section className="mw-quiz-step flex flex-1 flex-col items-center pt-2 text-center">
+      <p className="text-sm text-muted">{at === 0 ? "I say it’s…" : at === 1 ? "Hmm. Then it’s…" : "My last try…"}</p>
+      <h1 className="mt-1 line-clamp-2 text-2xl text-fg">{card.title}</h1>
+      <Picture card={card} />
+      <div className="mt-auto grid w-full grid-cols-2 gap-3 pt-5">
+        <button type="button" onClick={onWrong} className={cn(answerClass, "min-h-13 rounded-full")}>Nope</button>
+        <button
+          type="button"
+          onClick={onRight}
+          className="mw-chrome-btn flex min-h-13 items-center justify-center rounded-full text-base font-medium transition-transform duration-150 ease-out active:scale-[0.97]"
+        >
+          You got it
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function Lost({ card, at, result, onAgain }: { card: WallpaperCard; at: number; result: QuizResult; onAgain: () => void }) {
+  const path = wallpaperPath(card);
 
   async function share() {
     const url = `${window.location.origin}${path}`;
@@ -340,34 +496,20 @@ function Guess({ card, at, onWrong }: { card: WallpaperCard; at: number; onWrong
 
   return (
     <section className="mw-quiz-step flex flex-1 flex-col items-center pt-2 text-center">
-      <p className="text-sm text-muted">{at === 0 ? "I’m thinking of…" : at === 1 ? "Then maybe…" : "Last try…"}</p>
-      <h1 className="mt-1 line-clamp-2 text-2xl text-fg">{card.title}</h1>
-      <SoftLink
-        href={path}
-        aria-label={`Open ${card.title}`}
-        className="mt-4 block w-[min(68vw,calc((100dvh-20.5rem)*9/16))] min-w-40 overflow-hidden rounded-[26px] shadow-[0_24px_60px_-18px_rgb(139_92_246_/_0.7)] ring-2 ring-fg/15"
-      >
-        <span className="block aspect-[9/16] bg-elevated">
-          <LazyImage
-            src={image.src}
-            srcSet={image.srcSet}
-            sizes="68vw"
-            fallback={card.thumbnailUrl}
-            alt={card.altText}
-            width={card.width}
-            height={card.height}
-            priority
-            className="size-full object-cover"
-          />
-        </span>
-      </SoftLink>
+      <p className="text-sm text-muted">
+        {result.before > 0
+          ? `Your streak of ${result.before} ends here. Best ${result.best}`
+          : at === 0 ? "First try" : at === 1 ? "On my second try" : "On my very last try"}
+      </p>
+      <h1 className="mt-1 text-3xl text-fg">I win this one</h1>
+      <Picture card={card} />
       <div className="mt-auto w-full pt-5">
         <div className="flex gap-3">
           <SoftLink
             href={path}
             className="mw-chrome-btn flex h-13 flex-1 items-center justify-center rounded-full text-base font-medium transition-transform duration-150 ease-out active:scale-[0.97]"
           >
-            That’s the one
+            Get this wallpaper
           </SoftLink>
           <button
             type="button"
@@ -378,8 +520,8 @@ function Guess({ card, at, onWrong }: { card: WallpaperCard; at: number; onWrong
             <Share2 className="size-5" />
           </button>
         </div>
-        <button type="button" onClick={onWrong} className="mt-2 h-11 w-full rounded-full text-sm text-muted active:text-fg">
-          Not this one
+        <button type="button" onClick={onAgain} className={cn(answerClass, "mt-3 w-full rounded-full")}>
+          Rematch
         </button>
       </div>
     </section>

@@ -482,8 +482,46 @@ html.light .mw-glass-button {
   to { transform: rotate(4deg) scale(1.03); }
 }
 
+.mw-quiz-reveal {
+  animation: mw-quiz-reveal 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes mw-quiz-reveal {
+  from { opacity: 0; transform: scale(0.86) rotate(-3deg); }
+  to { opacity: 1; transform: none; }
+}
+
+.mw-quiz-pop {
+  animation: mw-quiz-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) 160ms both;
+}
+
+@keyframes mw-quiz-pop {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: none; }
+}
+
+.mw-quiz-confetti span {
+  position: absolute;
+  top: -2.5rem;
+  width: 0.5rem;
+  height: 0.8rem;
+  border-radius: 2px;
+  opacity: 0;
+  animation: mw-quiz-confetti 1700ms cubic-bezier(0.3, 0.4, 0.6, 1) both;
+}
+
+@keyframes mw-quiz-confetti {
+  0% { opacity: 0; transform: none; }
+  10% { opacity: 1; }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(24rem) rotate(540deg); }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .mw-quiz-confetti { display: none; }
   .mw-quiz-step,
+  .mw-quiz-reveal,
+  .mw-quiz-pop,
   .mw-quiz-thinking { animation: none; }
   .mw-quiz-phone { transition: none; }
 }
