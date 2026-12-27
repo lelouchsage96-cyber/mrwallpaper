@@ -1546,6 +1546,46 @@ html.light .mw-glass-pill {
   .mw-fab { animation: none; }
 }
 
+/*
+ * The bandit's eyes: mostly still, a glance to the side every few seconds, up
+ * or down once in a while, and a blink. The two loops have different lengths,
+ * so they rarely line up the same way twice. Only transforms, on two small
+ * layers, starting after the page has settled.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .mw-bandit-look { animation: mw-bandit-look 19s ease-in-out 2s infinite; }
+  .mw-bandit-blink { transform-origin: 50% 47.9%; animation: mw-bandit-blink 6.7s ease-in-out 2s infinite; }
+}
+
+@keyframes mw-bandit-look {
+  0% { transform: none; }
+  16.84% { transform: none; }
+  17.79% { transform: translateX(-8.33%); }
+  22.63% { transform: translateX(-8.33%); }
+  23.58% { transform: none; }
+  38.95% { transform: none; }
+  39.89% { transform: translateX(-8.33%); }
+  42.11% { transform: translateX(-8.33%); }
+  43.05% { transform: none; }
+  55.79% { transform: none; }
+  56.74% { transform: translate(-4.17%, -4.2%); }
+  61.58% { transform: translate(-4.17%, -4.2%); }
+  62.53% { transform: none; }
+  76.84% { transform: none; }
+  77.79% { transform: translateX(-8.33%); }
+  83.68% { transform: translateX(-8.33%); }
+  84.63% { transform: translate(-4.17%, 4%); }
+  87.89% { transform: translate(-4.17%, 4%); }
+  88.84% { transform: none; }
+  100% { transform: none; }
+}
+
+@keyframes mw-bandit-blink {
+  0%, 82% { transform: none; }
+  83.6% { transform: scaleY(0.08); }
+  85.6%, 100% { transform: none; }
+}
+
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .mw-glass-pill {
     background: color-mix(in oklab, var(--color-elevated) 94%, var(--color-bg));
