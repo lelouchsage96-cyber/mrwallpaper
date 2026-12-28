@@ -1,29 +1,143 @@
-export const termsOfService = [
-  "Last updated: September 18, 2026. These Terms of Service govern your use of MrWallpaper and mrwallpaper.org, including the installable web-app experience. By using the service, you agree to these terms. If you do not agree, do not use the service.",
-  "Service description. MrWallpaper provides free wallpapers and related browsing, search, personalization, account, favorites, download, community-submission, and installed web-app features. The website is offered as a free service. We may add, remove, improve, or discontinue features over time.",
-  "Accounts. An account is not required to download ordinary free wallpapers. Some features, including favorites, saved activity, notifications, and wallpaper submissions, may require an account. You are responsible for the accuracy of information associated with your account and for keeping your credentials secure.",
-  "Community wallpaper submissions. Signed-in users may submit wallpapers for review. By submitting content, you confirm that you created it or otherwise have the rights and permissions needed to let MrWallpaper store, review, display, reproduce, make available for download, and distribute it as a free wallpaper. You retain any ownership you already have; submitting does not transfer copyright ownership to MrWallpaper.",
-  "License for approved submissions. For content you submit, you grant MrWallpaper a non-exclusive, worldwide, royalty-free license to host, store, process, resize, create previews and thumbnails from, display, promote, and distribute the submitted content through MrWallpaper for as long as it remains part of the service. You may contact us to request removal, subject to reasonable technical, legal, and backup-retention requirements.",
-  "Submission review. Community submissions are not published automatically. MrWallpaper may approve, reject, remove, or request changes to a submission based on quality, duplication, safety, rights concerns, metadata accuracy, or service needs. Submission does not guarantee publication, attribution, payment, compensation, or continued availability.",
-  "AI-assisted metadata. Submitters may optionally use an AI-assisted metadata feature to generate a title, description, tags, alt text, primary keyword, or category suggestion from an uploaded wallpaper preview. AI-generated suggestions can be inaccurate. Submitters should review and correct the metadata before submitting, and MrWallpaper may edit metadata during moderation.",
-  "Personalization. Recommendations, sorting, and other content suggestions may use saved preferences, category interests, favorites, or service activity. Personalized results are provided for convenience and may change over time.",
-  "Acceptable use. You may not interfere with the service, attempt unauthorized access, abuse automated systems, bypass security controls, upload malicious content, submit content you do not have the right to distribute, or use MrWallpaper in a way that violates applicable law or the rights of others.",
-  "Wallpaper use and intellectual property. Wallpapers may be owned by MrWallpaper, community contributors, licensors, or other rights holders. Unless a specific wallpaper or rights holder states otherwise, downloads are provided for personal device-background use only. Downloading a wallpaper does not transfer ownership or give permission to resell, redistribute, sublicense, mirror, falsely claim authorship of, or commercially exploit it.",
-  "Installed web app and updates. MrWallpaper may be installed as a Progressive Web App and may cache parts of the service on your device. Cached pages or static assets can occasionally be older than the latest version until the app refreshes or updates.",
-  "Copyright complaints. If you believe content on MrWallpaper infringes your rights, use the available reporting process or contact us with enough information to identify the copyrighted work, the allegedly infringing material and its URL, your contact information, and the basis of your claim. We may remove or restrict content while reviewing a complaint.",
-  "Availability. We aim to keep MrWallpaper available and reliable, but we do not guarantee uninterrupted, error-free, or permanent access. Maintenance, provider outages, abuse prevention, technical issues, cached versions, or other events may temporarily affect the service.",
-  "Third-party services. MrWallpaper relies on third-party providers for hosting, storage, authentication, databases, DNS/CDN, analytics where configured, transactional email, and optional AI-assisted metadata generation. Those providers process information as needed to provide their services and are subject to their own terms and policies.",
-  "Suspension and termination. We may restrict or terminate access when reasonably necessary to protect the service or users, respond to legal requirements, address security or copyright risks, or stop abuse or violations of these terms.",
-  "Disclaimers. MrWallpaper is provided on an 'as is' and 'as available' basis to the extent permitted by law. We do not guarantee that every wallpaper is suitable for every device, purpose, or jurisdiction, or that all recommendations, AI-generated metadata, and content will always be complete or error-free.",
-  "Limitation of liability. To the maximum extent permitted by applicable law, MrWallpaper and its operators will not be liable for indirect, incidental, special, consequential, or punitive damages arising from use of or inability to use the service. Nothing in these terms excludes liability that cannot legally be excluded.",
-  "Changes to these terms. We may update these Terms of Service as the service changes. Continued use of MrWallpaper after updated terms are posted means you accept the revised terms to the extent permitted by law.",
-];
+import type { LegalText } from "@/lib/legal-pages";
 
-export const copyrightPolicy = [
-  "Only content that may lawfully be distributed should be published on MrWallpaper. Existing catalog wallpapers are uploaded and managed by MrWallpaper, while community submissions are reviewed before publication. A submission being approved does not guarantee that it is free of third-party rights.",
-  "Community submitters must confirm that they created the submitted image or have permission to share and distribute it. MrWallpaper may reject, remove, restrict, or investigate content when ownership or permission is unclear, when a credible complaint is received, or when we otherwise become aware of a rights issue.",
-  "To report infringement, use Report on a wallpaper where available or contact us through the site. Identify the copyrighted work, provide the exact MrWallpaper URL or enough information to locate the material, provide your contact information, explain the basis of your claim, and state that you have a good-faith belief the disputed use is not authorized by the rights holder, its agent, or applicable law.",
-  "Your complaint should also state that the information you provide is accurate and that you are the rights holder or are authorized to act on the rights holder's behalf. Including your physical or electronic signature helps us verify and process the request.",
-  "We may remove or restrict content while a complaint is reviewed and may take action against accounts associated with repeated infringement. Where appropriate, we may ask for additional information before acting.",
-  "Knowingly submitting false or misleading copyright claims may have legal consequences. This page provides general process information and is not legal advice.",
-];
+export const termsOfService: LegalText = {
+  description: "The rules for using MrWallpaper, what you may do with downloads, and what happens when you submit a wallpaper.",
+  updated: "December 28, 2026",
+  sections: [
+    {
+      title: "Using the site",
+      body: [
+        "These Terms of Service cover MrWallpaper at mrwallpaper.org, including the web app you can install. By using the service, you agree to these terms. If you do not agree, do not use the service.",
+      ],
+    },
+    {
+      title: "What we offer",
+      body: [
+        "MrWallpaper offers free wallpapers, profile pictures (PFPs) and TikTok banners, a maker for your own designs, a guessing quiz, boards for saving things, and a way to request or submit wallpapers. We may add, change or remove features over time.",
+      ],
+    },
+    {
+      title: "Accounts",
+      body: [
+        "You can browse, use the maker and download up to 3 items a day without an account. Downloading more, saving to boards, notifications, reporting and submitting need a free account.",
+        "Keep your account information accurate, and keep your password and sign-in codes to yourself. You can delete your account from your [Profile](/app/profile). The [Privacy Policy](/legal/privacy) says what is removed.",
+      ],
+    },
+    {
+      title: "What you may do with downloads",
+      body: [
+        "Images here may belong to MrWallpaper, community contributors or other rights holders. Unless a specific image says otherwise, downloads are for your own personal use: wallpapers on your devices, and PFPs and banners on your own profiles.",
+        "Downloading does not make you the owner. Do not resell, redistribute, sublicense or re-upload our images as a collection, claim you made them, or use them commercially.",
+      ],
+    },
+    {
+      title: "Designs you make",
+      body: [
+        "You are responsible for the photos and words you put in the [maker](/create), so use only what you have the right to use. Anyone who has the link to a design you share can open it.",
+      ],
+    },
+    {
+      title: "Submitting a wallpaper",
+      body: [
+        "Signed-in users may submit wallpapers for review. By submitting, you confirm that you created the image or have the rights and permissions needed for MrWallpaper to store, review, display, reproduce and distribute it as a free download. You keep any ownership you already have. Submitting does not transfer copyright to MrWallpaper.",
+        "You grant MrWallpaper a non-exclusive, worldwide, royalty-free license to host, store, process, resize, create previews and thumbnails from, display, promote and distribute the submitted content through MrWallpaper for as long as it remains part of the service. You may contact us to request removal, subject to reasonable technical, legal and backup-retention requirements.",
+        "Nothing is published automatically. We may approve, reject, edit the details of, or remove a submission because of quality, duplication, safety, rights concerns, wrong details or the needs of the service. Submitting does not guarantee publication, credit, payment or continued availability. The [Community Guidelines](/legal/guidelines) also apply.",
+      ],
+    },
+    {
+      title: "AI suggestions",
+      body: [
+        "When you submit a wallpaper, you can ask OpenAI for a suggested title, description, tags, alt text, keyword and category. Suggestions can be wrong, so check them before you submit.",
+      ],
+    },
+    {
+      title: "What is not allowed",
+      body: [
+        "Do not interfere with the service, try to get into accounts or systems that are not yours, get around limits or security, abuse automated tools, upload harmful files, submit content you have no right to share, or use MrWallpaper in a way that breaks the law or other people’s rights.",
+      ],
+    },
+    {
+      title: "Copyright complaints",
+      body: ["If something here uses your work without permission, follow the steps in our [Copyright Policy](/legal/copyright). We may remove or restrict content while we review a complaint."],
+    },
+    {
+      title: "Other sites",
+      body: [
+        "We rely on other companies for hosting, storage, sign-in, email, analytics and optional AI suggestions. The [Privacy Policy](/legal/privacy) lists them. Our shop on Fourthwall and tip page on Ko-fi are separate sites, and their own terms cover anything you buy or give there.",
+      ],
+    },
+    {
+      title: "Availability",
+      body: [
+        "We aim to keep MrWallpaper available and reliable, but we do not guarantee uninterrupted, error-free or permanent access. An installed web app or a saved page can sometimes be older than the live site.",
+      ],
+    },
+    {
+      title: "Suspension",
+      body: [
+        "We may restrict or end access when reasonably necessary to protect the service or its users, respond to legal requirements, deal with security or copyright risks, or stop abuse or breaches of these terms.",
+      ],
+    },
+    {
+      title: "Disclaimers",
+      body: [
+        "MrWallpaper is provided on an “as is” and “as available” basis to the extent permitted by law. We do not guarantee that every image suits every device, purpose or jurisdiction, or that all recommendations, AI-generated details and content will always be complete or error-free.",
+      ],
+    },
+    {
+      title: "Limitation of liability",
+      body: [
+        "To the maximum extent permitted by applicable law, MrWallpaper and its operators will not be liable for indirect, incidental, special, consequential or punitive damages arising from use of or inability to use the service. Nothing in these terms excludes liability that cannot legally be excluded.",
+      ],
+    },
+    {
+      title: "Changes to these terms",
+      body: [
+        "We may update these terms as the service changes. Continued use of MrWallpaper after updated terms are posted means you accept them to the extent permitted by law.",
+      ],
+    },
+  ],
+};
+
+export const copyrightPolicy: LegalText = {
+  description: "How to tell MrWallpaper that an image uses your work without permission, and what happens next.",
+  updated: "December 28, 2026",
+  sections: [
+    {
+      title: "Is something here yours?",
+      body: ["If an image on MrWallpaper uses your work without your permission, tell us and we will look at it. You do not need an account."],
+      points: [
+        { label: "Send a message on the site", text: "open the [request form](/request), pick Feedback, and add your email so we can reply. It takes one link per message." },
+        { label: "Message us on Instagram", text: "the link is on our [Contact](/contact) page. Use this if you have more to send." },
+      ],
+      after:
+        "If you are signed in, you can also use Report on a wallpaper’s page and choose Copyright. That flags the wallpaper for us, but it has no room for details, so please send a message as well.",
+    },
+    {
+      title: "What to include",
+      points: [
+        { text: "The address of the page on mrwallpaper.org, or enough to help us find the image." },
+        { text: "What your original work is and where we can see it." },
+        { text: "Your name and how to reach you." },
+        { text: "That you own the work or are allowed to act for the owner." },
+        { text: "That you believe in good faith the use is not allowed by the owner, the owner’s agent or the law." },
+        { text: "That what you are telling us is accurate." },
+      ],
+      after: "Signing the message with your full name helps us check and process it.",
+    },
+    {
+      title: "What we do with it",
+      body: [
+        "We may remove or restrict the image while we review the complaint, and we may ask you for more information. Accounts that repeatedly submit other people’s work may lose access.",
+        "Knowingly making a false claim can have legal consequences.",
+      ],
+    },
+    {
+      title: "How images get here",
+      body: [
+        "MrWallpaper uploads and manages its own catalog. Wallpapers from the community are checked by hand first, and the person submitting confirms that they made the image or have permission to share it. Our approval does not guarantee that nobody else has rights in an image, which is why we want to hear from you.",
+        "This page explains our process and is not legal advice.",
+      ],
+    },
+  ],
+};

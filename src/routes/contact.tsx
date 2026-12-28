@@ -20,27 +20,35 @@ function ContactPage() {
       <InfoPageHeader
         eyebrow="Contact"
         title="Contact Us"
-        description="Questions, feedback or a wallpaper issue? The fastest way to reach MrWallpaper is through Instagram."
+        description="Questions, feedback or a problem with a wallpaper? Message us on Instagram, or write to us here on the site."
       />
 
       <section className="mt-8 max-w-2xl rounded-2xl border border-border/70 bg-elevated/45 p-5 sm:p-6">
         <p className="text-sm leading-relaxed text-muted sm:text-base">
-          For support, feedback, or website questions, send us a message on Instagram. Please include any relevant wallpaper or page URL so we can help faster.
+          Please include the address of the wallpaper or page you mean, so we can help faster. To write to us here, choose Feedback on the form and add your email if you’d like a reply.
         </p>
 
-        <a
-          href={brand.social.instagram}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-6 inline-flex min-h-11 items-center rounded-full bg-fg px-5 text-sm font-medium text-bg transition-opacity hover:opacity-90"
-        >
-          Message us on Instagram
-        </a>
+        <div className="mt-6 flex flex-wrap gap-2">
+          <a
+            href={brand.social.instagram}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-11 items-center rounded-full bg-fg px-5 text-sm font-medium text-bg transition-opacity hover:opacity-90"
+          >
+            Message us on Instagram
+          </a>
+          <a
+            href="/request"
+            className="inline-flex min-h-11 items-center rounded-full bg-elevated px-5 text-sm font-medium text-fg transition-colors hover:bg-surface"
+          >
+            Write to us here
+          </a>
+        </div>
 
         <p className="mt-6 border-t border-border/70 pt-5 text-sm text-muted">
-          For copyright complaints, please review our{" "}
+          If something here uses your work without permission, see our{" "}
           <a href={brand.legal.copyright} className="font-medium text-fg underline underline-offset-4">
-            Copyright Complaint process
+            Copyright Policy
           </a>
           .
         </p>

@@ -17,7 +17,7 @@ const items: Array<{ id: string; question: string; answer: ReactNode }> = [
   {
     id: "account",
     question: "Do I need an account to download wallpapers?",
-    answer: <>No. You can browse and download published wallpapers without signing in. An account is required for community features such as submitting a wallpaper.</>,
+    answer: <>No. You can browse everything and download 3 items a day without signing in. A free account takes that limit away, and you need one to save to boards or submit a wallpaper.</>,
   },
   {
     id: "devices",
@@ -87,9 +87,9 @@ const items: Array<{ id: string; question: string; answer: ReactNode }> = [
       <>
         Use our{" "}
         <a href={brand.legal.copyright} className="font-medium text-fg underline underline-offset-4">
-          Copyright Complaint
+          Copyright Policy
         </a>{" "}
-        page and include the relevant wallpaper or page URL so the report can be reviewed.
+        page and include the page’s address so we can find the image. You do not need an account.
       </>
     ),
   },

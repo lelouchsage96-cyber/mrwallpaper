@@ -215,7 +215,7 @@ export const t = {
     privacy: "Privacy Policy",
     terms: "Terms",
     copyright: "Copyright Policy",
-    guidelines: "Content Guidelines",
+    guidelines: "Community Guidelines",
     delete: "Delete account",
     deleteConfirm: "Permanently delete your MrWallpaper account?",
     deleteHint: "Your account, favorites, downloads, notifications, preferences, and other personal app data will be removed. Published wallpapers may remain, but they will no longer be linked to your account. We’ll email you a confirmation link before deletion.",

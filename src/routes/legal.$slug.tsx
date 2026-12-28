@@ -1,5 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { InfoPageHeader } from "@/components/info-page-header";
+import { LinkedText } from "@/components/linked-text";
 import { SiteFooter } from "@/components/site-footer";
 import { brand } from "@/lib/brand";
 import { pageHead } from "@/lib/seo";
@@ -16,7 +17,7 @@ export const Route = createFileRoute("/legal/$slug")({
   head: ({ params, loaderData }) => {
     const page = loaderData?.page;
     if (!page) return pageHead({ title: `Page not found | ${brand.name}`, description: brand.positioning, path: `/legal/${params.slug}`, noindex: true });
-    return pageHead({ title: `${page.title} | ${brand.name}`, description: page.body[0]?.slice(0, 160) || brand.positioning, path: `/legal/${params.slug}` });
+    return pageHead({ title: `${page.title} | ${brand.name}`, description: page.description, path: `/legal/${params.slug}` });
   },
   component: LegalPage,
 });
@@ -29,13 +30,30 @@ function LegalPage() {
       <InfoPageHeader
         eyebrow={page.eyebrow}
         title={page.title}
-        description={`Important information about ${page.title.toLowerCase()} on MrWallpaper.`}
+        description={page.description}
       />
 
       <article className="mt-8 max-w-2xl rounded-2xl border border-border/70 bg-elevated/45 p-5 sm:p-6">
-        <div className="space-y-4 text-sm leading-relaxed text-muted sm:text-base">
-          {page.body.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
-        </div>
+        <p className="text-xs text-subtle">Last updated: {page.updated}</p>
+        {page.sections.map((section) => (
+          <section key={section.title} className="mt-7 space-y-3 text-sm leading-relaxed text-muted sm:text-base">
+            <h2 className="font-display text-xl text-fg sm:text-2xl">{section.title}</h2>
+            {section.body?.map((paragraph) => (
+              <p key={paragraph}><LinkedText>{paragraph}</LinkedText></p>
+            ))}
+            {section.points ? (
+              <ul className="list-disc space-y-2 pl-5 marker:text-subtle">
+                {section.points.map((point) => (
+                  <li key={point.text}>
+                    {point.label ? <strong className="font-medium text-fg">{point.label}: </strong> : null}
+                    <LinkedText>{point.text}</LinkedText>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {section.after ? <p><LinkedText>{section.after}</LinkedText></p> : null}
+          </section>
+        ))}
       </article>
 
       <SiteFooter />

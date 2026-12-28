@@ -1,20 +1,138 @@
-export const privacyPolicy = [
-  "Last updated: September 18, 2026. MrWallpaper provides free wallpapers, personalization, community wallpaper submissions, installed web-app functionality, and account features through mrwallpaper.org. This Privacy Policy explains what information we collect, why we use it, and the choices available to you.",
-  "Account information. If you create an account, we may process your name, email address, authentication identifiers, and basic profile information. If you sign in with Google, we receive only the account information you authorize Google to share, such as your name, email address, and profile image. We do not receive your Google password.",
-  "Wallpaper submissions. If you submit a wallpaper, we process the uploaded image, generated previews and thumbnails, the title, description, tags, alt text, primary keyword, category, device information, submission status, and your confirmation that you have the right to share the image. Submission records are associated with your account so we can prevent abuse, detect duplicates, review the wallpaper, and show you its approval status.",
-  "Personalization and saved preferences. MrWallpaper may remember category or wallpaper preferences, onboarding choices, theme settings, favorites, and similar product preferences so we can personalize recommendations and keep the service consistent across visits. Some preferences are stored locally in your browser. If you are signed in, certain preferences or favorites may also be associated with your account.",
-  "Usage and analytics information. We use first-party product analytics to understand how the service is used. This may include page and wallpaper views, category visits, searches, downloads, favorites, shares, app opens, device class and viewport size, traffic source or referring website hostname, and basic event timestamps. These analytics help us improve navigation, content quality, performance, and product decisions.",
-  "Anonymous analytics identifiers. For visitors who are not signed in, MrWallpaper may create random visitor and session identifiers in browser storage so aggregate visits and sessions can be counted without requiring an account. These identifiers are not intended to reveal your real-world identity. Our first-party analytics event records do not store raw IP addresses.",
-  "Analytics choices. Where the browser exposes a Do Not Track preference, our first-party client analytics does not send analytics events when that preference is enabled. You can also clear browser storage to reset locally stored identifiers and preferences. Optional third-party analytics, when configured, may be subject to the provider's own privacy terms and controls.",
-  "Installed web app and offline storage. MrWallpaper can be installed as a Progressive Web App. A service worker may cache the app shell, static assets, icons, and related files so the installed experience can load more reliably and provide limited offline behavior. It is not intended to cache account or API operations or large wallpaper media responses. Uninstalling the app or clearing site data can remove locally cached app data.",
-  "Password reset and email delivery. If you request a password reset, we use your email address to send a secure, time-limited reset link. Transactional email delivery may be handled by Resend or another email delivery provider we configure for the service.",
-  "Optional AI metadata generation. If you choose Generate metadata with OpenAI while submitting a wallpaper, a preview of the selected image and the metadata fields needed for the request may be sent to OpenAI for analysis and generation. This only happens when you choose the AI-generation feature. You can submit a wallpaper without using it.",
-  "Service providers. We use third-party infrastructure providers to operate MrWallpaper. These may include Vercel for hosting, delivery and image optimization; Neon for database hosting; Cloudflare for DNS, security, delivery and object storage; Google for optional sign-in and analytics when configured; Resend for transactional email; and OpenAI when a submitter chooses AI-assisted metadata generation. These providers process data as needed to provide their services and are subject to their own privacy terms.",
-  "Cookies and browser storage. MrWallpaper may use essential authentication cookies, local storage, session storage, caches, and similar browser technologies to keep you signed in, remember interface and personalization preferences, maintain anonymous analytics identifiers, support favorites, operate the installed web app, and provide other core functionality. We do not sell personal information.",
-  "Data sharing. We do not sell or rent your personal information to advertisers. We may disclose information when required by law, to protect users or the service, to investigate abuse, or to service providers acting on our behalf.",
-  "Data retention. We retain account, service, analytics, and security data only for as long as reasonably necessary for the purposes described in this policy, legal obligations, security, dispute resolution, and service operation. Data kept only in your browser remains there until it expires, is replaced, or you clear the relevant site data.",
-  "Your choices. You may stop using the service at any time. You can clear browser storage or uninstall the web app to remove locally stored preferences and caches. Where account deletion is available, you may use that feature to request deletion of your account data. You may also contact us regarding privacy requests using the support contact shown on MrWallpaper.",
-  "Children. MrWallpaper is not intended to knowingly collect personal information from children in violation of applicable law. If you believe a child has provided personal information improperly, contact us so we can review the matter.",
-  "Security. We use reasonable technical and organizational measures designed to protect account data, including secure authentication flows and encrypted connections. No online service can guarantee absolute security.",
-  "Changes to this policy. We may update this Privacy Policy when the service, our providers, or our legal obligations change. The updated version will be posted on this page with a revised effective date.",
-];
+import type { LegalText } from "@/lib/legal-pages";
+
+/**
+ * Every line here describes what the code does. When a feature starts to store,
+ * send or delete something new, change this page in the same update.
+ */
+export const privacyPolicy: LegalText = {
+  description: "What MrWallpaper keeps about you, why, who else handles it, and how to delete it.",
+  updated: "December 28, 2026",
+  sections: [
+    {
+      title: "The short version",
+      points: [
+        { text: "You can browse, download and make wallpapers without an account." },
+        { text: "We do not sell or rent your personal information, and the site does not show ads today." },
+        { text: "We use Google Analytics and a small counter of our own to see what people use." },
+        { text: "You can delete your account yourself from your [Profile](/app/profile)." },
+      ],
+    },
+    {
+      title: "If you make an account",
+      body: [
+        "You can sign in with Google, with a 6-digit code we email you, or with an email and password. We keep your name, your email address and, if you use Google, your profile picture and the technical keys that make Google sign-in work. Google never gives us your Google password. If you choose a password here, we store it scrambled, not as you typed it.",
+        "Each time you sign in, we also save your IP address and the type of browser and device you used, together with that sign-in.",
+        "While you use your account, we keep your favorites and boards, the categories you follow, your downloads, your notifications, any wallpapers you report, and any you submit. A board is private until you share it. After that, anyone with its link can see it.",
+      ],
+    },
+    {
+      title: "If you use the site without an account",
+      points: [
+        {
+          label: "Downloads",
+          text: "Guests can download 3 items a day. To count them, your browser keeps a random ID, and we keep a record of what that ID downloaded.",
+        },
+        {
+          label: "Requests and feedback",
+          text: "When you send us a [message](/request), we keep what you wrote and your email address if you add one. To stop spam, we also keep a scrambled code made from your account or your IP address, not the IP address itself.",
+        },
+        {
+          label: "Sign-in codes",
+          text: "When you ask for a code, we count requests for a day using scrambled codes made from your email address and IP address.",
+        },
+      ],
+    },
+    {
+      title: "Things that stay on your device",
+      points: [
+        {
+          label: "Make your own",
+          text: "A photo you add in the [maker](/create) is not uploaded. If you share a design, its link holds the words and look you chose, but not your photo.",
+        },
+        { label: "The quiz", text: "Your score and winning streak are saved only in your browser." },
+        {
+          label: "Your preferences",
+          text: "Recent searches, recently viewed items and your light or dark theme are saved in your browser. So are the categories you pick, which are also saved to your account if you are signed in.",
+        },
+        {
+          label: "Offline copies",
+          text: "Your browser keeps copies of pages you opened recently, so they load faster and some work offline. If you share a device, clear them as described under “Your choices”.",
+        },
+      ],
+    },
+    {
+      title: "How we count visits",
+      body: [
+        "Our own counter saves things like visits, searches, downloads, favorites, shares and clicks to our shop. Each entry has the page, the time, your screen size and type of device, the site you came from, and random IDs for your browser and visit. It holds no name, email or IP address.",
+        "We also use Google Analytics. It loads from Google on every page, can set its own cookies, and tells Google the full address of the pages you open, what you search for here and what you download. Google handles that information under [its own privacy policy](https://policies.google.com/privacy).",
+        "If your browser sends a “Do Not Track” signal, we stop our own counter and the events we send to Google Analytics. Google’s script still loads.",
+      ],
+    },
+    {
+      title: "If you submit a wallpaper",
+      body: [
+        "We keep the image, the smaller versions we make from it, the details you fill in, and your confirmation that you have the right to share it. It stays private until we approve it. Then the image and its details are public.",
+        "Photos can carry hidden details, such as where they were taken. Remove those before you upload, because we may publish the file as you sent it.",
+        "“Generate metadata with OpenAI” is optional. Only if you press it, a smaller copy of your image and the details you have filled in go to OpenAI.",
+      ],
+    },
+    {
+      title: "Who helps us run the site",
+      body: ["These companies handle information for us, under their own privacy terms:"],
+      points: [
+        { label: "Cloudflare", text: "runs the site, stores the images, and keeps technical logs of visits, which can include IP addresses." },
+        { label: "Neon", text: "holds our database, including accounts." },
+        { label: "Google", text: "provides Google sign-in, Google Analytics and the fonts our pages load." },
+        { label: "Resend", text: "sends our sign-in codes, password resets and account deletion emails." },
+        { label: "OpenAI", text: "suggests titles and tags, only when someone submitting a wallpaper asks for it." },
+      ],
+      after:
+        "Our tip page is on Ko-fi and our shop is on Fourthwall. If you use them, you deal with those sites and their own privacy terms apply. We may also share information when the law requires it, to protect people or the service, or to look into abuse.",
+    },
+    {
+      title: "Cookies",
+      body: [
+        "We use cookies to keep you signed in. Google Analytics can set cookies to tell visits apart. The other things listed above use your browser’s own storage. You can clear or block all of these in your browser, but signing in needs cookies.",
+      ],
+    },
+    {
+      title: "How long we keep things",
+      body: [
+        "We keep account information while you have the account. Sign-in records, guest download records, messages and our visit counts have no fixed end date today. We keep them only for as long as we need them to run, protect and improve the site. What is saved in your browser stays there until you clear it.",
+      ],
+    },
+    {
+      title: "Deleting your account",
+      body: ["Open your [Profile](/app/profile), tap Delete account and confirm. We email you a link that works for 24 hours. Open it in the same browser where you are signed in, and the account is deleted for good."],
+      points: [
+        { label: "Deleted", text: "your account and sign-ins, profile, favorites, boards, followed categories, download history, notifications and reports." },
+        { label: "Kept", text: "wallpapers you submitted, no longer linked to you. Ones still waiting for review are rejected." },
+        { label: "Also kept", text: "messages you sent through the request form. Ask us if you want those removed." },
+      ],
+    },
+    {
+      title: "Your choices",
+      points: [
+        { text: "Clear this site’s data in your browser settings to remove everything saved on your device." },
+        { text: "Uninstall the web app at any time." },
+        { text: "[Contact us](/contact) to ask what we hold about you, or to have something corrected or removed. We may need to check that the information is yours." },
+      ],
+    },
+    {
+      title: "Children",
+      body: [
+        "MrWallpaper is not intended to knowingly collect personal information from children in violation of applicable law. If you believe a child has given us personal information, contact us so we can look into it.",
+      ],
+    },
+    {
+      title: "Security",
+      body: [
+        "Connections to the site are encrypted, passwords and sign-in codes are stored scrambled, and new password accounts confirm their email first. No online service can promise complete security.",
+      ],
+    },
+    {
+      title: "Changes to this page",
+      body: ["When the site or the law changes, we may update this page. The date at the top shows the latest version."],
+    },
+  ],
+};
