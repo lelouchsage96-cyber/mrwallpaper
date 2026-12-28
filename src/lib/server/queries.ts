@@ -298,19 +298,6 @@ export async function fetchCollectionNeighbors(
   return { previous: pick("previous"), next: pick("next") };
 }
 
-/**
- * More of the same collection, evenly spread. From the guest catalogue only: a
- * signed-in visitor's own request gets none, rather than a query to Neon.
- */
-export async function fetchFollowing(
-  userId: string | null,
-  source: { id: string; categoryId: string; deviceType: string },
-  limit: number,
-): Promise<WallpaperCard[]> {
-  const held = await fromGuestCatalog(userId, (catalog) => catalog.following(source, limit));
-  return held ? held.value.map((row) => mapCard(row)) : [];
-}
-
 /** A detail row and its tag names, as the page's data. Wallpapers, PFPs and banners. */
 function mapDetail(row: DetailRow, tags: string[], card: WallpaperCard): WallpaperDetail {
   return {

@@ -36,12 +36,6 @@ export function buildRelatedSections<C extends { id: string }>(opts: {
   currentId: string;
   similar: readonly C[];
   sameCategory: readonly C[];
-  /**
-   * Same-category items that follow this one in the collection. They fill half
-   * of the strip, because with trending items alone about 100 designs received
-   * half of all links between pages, and the rest were hard to come across.
-   */
-  lessSeen?: readonly C[];
   relatedCategories: readonly C[];
   limits?: { similar?: number; sameCategory?: number; related?: number };
 }): { similar: C[]; sameCategory: C[]; related: C[] } {
@@ -56,12 +50,9 @@ export function buildRelatedSections<C extends { id: string }>(opts: {
     }
     return out;
   };
-  const similar = take(opts.similar, opts.limits?.similar ?? 12);
-  const size = opts.limits?.sameCategory ?? 8;
-  const lessSeen = take(opts.lessSeen ?? [], Math.floor(size / 2));
   return {
-    similar,
-    sameCategory: [...take(opts.sameCategory, size - lessSeen.length), ...lessSeen],
+    similar: take(opts.similar, opts.limits?.similar ?? 12),
+    sameCategory: take(opts.sameCategory, opts.limits?.sameCategory ?? 8),
     related: take(opts.relatedCategories, opts.limits?.related ?? 8),
   };
 }

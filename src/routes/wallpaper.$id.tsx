@@ -753,7 +753,7 @@ function DetailsPage() {
         <BrowseSection
           id="category-title"
           title={`More ${wallpaper.categoryName} wallpapers`}
-          subtitle="Popular picks, and some you may have missed"
+          subtitle="Trending in this category"
           items={sections.moreInCategory}
           link={{ href: exploreCategoryHref, label: "See all" }}
         />
