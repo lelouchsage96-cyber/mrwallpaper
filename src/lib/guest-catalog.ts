@@ -54,6 +54,11 @@ export type CatalogData = {
 };
 
 export type ItemKind = "wallpaper" | "pfp" | "banner";
+/** One design's name and where it belongs, for the A to Z pages. */
+export type NameRow = {
+  id: string; slug: Text; title: string; kind: ItemKind;
+  category_slug: string; category_name: string; category_order: number;
+};
 export type DeviceChoice = "all" | "phone" | "tablet";
 
 /** Settings the guest pages read. Never add a secret one: the list is the filter. */
@@ -731,6 +736,17 @@ export class GuestCatalog {
         id: item.id, slug: item.slug, title: item.title,
         updated_at: new Date(Math.floor((item.updated ?? 0) / 1000)) as unknown as string,
         category_slug: item.category.slug, preview_url: item.preview,
+      }));
+  }
+
+  /** fetchNameRows: every indexable item in a visible category, in no particular order. */
+  nameRows(): NameRow[] {
+    return this.items
+      .filter((item) => item.still && item.category.is_visible && (item.robots === null || item.robots === "index"))
+      .map((item) => ({
+        id: item.id, slug: item.slug, title: item.title, kind: item.kind,
+        category_slug: item.category.slug, category_name: item.category.name,
+        category_order: item.category.sort_order,
       }));
   }
 

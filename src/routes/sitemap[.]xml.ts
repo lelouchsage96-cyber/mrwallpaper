@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PUBLIC_CACHE_TAG, PUBLIC_EDGE_CACHE } from "@/lib/cache-headers";
 import { absUrl, bannerCategoryPath, bannerPath, categoryPath, pfpCategoryPath, pfpPath, wallpaperPath } from "@/lib/seo";
+import { browsePath } from "@/lib/browse-names";
 import { MIN_INDEXABLE_CATEGORY_SIZE } from "@/lib/seo-discovery";
-import { getBannerSitemapData, getPfpSitemapData, getSitemapData } from "@/lib/server/api";
+import { getBannerSitemapData, getBrowseIndex, getPfpSitemapData, getSitemapData } from "@/lib/server/api";
 import { SITEMAP_DEVICE_HUB_PATHS, SITEMAP_STATIC_PATHS } from "@/lib/seo-discovery";
 
 function esc(value: string) {
@@ -31,10 +32,11 @@ export const Route = createFileRoute("/sitemap.xml")({
   server: {
     handlers: {
       GET: async () => {
-        const [data, pfpData, bannerRaw] = await Promise.all([
+        const [data, pfpData, bannerRaw, browse] = await Promise.all([
           getSitemapData(),
           getPfpSitemapData().catch(() => ({ pfps: [], categories: [] })),
           getBannerSitemapData().catch(() => ({ pfps: [], categories: [] })),
+          getBrowseIndex().catch(() => null),
         ]);
         // The banners section stays out of the sitemap (and noindex) until it
         // has enough banners to be worth a visit; see routes/banners.index.tsx.
@@ -74,6 +76,12 @@ export const Route = createFileRoute("/sitemap.xml")({
           ...bannerData.categories.map((c) =>
             add(bannerCategoryPath(c.slug), "<changefreq>daily</changefreq><priority>0.7</priority>"),
           ),
+          // The A to Z pages link every design by name; short lists are noindex.
+          ...(browse
+            ? ["", ...browse.lists.filter((list) => list.count >= MIN_INDEXABLE_CATEGORY_SIZE).map((list) => list.slug)].map(
+                (slug) => add(browsePath(slug), "<changefreq>daily</changefreq><priority>0.6</priority>"),
+              )
+            : []),
           ...data.wallpapers.map((w) => {
             const image = w.image
               ? `<image:image><image:loc>${esc(absUrl(w.image))}</image:loc></image:image>`

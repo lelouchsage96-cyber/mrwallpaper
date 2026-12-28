@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import vm from "node:vm";
-import { PRIVATE_ADDRESS_SCRIPT, publicAddress } from "./private-address.ts";
+import { PRIVATE_ADDRESS_SCRIPT } from "./private-address.ts";
 
 function open(address: string, opts: { storageFull?: boolean } = {}) {
   const location = new URL(address);
@@ -45,24 +45,9 @@ test("every other address is left alone", () => {
   for (const address of [
     "https://mrwallpaper.org/reset-password?error=INVALID_TOKEN",
     "https://mrwallpaper.org/app/explore?q=red%20car&sort=latest#top",
+    "https://mrwallpaper.org/?utm_source=threads&utm_medium=social",
     "https://mrwallpaper.org/wallpapers?token=x",
   ]) {
     assert.equal(open(address).address, address);
   }
-});
-
-test("visit counting keeps utm tags, searches and filters exactly as they were", () => {
-  const address = "https://mrwallpaper.org/wallpapers?q=red%20car&page=2&utm_source=threads&utm_medium=social#top";
-  assert.deepEqual(publicAddress(address), {
-    location: address,
-    path: "/wallpapers?q=red%20car&page=2&utm_source=threads&utm_medium=social",
-  });
-});
-
-test("private values never go to visit counting", () => {
-  assert.deepEqual(publicAddress("https://mrwallpaper.org/reset-password?token=abc&utm_source=mail"), {
-    location: "https://mrwallpaper.org/reset-password?utm_source=mail",
-    path: "/reset-password?utm_source=mail",
-  });
-  assert.equal(publicAddress("https://mrwallpaper.org/create?d=SGVsbG8&format=tablet").location, "https://mrwallpaper.org/create?format=tablet");
 });

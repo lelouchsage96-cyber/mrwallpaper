@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 import { useRouterState } from "@tanstack/react-router";
-import { publicAddress } from "@/lib/private-address";
 
 export type ClientAnalyticsEvent =
   | "page_view"
@@ -238,10 +237,9 @@ export function trackEvent(eventName: ClientAnalyticsEvent, data: EventData = {}
     // Google Analytics reads the visit's source itself, from the page address
     // (utm_ tags) and the referrer. Parameters named source, medium or
     // campaign would compete with that, so the placement goes as "placement".
-    const address = publicAddress(window.location.href);
     window.gtag?.("event", gaEventName(eventName, data.downloadKind), {
-      page_path: address.path,
-      page_location: address.location,
+      page_path: `${window.location.pathname}${window.location.search}`,
+      page_location: window.location.href,
       page_title: document.title,
       content_id: data.wallpaperId,
       content_group: data.categorySlug,

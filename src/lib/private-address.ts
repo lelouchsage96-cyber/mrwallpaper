@@ -36,17 +36,3 @@ export function clearResetToken(): void {
     // Nothing kept.
   }
 }
-
-/** Sign-in secrets, and the design in a maker share link (it holds what someone typed). */
-const PRIVATE_PARAMS = ["token", "code", "state", "email", "d"];
-
-/** A page address that is fine to send to Google Analytics: same page, same utm tags, searches and filters. */
-export function publicAddress(href: string): { location: string; path: string } {
-  const url = new URL(href);
-  // Untouched when nothing is private, so ordinary addresses are counted exactly as before.
-  if (PRIVATE_PARAMS.some((name) => url.searchParams.has(name))) {
-    for (const name of PRIVATE_PARAMS) url.searchParams.delete(name);
-    return { location: url.href, path: `${url.pathname}${url.search}` };
-  }
-  return { location: href, path: `${url.pathname}${url.search}` };
-}

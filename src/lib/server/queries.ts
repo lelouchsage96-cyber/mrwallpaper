@@ -1,5 +1,6 @@
 import { getSql } from "@/lib/db";
-import { fromGuestCatalog } from "./guest-catalog-store";
+import { fromGuestCatalog, sharedCatalog } from "./guest-catalog-store";
+import type { NameRow } from "@/lib/guest-catalog";
 import { parseDeviceType, deviceWhere, type DeviceFilter } from "@/lib/device";
 import { asCardThumb, isLiveFormat, resolveThumb, resolvePreview } from "@/lib/media";
 import { wallpaperAlt } from "@/lib/seo";
@@ -1192,6 +1193,27 @@ export async function fetchSitemapEntries(): Promise<{
     // failed query should leave them out rather than list them.
     categories,
   };
+}
+
+/**
+ * Every design's name, for the A to Z pages (/browse). Answered from the guest
+ * catalogue whoever asks, because it is the same list for every visitor; Neon
+ * is only asked when there is no copy at all.
+ */
+export async function fetchNameRows(): Promise<NameRow[]> {
+  const catalog = await sharedCatalog();
+  if (catalog) return catalog.nameRows();
+  const sql = await getSql();
+  return sql.query<NameRow>(
+    `select w.id, w.slug, w.title,
+            case when w.canonical_path like '/pfp/%' then 'pfp'
+                 when w.canonical_path like '/banner/%' then 'banner'
+                 else 'wallpaper' end as kind,
+            c.slug as category_slug, c.name as category_name, c.sort_order as category_order
+     from wallpapers w join categories c on c.id = w.category_id
+     where w.status = 'approved' and c.is_visible = true
+       and (w.robots is null or w.robots = 'index') and ${STILL_ONLY}`,
+  );
 }
 
 export async function fetchPfpSitemapEntries(kind: CatalogKind = "pfp"): Promise<{
