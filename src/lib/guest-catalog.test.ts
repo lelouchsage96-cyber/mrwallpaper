@@ -102,3 +102,14 @@ test("no secret setting is ever copied, and an empty catalogue is refused", () =
   assert.deepEqual(GUEST_SETTINGS.filter((key) => /^r2_|secret|token|password|key/i.test(key)), []);
   assert.throws(() => new GuestCatalog(data([])));
 });
+
+test("the A to Z names hold every visible kind once, without videos or hidden collections", () => {
+  const catalog = new GuestCatalog(data([
+    item("w", "Wall"), item("p", "Face", { path: "/pfp/p-slug" }), item("n", "Strip", { path: "/banner/n-slug", device: "tablet" }),
+    item("t", "Wide", { device: "tablet" }), item("v", "Clip", { format: "mp4" }), item("s", "Hidden", { category: "secret" }),
+  ]));
+  assert.deepEqual(
+    catalog.nameRows().map((row) => [row.id, row.kind, row.category_slug]),
+    [["w", "wallpaper", "cars"], ["p", "pfp", "cars"], ["n", "banner", "cars"], ["t", "wallpaper", "cars"]],
+  );
+});

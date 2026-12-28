@@ -1,5 +1,6 @@
 import { createFileRoute, notFound, redirect, useRouter } from "@tanstack/react-router";
 import { HOME_PATH } from "@/lib/brand";
+import { browsePath } from "@/lib/browse-names";
 import { publicDocumentHeaders } from "@/lib/cache-headers";
 import { useEffect } from "react";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
@@ -184,6 +185,9 @@ function HubPage() {
         ) : (
           <span className="text-subtle">Next</span>
         )}
+        <a href={browsePath(data.category ? slug : undefined)} className="ml-auto text-muted hover:text-fg">
+          {data.category ? `All ${name} A to Z` : "Browse A to Z"}
+        </a>
       </nav>
 
       {page === 1 && editorial ? (

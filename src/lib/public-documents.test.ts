@@ -17,6 +17,8 @@ test("public catalog pages render as guests", () => {
     "/banners",
     "/banners/aesthetic",
     "/banner/sunset",
+    "/browse",
+    "/browse/anime",
   ]) {
     assert.equal(isPublicCatalogPath(path), true, path);
   }

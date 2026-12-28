@@ -49,7 +49,9 @@ import { Route as AppTasteRouteImport } from './routes/app/taste'
 import { Route as AppTrendingRouteImport } from './routes/app/trending'
 import { Route as BannerIdRouteImport } from './routes/banner.$id'
 import { Route as BannersIndexRouteImport } from './routes/banners.index'
+import { Route as BrowseIndexRouteImport } from './routes/browse.index'
 import { Route as BannersSlugRouteImport } from './routes/banners.$slug'
+import { Route as BrowseSlugRouteImport } from './routes/browse.$slug'
 import { Route as CategorySlugRouteImport } from './routes/category.$slug'
 import { Route as CollectionSlugRouteImport } from './routes/collection.$slug'
 import { Route as CreatorSlugRouteImport } from './routes/creator.$slug'
@@ -282,9 +284,19 @@ const BannersIndexRoute = BannersIndexRouteImport.update({
   path: '/banners/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BrowseIndexRoute = BrowseIndexRouteImport.update({
+  id: '/browse/',
+  path: '/browse/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BannersSlugRoute = BannersSlugRouteImport.update({
   id: '/banners/$slug',
   path: '/banners/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BrowseSlugRoute = BrowseSlugRouteImport.update({
+  id: '/browse/$slug',
+  path: '/browse/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CategorySlugRoute = CategorySlugRouteImport.update({
@@ -483,6 +495,7 @@ export interface FileRoutesByFullPath {
   '/app/trending': typeof AppTrendingRoute
   '/banner/$id': typeof BannerIdRoute
   '/banners/$slug': typeof BannersSlugRoute
+  '/browse/$slug': typeof BrowseSlugRoute
   '/category/$slug': typeof CategorySlugRoute
   '/collection/$slug': typeof CollectionSlugRoute
   '/creator/$slug': typeof CreatorSlugRoute
@@ -507,6 +520,7 @@ export interface FileRoutesByFullPath {
   '/wallpapers/$slug': typeof WallpapersSlugRoute
   '/app/': typeof AppIndexRoute
   '/banners/': typeof BannersIndexRoute
+  '/browse/': typeof BrowseIndexRoute
   '/mockups/': typeof MockupsIndexRoute
   '/ops/': typeof OpsIndexRoute
   '/pfps/': typeof PfpsIndexRoute
@@ -555,6 +569,7 @@ export interface FileRoutesByTo {
   '/app/trending': typeof AppTrendingRoute
   '/banner/$id': typeof BannerIdRoute
   '/banners/$slug': typeof BannersSlugRoute
+  '/browse/$slug': typeof BrowseSlugRoute
   '/category/$slug': typeof CategorySlugRoute
   '/collection/$slug': typeof CollectionSlugRoute
   '/creator/$slug': typeof CreatorSlugRoute
@@ -579,6 +594,7 @@ export interface FileRoutesByTo {
   '/wallpapers/$slug': typeof WallpapersSlugRoute
   '/app': typeof AppIndexRoute
   '/banners': typeof BannersIndexRoute
+  '/browse': typeof BrowseIndexRoute
   '/mockups': typeof MockupsIndexRoute
   '/ops': typeof OpsIndexRoute
   '/pfps': typeof PfpsIndexRoute
@@ -630,6 +646,7 @@ export interface FileRoutesById {
   '/app/trending': typeof AppTrendingRoute
   '/banner/$id': typeof BannerIdRoute
   '/banners/$slug': typeof BannersSlugRoute
+  '/browse/$slug': typeof BrowseSlugRoute
   '/category/$slug': typeof CategorySlugRoute
   '/collection/$slug': typeof CollectionSlugRoute
   '/creator/$slug': typeof CreatorSlugRoute
@@ -654,6 +671,7 @@ export interface FileRoutesById {
   '/wallpapers/$slug': typeof WallpapersSlugRoute
   '/app/': typeof AppIndexRoute
   '/banners/': typeof BannersIndexRoute
+  '/browse/': typeof BrowseIndexRoute
   '/mockups/': typeof MockupsIndexRoute
   '/ops/': typeof OpsIndexRoute
   '/pfps/': typeof PfpsIndexRoute
@@ -706,6 +724,7 @@ export interface FileRouteTypes {
     | '/app/trending'
     | '/banner/$id'
     | '/banners/$slug'
+    | '/browse/$slug'
     | '/category/$slug'
     | '/collection/$slug'
     | '/creator/$slug'
@@ -730,6 +749,7 @@ export interface FileRouteTypes {
     | '/wallpapers/$slug'
     | '/app/'
     | '/banners/'
+    | '/browse/'
     | '/mockups/'
     | '/ops/'
     | '/pfps/'
@@ -778,6 +798,7 @@ export interface FileRouteTypes {
     | '/app/trending'
     | '/banner/$id'
     | '/banners/$slug'
+    | '/browse/$slug'
     | '/category/$slug'
     | '/collection/$slug'
     | '/creator/$slug'
@@ -802,6 +823,7 @@ export interface FileRouteTypes {
     | '/wallpapers/$slug'
     | '/app'
     | '/banners'
+    | '/browse'
     | '/mockups'
     | '/ops'
     | '/pfps'
@@ -852,6 +874,7 @@ export interface FileRouteTypes {
     | '/app/trending'
     | '/banner/$id'
     | '/banners/$slug'
+    | '/browse/$slug'
     | '/category/$slug'
     | '/collection/$slug'
     | '/creator/$slug'
@@ -876,6 +899,7 @@ export interface FileRouteTypes {
     | '/wallpapers/$slug'
     | '/app/'
     | '/banners/'
+    | '/browse/'
     | '/mockups/'
     | '/ops/'
     | '/pfps/'
@@ -914,6 +938,7 @@ export interface RootRouteChildren {
   ApiStudioOriginalRoute: typeof ApiStudioOriginalRoute
   BannerIdRoute: typeof BannerIdRoute
   BannersSlugRoute: typeof BannersSlugRoute
+  BrowseSlugRoute: typeof BrowseSlugRoute
   CategorySlugRoute: typeof CategorySlugRoute
   CollectionSlugRoute: typeof CollectionSlugRoute
   CreatorSlugRoute: typeof CreatorSlugRoute
@@ -926,6 +951,7 @@ export interface RootRouteChildren {
   WallpaperIdRoute: typeof WallpaperIdRoute
   WallpapersSlugRoute: typeof WallpapersSlugRoute
   BannersIndexRoute: typeof BannersIndexRoute
+  BrowseIndexRoute: typeof BrowseIndexRoute
   MockupsIndexRoute: typeof MockupsIndexRoute
   PfpsIndexRoute: typeof PfpsIndexRoute
   WallpapersIndexRoute: typeof WallpapersIndexRoute
@@ -1215,11 +1241,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BannersIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/browse/': {
+      id: '/browse/'
+      path: '/browse'
+      fullPath: '/browse/'
+      preLoaderRoute: typeof BrowseIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/banners/$slug': {
       id: '/banners/$slug'
       path: '/banners/$slug'
       fullPath: '/banners/$slug'
       preLoaderRoute: typeof BannersSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/browse/$slug': {
+      id: '/browse/$slug'
+      path: '/browse/$slug'
+      fullPath: '/browse/$slug'
+      preLoaderRoute: typeof BrowseSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/category/$slug': {
@@ -1552,6 +1592,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiStudioOriginalRoute: ApiStudioOriginalRoute,
   BannerIdRoute: BannerIdRoute,
   BannersSlugRoute: BannersSlugRoute,
+  BrowseSlugRoute: BrowseSlugRoute,
   CategorySlugRoute: CategorySlugRoute,
   CollectionSlugRoute: CollectionSlugRoute,
   CreatorSlugRoute: CreatorSlugRoute,
@@ -1564,6 +1605,7 @@ const rootRouteChildren: RootRouteChildren = {
   WallpaperIdRoute: WallpaperIdRoute,
   WallpapersSlugRoute: WallpapersSlugRoute,
   BannersIndexRoute: BannersIndexRoute,
+  BrowseIndexRoute: BrowseIndexRoute,
   MockupsIndexRoute: MockupsIndexRoute,
   PfpsIndexRoute: PfpsIndexRoute,
   WallpapersIndexRoute: WallpapersIndexRoute,

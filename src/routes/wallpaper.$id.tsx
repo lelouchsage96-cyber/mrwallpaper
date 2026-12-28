@@ -28,6 +28,8 @@ import {
 } from "@/lib/download-sizes";
 import { t } from "@/lib/i18n/en";
 import { brand, HOME_PATH } from "@/lib/brand";
+import { browsePath } from "@/lib/browse-names";
+import { SiteFooter } from "@/components/site-footer";
 import {
   breadcrumbJsonLd,
   categoryPath,
@@ -789,6 +791,29 @@ function DetailsPage() {
       ) : null}
 
       <KeepBrowsing className="px-4 lg:px-6" />
+
+      {/* Public pages for this collection. The category links higher up open
+          the app's Explore, which search engines are told to skip. */}
+      {wallpaper.categorySlug ? (
+        <nav aria-label={`${wallpaper.categoryName} collection`} className="mt-4 flex flex-wrap gap-2 px-4 lg:px-6">
+          <SoftLink
+            href={categoryPath(wallpaper.categorySlug)}
+            className="inline-flex min-h-11 items-center rounded-full bg-elevated px-4 text-sm text-fg hover:bg-surface"
+          >
+            {wallpaper.categoryName} wallpapers
+          </SoftLink>
+          <SoftLink
+            href={browsePath(wallpaper.categorySlug)}
+            className="inline-flex min-h-11 items-center rounded-full bg-elevated px-4 text-sm text-fg hover:bg-surface"
+          >
+            {wallpaper.categoryName} A to Z
+          </SoftLink>
+        </nav>
+      ) : null}
+
+      <div className="px-4 lg:px-6">
+        <SiteFooter />
+      </div>
 
       <div className="mw-glass mw-glass-nav fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 lg:hidden">
         <div className="mx-auto flex max-w-md items-center gap-2">

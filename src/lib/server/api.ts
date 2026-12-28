@@ -28,6 +28,7 @@ import {
   fetchSimilarPfpCards,
   fetchMatchingKindCards,
   fetchMatchingKindCardsFilled,
+  fetchNameRows,
   fetchSitemapEntries,
   lookupPfpRef,
   lookupWallpaperRef,
@@ -36,7 +37,8 @@ import {
 } from "./queries";
 import { withSpellingFallback } from "./search-v2";
 import { fromGuestCatalog } from "./guest-catalog-store";
-import { DEVICE_HUBS, PAGE_SIZE } from "@/lib/seo";
+import { BROWSE_KINDS, type NamedItem } from "@/lib/browse-names";
+import { DEVICE_HUBS, PAGE_SIZE, bannerPath, categoryPath, pfpPath, wallpaperPath } from "@/lib/seo";
 import type {
   AdContext,
   AppConfig,
@@ -1010,6 +1012,52 @@ export const getPfpSitemapData = createServerFn({ method: "GET" }).handler(async
 );
 
 export const getSitemapData = createServerFn({ method: "GET" }).handler(async () => cachedPublicRead("sitemap", PUBLIC_READ_TTL_MS, fetchSitemapEntries));
+
+const ITEM_PATH = { wallpaper: wallpaperPath, pfp: pfpPath, banner: bannerPath } as const;
+
+/** The lists on /browse: one per wallpaper category, then PFPs and banners, with their sizes. */
+export const getBrowseIndex = createServerFn({ method: "GET" }).handler(async () =>
+  cachedPublicRead("browse-index", PUBLIC_READ_TTL_MS, async () => {
+    const rows = await fetchNameRows();
+    const categories = new Map<string, { slug: string; name: string; order: number; count: number }>();
+    const kinds = { pfp: 0, banner: 0 };
+    for (const row of rows) {
+      if (row.kind !== "wallpaper") {
+        kinds[row.kind] += 1;
+        continue;
+      }
+      const entry = categories.get(row.category_slug);
+      if (entry) entry.count += 1;
+      else categories.set(row.category_slug, { slug: row.category_slug, name: row.category_name, order: row.category_order, count: 1 });
+    }
+    return {
+      total: rows.length,
+      lists: [
+        ...[...categories.values()]
+          .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
+          .map(({ slug, name, count }) => ({ slug, name: `${name} wallpapers`, count })),
+        { slug: "pfps", name: BROWSE_KINDS.pfps.name, count: kinds.pfp },
+        { slug: "banners", name: BROWSE_KINDS.banners.name, count: kinds.banner },
+      ].filter((list) => list.count > 0),
+    };
+  }),
+);
+
+/** Every name in one of those lists, or null when there is no such list. */
+export const getBrowseList = createServerFn({ method: "GET" })
+  .validator(z.object({ slug: z.string().max(120) }))
+  .handler(async ({ data }) => {
+    const rows = await fetchNameRows();
+    const kind = data.slug === "pfps" ? "pfp" : data.slug === "banners" ? "banner" : "wallpaper";
+    const own = rows.filter((row) => row.kind === kind && (kind !== "wallpaper" || row.category_slug === data.slug));
+    if (own.length === 0) return null;
+    const items: NamedItem[] = own.map((row) => ({ title: row.title, path: ITEM_PATH[kind](row.slug || row.id) }));
+    return {
+      name: kind === "wallpaper" ? `${own[0]!.category_name} wallpapers` : BROWSE_KINDS[data.slug as keyof typeof BROWSE_KINDS].name,
+      galleryPath: kind === "wallpaper" ? categoryPath(data.slug) : BROWSE_KINDS[data.slug as keyof typeof BROWSE_KINDS].path,
+      items,
+    };
+  });
 
 export const getSeoRedirect = createServerFn({ method: "GET" })
   .middleware([publicServerFnCache(PUBLIC_EDGE_CACHE)])
