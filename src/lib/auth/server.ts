@@ -2,14 +2,17 @@
  * Self-hosted Better Auth for THIS app (server-only).
  */
 import { betterAuth } from "better-auth";
-import { bearer, genericOAuth } from "better-auth/plugins";
+import { APIError, createAuthMiddleware, getIP } from "better-auth/api";
+import { bearer, emailOTP, genericOAuth } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { getCookie } from "@tanstack/react-start/server";
 import { randomBytes } from "node:crypto";
 import { Client, Pool } from "pg";
 import { PostgresDialect } from "kysely";
-import { ensureDbReady, getPglite, normalizeDatabaseUrl } from "../db";
+import { ensureDbReady, getLiveSql, getPglite, normalizeDatabaseUrl } from "../db";
+import { reserveCodeMail, skipCodeMailWait } from "./code-mail-budget.server";
 import { emailAndPasswordEnabled } from "./email-password";
+import { freshReadSql, noteMailFailed } from "./fresh-reads.server";
 import { GATE_PROVIDER_ID, gateIdentitySessions } from "./gate-session.server";
 import { GROK_PROVIDERS } from "./providers";
 import { pgliteDialect } from "./pglite-dialect";
@@ -19,7 +22,7 @@ import {
   PREVIEW_CLIENT_ID,
   PREVIEW_CLIENT_SECRET,
 } from "./preview";
-import { sendAccountDeletionEmail, sendPasswordResetEmail } from "@/lib/server/auth-email";
+import { sendAccountDeletionEmail, sendPasswordResetEmail, sendSignInCodeEmail } from "@/lib/server/auth-email";
 import { cleanupAccountData } from "./account-cleanup.server";
 
 void ensureDbReady();
@@ -111,7 +114,9 @@ const workersPool = {
       query_timeout: 30_000,
     });
     await client.connect();
+    const query = client.query.bind(client) as (text: string, params?: unknown[]) => Promise<unknown>;
     return Object.assign(client, {
+      query: (text: string, params?: unknown[]) => query(freshReadSql(text), params),
       release: () => {
         client.end().catch(() => {});
       },
@@ -135,6 +140,8 @@ const database = onWorkers
       allowExitOnIdle: true,
     })
   : { dialect: pgliteDialect(() => getPglite()), type: "postgres" as const };
+
+const SIGN_IN_CODE_MINUTES = 10;
 
 export const SESSION_TOKEN_COOKIE = "__Host-grok-auth.session_token";
 
@@ -168,7 +175,8 @@ export const auth = betterAuth({
         ...GROK_PROVIDERS.map((p) => p.providerId),
         GATE_PROVIDER_ID,
       ],
-      requireLocalEmailVerified: false,
+      // Google joins an existing account only when its email was confirmed here.
+      requireLocalEmailVerified: true,
     },
   },
 
@@ -194,6 +202,11 @@ export const auth = betterAuth({
     ? {
         emailAndPassword: {
           enabled: true,
+          // Password accounts are made on /login by confirming the email with a
+          // code first, then saving the password (first-password.ts).
+          disableSignUp: true,
+          // Accounts from before that rule confirm once, on their next sign-in.
+          requireEmailVerification: true,
           resetPasswordTokenExpiresIn: 3600,
           revokeSessionsOnPasswordReset: true,
           sendResetPassword: async ({ user, url }: { user: { email: string; name?: string | null }; url: string }) => {
@@ -218,7 +231,39 @@ export const auth = betterAuth({
       }
     : {}),
 
+  // Only the sign-in code is used. The other code routes stay closed: confirming
+  // an email through them would keep a password set by whoever typed it first.
+  disabledPaths: [
+    "/email-otp/check-verification-otp",
+    "/email-otp/verify-email",
+    "/email-otp/request-password-reset",
+    "/email-otp/reset-password",
+    "/forget-password/email-otp",
+    "/email-otp/request-email-change",
+    "/email-otp/change-email",
+  ],
+
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/email-otp/send-verification-otp") return;
+      const email = typeof ctx.body?.email === "string" ? ctx.body.email.trim().toLowerCase() : "";
+      if (ctx.body?.type !== "sign-in" || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+        throw new APIError("BAD_REQUEST", { code: "INVALID_EMAIL", message: "Enter a valid email" });
+      }
+      const ip = ctx.request ? getIP(ctx.request, ctx.context.options) : null;
+      const answer = await reserveCodeMail(await getLiveSql(), email, ip);
+      if (answer !== "ok") {
+        throw new APIError("TOO_MANY_REQUESTS", {
+          code: answer === "wait" ? "CODE_WAIT" : "CODE_LIMIT",
+          message: "Too many codes requested",
+        });
+      }
+    }),
+  },
+
   advanced: {
+    // Cloudflare sets this header itself; x-forwarded-for can be made up.
+    ...(onWorkers ? { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } } : {}),
     useSecureCookies: false,
     defaultCookieAttributes: { secure: true, sameSite: "lax", path: "/" },
     cookies: {
@@ -232,6 +277,23 @@ export const auth = betterAuth({
   plugins: [
     gateIdentitySessions(),
     ...(grokOAuthPlugin ? [grokOAuthPlugin] : []),
+    emailOTP({
+      otpLength: 6,
+      expiresIn: SIGN_IN_CODE_MINUTES * 60,
+      allowedAttempts: 5,
+      storeOTP: "hashed",
+      // Per visitor and minute. Each code also stops working after 5 wrong tries.
+      rateLimit: { window: 60, max: 6 },
+      sendVerificationOTP: async ({ email, otp }) => {
+        try {
+          await sendSignInCodeEmail({ to: email, code: otp, minutes: SIGN_IN_CODE_MINUTES });
+        } catch (err) {
+          console.error("[auth] code email", err);
+          noteMailFailed();
+          await skipCodeMailWait(await getLiveSql(), email);
+        }
+      },
+    }),
     bearer(),
     tanstackStartCookies(),
   ],

@@ -1,10 +1,10 @@
-import { genericOAuthClient } from "better-auth/client/plugins";
+import { emailOTPClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import { runPreSignInSignOut, runSignOut } from "../../../scripts/sign-out-plan.mjs";
 import { GROK_PROVIDERS } from "./providers";
 
 export const authClient = createAuthClient({
-  plugins: [genericOAuthClient()],
+  plugins: [emailOTPClient()],
   // Keep the reactive session in sync after OAuth/email sign-in and when a PWA
   // returns to the foreground. No polling: this avoids unnecessary auth/DB work.
   sessionOptions: {
@@ -100,8 +100,8 @@ export async function signIn(
     return;
   }
 
-  const { data, error } = await authClient.signIn.oauth2({
-    providerId,
+  const { data, error } = await authClient.signIn.social({
+    provider: providerId,
     callbackURL,
     errorCallbackURL,
   });

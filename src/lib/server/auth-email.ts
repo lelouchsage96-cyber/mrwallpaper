@@ -81,3 +81,29 @@ export async function sendAccountDeletionEmail(opts: {
     throw new Error("Account deletion email could not be sent");
   }
 }
+
+export async function sendSignInCodeEmail(opts: { to: string; code: string; minutes: number }): Promise<void> {
+  const apiKey = env("RESEND_API_KEY");
+  const from = env("RESET_EMAIL_FROM");
+  if (!apiKey || !from) throw new Error("Sign-in code email is not configured");
+
+  const code = escapeHtml(opts.code);
+  const subject = `${opts.code} is your MrWallpaper code`;
+  const text = `Your MrWallpaper code is ${opts.code}\n\nType it on the page where you asked for it. It works once and expires in ${opts.minutes} minutes.\n\nMrWallpaper will never ask you for this code. If you did not ask for it, you can ignore this email.\n`;
+  const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;background:#f6f6f6;margin:0;padding:32px;color:#111"><div style="max-width:560px;margin:auto;background:#fff;border-radius:16px;padding:32px"><h1 style="margin:0 0 16px;font-size:28px">Your sign-in code</h1><p>Type this code on the page where you asked for it.</p><p style="margin:28px 0;font-size:36px;font-weight:bold;letter-spacing:8px">${code}</p><p style="font-size:13px;color:#666">It works once and expires in ${opts.minutes} minutes. MrWallpaper will never ask you for this code. If you did not ask for it, you can ignore this email.</p></div></body></html>`;
+
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${apiKey}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ from, to: [opts.to], subject, html, text }),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    console.error(`[auth-email] Sign-in code email failed (${response.status}) ${detail.slice(0, 300)}`);
+    throw new Error("Sign-in code email could not be sent");
+  }
+}
