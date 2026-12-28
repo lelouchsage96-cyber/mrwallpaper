@@ -790,30 +790,19 @@ function DetailsPage() {
 
       <KeepBrowsing className="px-4 lg:px-6" />
 
-      {/* Public pages for this collection. The category links higher up open
-          the app's Explore, which search engines are told to skip. */}
-      {wallpaper.categorySlug ? (
-        <nav aria-label={`${wallpaper.categoryName} collection`} className="mt-4 flex flex-wrap gap-2 px-4 lg:px-6">
-          <SoftLink
-            href={categoryPath(wallpaper.categorySlug)}
-            className="inline-flex min-h-11 items-center rounded-full bg-elevated px-4 text-sm text-fg hover:bg-surface"
-          >
-            {wallpaper.categoryName} wallpapers
-          </SoftLink>
-          <SoftLink
-            href={`/browse/${wallpaper.categorySlug}`}
-            className="inline-flex min-h-11 items-center rounded-full bg-elevated px-4 text-sm text-fg hover:bg-surface"
-          >
-            {wallpaper.categoryName} A to Z
-          </SoftLink>
-        </nav>
-      ) : null}
-
       {/* Plain links instead of the full SiteFooter: it is a script of its own,
           and this page's first picture should not wait behind another file. */}
       <footer className="mx-4 mt-10 flex flex-wrap items-center gap-x-5 border-t border-border pt-4 text-sm text-muted lg:mx-6">
         {[
           { href: "/", label: brand.name },
+          // This collection's public pages: the category links higher up open the
+          // app's Explore, which search engines are told to skip.
+          ...(wallpaper.categorySlug
+            ? [
+                { href: categoryPath(wallpaper.categorySlug), label: `${wallpaper.categoryName} wallpapers` },
+                { href: `/browse/${wallpaper.categorySlug}`, label: `${wallpaper.categoryName} A to Z` },
+              ]
+            : []),
           { href: "/browse", label: "Browse A to Z" },
           { href: "/about", label: "About" },
           { href: "/faq", label: "FAQ" },
