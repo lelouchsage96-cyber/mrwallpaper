@@ -252,9 +252,11 @@ export function categoryMeta(opts: {
   return { title, description };
 }
 
-export const HOME_TITLE = "MrWallpaper – Free 4K Wallpapers, PFPs & TikTok Banners";
+// The one-word name comes first: that search already finds the site. The spaced
+// name follows, because "mr wallpaper" is the other way people look for it.
+export const HOME_TITLE = "MrWallpaper – Free 4K Wallpapers & PFPs by Mr Wallpaper";
 export const HOME_DESCRIPTION =
-  "Free HD & 4K wallpapers, PFPs and TikTok profile banners for iPhone, Android and iPad. Aesthetic, anime, motivational, Bible verse and minimal designs.";
+  "Mr Wallpaper has free HD & 4K wallpapers, PFPs and TikTok banners for iPhone, Android and iPad. Aesthetic, anime, motivational, Bible verse and minimal designs.";
 
 export const DEVICE_HUBS: Record<
   string,
@@ -367,7 +369,7 @@ export function websiteJsonLd() {
     "@type": "WebSite",
     "@id": WEBSITE_ID,
     name: brand.name,
-    alternateName: "Mr Wallpaper",
+    alternateName: [brand.spacedName, "Mr. Wallpaper", "mrwallpaper.org"],
     url: `${SITE_URL}/`,
     description: HOME_DESCRIPTION,
     publisher: { "@id": ORGANIZATION_ID },
@@ -380,7 +382,7 @@ export function organizationJsonLd() {
     "@type": "Organization",
     "@id": ORGANIZATION_ID,
     name: brand.name,
-    alternateName: "Mr Wallpaper",
+    alternateName: [brand.spacedName, "Mr. Wallpaper", "mrwallpaper.org"],
     url: `${SITE_URL}/`,
     logo: {
       "@type": "ImageObject",

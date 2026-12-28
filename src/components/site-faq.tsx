@@ -5,6 +5,11 @@ import { cn } from "@/lib/utils";
 
 const items: Array<{ id: string; question: string; answer: ReactNode }> = [
   {
+    id: "name",
+    question: "Is it Mr Wallpaper or MrWallpaper?",
+    answer: <>Both are us. The name is Mr Wallpaper, written as one word in the logo and in our address, mrwallpaper.org.</>,
+  },
+  {
     id: "free",
     question: "Are wallpapers on MrWallpaper free?",
     answer: <>Yes. Published wallpapers on MrWallpaper are free to browse and download. There is no premium wallpaper tier.</>,

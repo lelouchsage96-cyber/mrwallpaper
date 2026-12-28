@@ -498,6 +498,15 @@ function HomePage() {
         </section>
       ) : null}
 
+      <section className="mt-14 max-w-2xl" aria-labelledby="about-site-title">
+        <h2 id="about-site-title" className="font-display text-3xl text-fg">About {brand.spacedName}</h2>
+        <p className="mt-3 text-sm leading-relaxed text-muted sm:text-base">
+          {brand.spacedName} is a free wallpaper site for phones and tablets. Browse HD and 4K wallpapers, PFPs and
+          TikTok banners, all free to download.{" "}
+          <a href="/about" className="font-medium text-fg underline underline-offset-4">More about us</a>
+        </p>
+      </section>
+
       <SiteFooter />
     </main>
     <BottomNav />

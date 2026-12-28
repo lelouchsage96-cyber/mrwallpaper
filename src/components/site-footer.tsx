@@ -36,14 +36,17 @@ export function SiteFooter({ faqHref = "/faq" }: { faqHref?: string }) {
   return (
     <footer className="mt-16 border-t border-border pt-7 text-sm text-muted">
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-        <p className="shrink-0 pt-0.5 text-sm text-muted">© 2026 {brand.name}. All Rights Reserved.</p>
+        <p className="shrink-0 pt-0.5 text-sm text-muted">
+          © 2026{" "}
+          <a href="/" className="transition-colors hover:text-fg">{brand.name}</a>. All Rights Reserved.
+        </p>
 
         <nav
           aria-label="Footer"
           className="flex flex-1 flex-col gap-0 sm:flex-row sm:flex-wrap sm:items-center sm:gap-0 lg:justify-center"
         >
           <span className="flex flex-wrap gap-x-5 gap-y-0 sm:pr-4">
-            <a href="/about" className={footerLinkClass}>About</a>
+            <a href="/about" className={footerLinkClass}>About {brand.spacedName}</a>
             <a href="/contact" className={footerLinkClass}>Contact</a>
             <a href={faqHref} className={footerLinkClass}>FAQ</a>
             <a href="/pfps" className={footerLinkClass}>PFPs</a>

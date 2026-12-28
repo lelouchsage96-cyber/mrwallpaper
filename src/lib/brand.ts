@@ -8,6 +8,9 @@ export const HOME_PATH = "/app" as const;
 
 export const brand = {
   name: "MrWallpaper",
+  /** How people often type the name. Named where search engines read it, so
+   * "mr wallpaper" finds the site too. `name` stays the site's one official name. */
+  spacedName: "Mr Wallpaper",
   shortName: "MW",
   tagline: "Your Screen. Your Style.",
   positioning: "Free HD and 4K wallpapers for iPhone, Android, iPad and tablets.",
@@ -24,6 +27,7 @@ export const brand = {
     x: "https://x.com/Mrwallpaper_0",
     tiktok: "https://www.tiktok.com/@mr.wallpaper__",
     pinterest: "https://www.pinterest.com/mrwallpaper_/",
+    threads: "https://www.threads.com/@mr_wallpaper_0",
   },
   support: {
     kofi: "https://ko-fi.com/mrwallpaper/tip",
