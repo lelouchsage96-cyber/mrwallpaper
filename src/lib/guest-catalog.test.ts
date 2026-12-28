@@ -113,3 +113,15 @@ test("the A to Z names hold every visible kind once, without videos or hidden co
     [["w", "wallpaper", "cars"], ["p", "pfp", "cars"], ["n", "banner", "cars"], ["t", "wallpaper", "cars"]],
   );
 });
+
+test("following items go round the collection, so each is linked equally often", () => {
+  const names = ["a", "b", "c", "d", "e", "f"];
+  const catalog = new GuestCatalog(data([...names.map((id) => item(id, id)), item("x", "Other", { category: "anime" }), item("t", "Wide", { device: "tablet" })]));
+  const from = (id: string) => ids(catalog.following({ id, categoryId: "cars", deviceType: "phone" }, 3));
+  assert.deepEqual(from("f"), ["d", "c", "b"]);
+  assert.deepEqual(from("b"), ["f", "e", "d"]);
+  const counts = new Map<string, number>();
+  for (const id of names) for (const to of from(id)) counts.set(to, (counts.get(to) ?? 0) + 1);
+  assert.deepEqual(names.map((id) => counts.get(id)), [3, 3, 3, 3, 3, 3]);
+  assert.deepEqual(from("missing"), []);
+});

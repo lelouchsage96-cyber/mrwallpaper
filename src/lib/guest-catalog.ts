@@ -367,6 +367,22 @@ export class GuestCatalog {
     ];
   }
 
+  /**
+   * The items that come after this one in its collection, newest to oldest and
+   * then round again, leaving out the first (the "next" arrow already links
+   * it). Every item therefore gets the same number of links from these.
+   */
+  following(source: { id: string; categoryId: string; deviceType: string }, limit: number): MemoryCard[] {
+    const device: DeviceChoice = source.deviceType === "tablet" ? "tablet" : "phone";
+    const at = (item: Item) => item.published ?? item.created ?? 0;
+    const ring = this.of("wallpaper")
+      .filter((item) => item.category.id === source.categoryId && this.onDevice(item, device))
+      .sort((a, b) => at(b) - at(a) || compareText(b.id, a.id));
+    const start = ring.findIndex((item) => item.id === source.id);
+    if (start < 0) return [];
+    return [...ring.slice(start + 1), ...ring.slice(0, start)].slice(1, 1 + limit).map((item) => this.card(item));
+  }
+
   /** The detail query shared by fetchDetail and fetchPfpDetail, with its tags. */
   detail(key: string, kind: ItemKind) {
     const item = this.find(key);

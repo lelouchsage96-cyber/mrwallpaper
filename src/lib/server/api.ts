@@ -28,6 +28,7 @@ import {
   fetchSimilarPfpCards,
   fetchMatchingKindCards,
   fetchMatchingKindCardsFilled,
+  fetchFollowing,
   fetchNameRows,
   fetchSitemapEntries,
   lookupPfpRef,
@@ -717,7 +718,7 @@ export const getWallpaper = createServerFn({ method: "GET" })
     const device = detail.deviceType === "tablet" ? "tablet" : "phone";
     const none: WallpaperCard[] = [];
     const noNeighbors = { previous: null, next: null };
-    const [categoryPool, relatedPool, neighbors, matchingPfps, matchingBanners, christmasNeighbors] = await Promise.all([
+    const [categoryPool, relatedPool, neighbors, matchingPfps, matchingBanners, christmasNeighbors, lessSeen] = await Promise.all([
       settle(
         "detail:category",
         fetchCardList(context.userId, { order: "trending", limit: 24, categoryId: detail.categoryId, device }),
@@ -739,11 +740,13 @@ export const getWallpaper = createServerFn({ method: "GET" })
       settle("detail:look-pfp", fetchMatchingKindCardsFilled(detail, "pfp", 4), none),
       settle("detail:look-banner", fetchMatchingKindCardsFilled(detail, "banner", 2), none),
       settle("detail:christmas", fetchChristmasNeighbors(detail), null),
+      settle("detail:following", fetchFollowing(context.userId, detail, 8), none),
     ]);
     const sections = buildRelatedSections({
       currentId: detail.id,
       similar,
       sameCategory: categoryPool,
+      lessSeen,
       relatedCategories: relatedPool,
       limits: { similar: 12, sameCategory: 8, related: 8 },
     });
