@@ -28,8 +28,6 @@ import {
 } from "@/lib/download-sizes";
 import { t } from "@/lib/i18n/en";
 import { brand, HOME_PATH } from "@/lib/brand";
-import { browsePath } from "@/lib/browse-names";
-import { SiteFooter } from "@/components/site-footer";
 import {
   breadcrumbJsonLd,
   categoryPath,
@@ -803,7 +801,7 @@ function DetailsPage() {
             {wallpaper.categoryName} wallpapers
           </SoftLink>
           <SoftLink
-            href={browsePath(wallpaper.categorySlug)}
+            href={`/browse/${wallpaper.categorySlug}`}
             className="inline-flex min-h-11 items-center rounded-full bg-elevated px-4 text-sm text-fg hover:bg-surface"
           >
             {wallpaper.categoryName} A to Z
@@ -811,9 +809,21 @@ function DetailsPage() {
         </nav>
       ) : null}
 
-      <div className="px-4 lg:px-6">
-        <SiteFooter />
-      </div>
+      {/* Plain links instead of the full SiteFooter: it is a script of its own,
+          and this page's first picture should not wait behind another file. */}
+      <footer className="mx-4 mt-10 flex flex-wrap items-center gap-x-5 border-t border-border pt-4 text-sm text-muted lg:mx-6">
+        {[
+          { href: "/", label: brand.name },
+          { href: "/browse", label: "Browse A to Z" },
+          { href: "/about", label: "About" },
+          { href: "/faq", label: "FAQ" },
+          { href: "/contact", label: "Contact" },
+        ].map((link) => (
+          <a key={link.href} href={link.href} className="inline-flex min-h-11 items-center transition-colors hover:text-fg">
+            {link.label}
+          </a>
+        ))}
+      </footer>
 
       <div className="mw-glass mw-glass-nav fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 lg:hidden">
         <div className="mx-auto flex max-w-md items-center gap-2">
