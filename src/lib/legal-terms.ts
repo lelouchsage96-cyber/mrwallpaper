@@ -105,7 +105,7 @@ export const copyrightPolicy: LegalText = {
   sections: [
     {
       title: "Is something here yours?",
-      body: ["If an image on MrWallpaper uses your work without your permission, tell us and we will look at it. You do not need an account."],
+      body: ["If an image on MrWallpaper uses your work without your permission, tell us so we can look into it. You do not need an account."],
       points: [
         { label: "Send a message on the site", text: "open the [request form](/request), pick Feedback, and add your email so we can reply. It takes one link per message." },
         { label: "Message us on Instagram", text: "the link is on our [Contact](/contact) page. Use this if you have more to send." },
