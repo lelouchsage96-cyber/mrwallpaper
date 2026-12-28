@@ -98,7 +98,7 @@ export const privacyPolicy: LegalText = {
     {
       title: "How long we keep things",
       body: [
-        "We keep account information while you have the account. Sign-in records, guest download records, messages and our visit counts have no fixed end date today. We keep them only for as long as we need them to run, protect and improve the site. What is saved in your browser stays there until you clear it.",
+        "We keep account information while you have the account. Sign-in records, guest download records, messages and our visit counts are not removed on a fixed date today. We use them to run, protect and improve the site. What is saved in your browser stays there until you clear it.",
       ],
     },
     {
