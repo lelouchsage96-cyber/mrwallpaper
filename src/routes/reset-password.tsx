@@ -1,10 +1,11 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { MwMark } from "@/components/mw-mark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth/client";
 import { brand } from "@/lib/brand";
+import { clearResetToken, readResetToken } from "@/lib/private-address";
 import { noindexHead } from "@/lib/seo";
 
 type ResetSearch = { token?: string; error?: string };
@@ -19,15 +20,26 @@ export const Route = createFileRoute("/reset-password")({
 });
 
 function ResetPasswordPage() {
-  const { token, error: tokenError } = Route.useSearch();
+  const { token: addressToken, error: tokenError } = Route.useSearch();
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [error, setError] = useState<string | null>(
-    tokenError || !token ? "This reset link is invalid or has expired." : null,
-  );
+  // The token is taken out of the address before the page starts
+  // (lib/private-address), so it is only known once the browser is running.
+  const [token, setToken] = useState<string | null>(null);
+  const [checked, setChecked] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const unusable = checked && !token;
+
+  useEffect(() => {
+    if (tokenError) clearResetToken();
+    const found = tokenError ? null : (readResetToken() ?? addressToken ?? null);
+    setToken(found);
+    if (!found) setError("This reset link is invalid or has expired.");
+    setChecked(true);
+  }, [addressToken, tokenError]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -45,6 +57,7 @@ function ResetPasswordPage() {
     try {
       const { error: err } = await authClient.resetPassword({ newPassword: password, token });
       if (err) throw new Error(err.message ?? "Reset failed");
+      clearResetToken();
       setDone(true);
     } catch (err) {
       console.error("[auth] reset-password", err);
@@ -77,7 +90,7 @@ function ResetPasswordPage() {
             placeholder="New password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            disabled={!token}
+            disabled={unusable}
           />
           <Input
             type="password"
@@ -87,10 +100,10 @@ function ResetPasswordPage() {
             placeholder="Confirm new password"
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
-            disabled={!token}
+            disabled={unusable}
           />
           {error ? <p className="text-sm text-danger">{error}</p> : null}
-          <Button className="w-full" type="submit" disabled={busy || !token}>
+          <Button className="w-full" type="submit" disabled={busy || unusable}>
             {busy ? "Changing…" : "Change password"}
           </Button>
         </form>
