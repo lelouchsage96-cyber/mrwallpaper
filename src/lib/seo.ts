@@ -252,9 +252,7 @@ export function categoryMeta(opts: {
   return { title, description };
 }
 
-// The one-word name comes first: that search already finds the site. The spaced
-// name follows, because "mr wallpaper" is the other way people look for it.
-export const HOME_TITLE = "MrWallpaper – Free 4K Wallpapers & PFPs by Mr Wallpaper";
+export const HOME_TITLE = "MrWallpaper – Free 4K Wallpapers, PFPs & TikTok Banners";
 export const HOME_DESCRIPTION =
   "Mr Wallpaper has free HD & 4K wallpapers, PFPs and TikTok banners for iPhone, Android and iPad. Aesthetic, anime, motivational, Bible verse and minimal designs.";
 
