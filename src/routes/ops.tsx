@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   MessageSquarePlus,
   SlidersHorizontal,
+  Sparkles,
   Upload,
   Users,
 } from "lucide-react";
@@ -45,6 +46,7 @@ type NavItem = {
     | "/ops/creators"
     | "/ops/reports"
     | "/ops/requests"
+    | "/ops/pro"
     | "/ops/users"
     | "/ops/settings";
   label: string;
@@ -83,6 +85,7 @@ function OpsShell() {
     { group: "Add content", to: "/ops/upload", label: "Add wallpaper", adminOnly: true, icon: <Upload className="size-4" /> },
     { group: "Add content", to: "/ops/bulk-upload", label: "Bulk upload", adminOnly: true, icon: <Images className="size-4" /> },
     { group: "Add content", to: "/ops/import-r2", label: "Import from R2", adminOnly: true, icon: <CloudDownload className="size-4" /> },
+    { group: "Admin", to: "/ops/pro", label: "Pro", adminOnly: true, icon: <Sparkles className="size-4" /> },
     { group: "Admin", to: "/ops/users", label: t.ops.users, adminOnly: true, icon: <Users className="size-4" /> },
     { group: "Admin", to: "/ops/settings", label: t.ops.settings, adminOnly: true, icon: <SlidersHorizontal className="size-4" /> },
   ];

@@ -5,6 +5,7 @@ import { EmptyState, ErrorState } from "@/components/empty-state";
 import { Input } from "@/components/ui/input";
 import { TabletShapeGrid, WallpaperGrid, WallpaperGridSkeleton, type TabletShape } from "@/components/wallpaper-grid";
 import { InfiniteSentinel } from "@/components/lazy";
+import { proInserts } from "@/components/pro-tile";
 import { KindResults } from "@/components/other-kinds";
 import { type KindQuery, parseKindQuery } from "@/lib/search-kind";
 import { trackEvent } from "@/lib/analytics";
@@ -12,6 +13,8 @@ import { noindexHead } from "@/lib/seo";
 import { resolveExploreCategory } from "@/lib/explore-links";
 import { t } from "@/lib/i18n/en";
 import { getAppConfig, getBannerIndex, getPfpIndex } from "@/lib/server/api";
+import type { ProTeasers } from "@/lib/pro/catalog";
+import { getProTeasers } from "@/lib/server/pro";
 import { getSearchMetaV2, searchWallpapersV2 } from "@/lib/server/search-v2";
 import type { Category, WallpaperCard } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -64,6 +67,8 @@ type SavedResults = {
   correctedQuery: string | null;
   kindResults: KindMatches[];
 };
+/** Pro designs for the plain list, asked for once per visit. Undefined until they are known. */
+let savedPro: ProTeasers | null | undefined;
 /** Banners or PFPs that match the search, shown on this page. */
 type KindMatches = { query: KindQuery; items: WallpaperCard[] };
 
@@ -196,6 +201,24 @@ function ExplorePage() {
   const activeSummary = [deviceChips.find((item) => item.id === device)?.label, selectedCategory?.name, sortChips.find((item) => item.id === sort)?.label].filter(Boolean).join(" · ");
   const hasCustomFilters = Boolean(debounced || categorySlug || device !== defaultDevice || sort !== "trending" || access);
   const activeFilterCount = Number(Boolean(categorySlug)) + Number(device !== defaultDevice) + Number(sort !== "trending") + Number(Boolean(access));
+
+  // A few Pro designs sit in the plain list only. The list waits a moment for
+  // them, so no tile moves once it is on screen; without an answer it goes on.
+  const [pro, setPro] = useState(savedPro);
+  const plain = !hasCustomFilters && !shape;
+  const waitingForPro = plain && pro === undefined && !restored;
+  const inserts = plain ? proInserts(pro, { free: 5, locked: [11, 20] }) : [];
+  useEffect(() => {
+    if (savedPro !== undefined) return;
+    const late = window.setTimeout(() => setPro((now) => (now === undefined ? null : now)), 700);
+    void getProTeasers()
+      .catch(() => null)
+      .then((teasers) => {
+        savedPro = teasers;
+        setPro((now) => (now === undefined ? teasers : now));
+      });
+    return () => window.clearTimeout(late);
+  }, []);
 
   // Search results are ordered by how well they match, so they carry no rank.
   const trendingFeatures =
@@ -552,7 +575,7 @@ function ExplorePage() {
       ) : null}
 
       <div className="mt-4 lg:mt-5" aria-busy={loading || refreshing}>
-        {error ? <ErrorState onRetry={() => load(true)} /> : loading && items.length === 0 ? <WallpaperGridSkeleton count={8} /> : kindOnly ? (
+        {error ? <ErrorState onRetry={() => load(true)} /> : (loading && items.length === 0) || waitingForPro ? <WallpaperGridSkeleton count={8} /> : kindOnly ? (
           <div className="space-y-10">
             {kindResults.map((entry, index) => (
               <KindResults key={entry.query.kind} query={entry.query} items={entry.items} limit={kindResults.length > 1 ? 6 : undefined} eager={index === 0 ? 3 : 0} />
@@ -618,7 +641,7 @@ function ExplorePage() {
                 <p className="mt-1 text-xs text-muted">We loosened one part of your search so you still get useful results.</p>
               </div>
             ) : null}
-            {shape ? <TabletShapeGrid items={items} shape={shape} eager={4} /> : <WallpaperGrid items={items} eager={4} features={trendingFeatures} />}
+            {shape ? <TabletShapeGrid items={items} shape={shape} eager={4} /> : <WallpaperGrid items={items} eager={4} features={trendingFeatures} inserts={inserts} />}
             <InfiniteSentinel disabled={!hasMore || loading || refreshing || showingSuggestions || moreFailed} onLoad={() => load(false)} />
             {moreFailed ? (
               <div className="mt-6 flex flex-col items-center gap-3 text-center" role="status">

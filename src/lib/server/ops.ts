@@ -158,6 +158,20 @@ async function canOpenMockups(userId: string, role: OpsRole, status: string): Pr
   }
 }
 
+/** What Profile shows about Pro. Read from the site's storage, not the database. */
+async function proBadge(userId: string): Promise<Pick<OpsSession, "pro">> {
+  try {
+    const { viewerAccess, visitorCatalog } = await import("./pro.server");
+    const catalog = await visitorCatalog();
+    if (!catalog?.open) return {};
+    const { pro, until } = await viewerAccess(userId);
+    return { pro: { active: pro, until, price: catalog.price } };
+  } catch (error) {
+    console.error("[pro] profile", error);
+    return {};
+  }
+}
+
 export const getOpsSession = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }): Promise<OpsSession> => {
@@ -171,6 +185,7 @@ export const getOpsSession = createServerFn({ method: "GET" })
       canModerate,
       canAdmin: active && role === "admin",
       ...(canModerate && (await canOpenMockups(context.userId, role, status)) ? { tools: [MOCKUP_LINK] } : {}),
+      ...(await proBadge(context.userId)),
     };
   });
 

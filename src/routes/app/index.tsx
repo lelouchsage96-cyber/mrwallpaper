@@ -14,6 +14,7 @@ import { buildHomeDisplay } from "@/lib/home-display";
 import { getHomeFeed, saveTaste } from "@/lib/server/api";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { readLocalTaste } from "@/lib/taste";
+import { getProTeasers } from "@/lib/server/pro";
 import type { HomePayload, WallpaperCard as Card } from "@/lib/types";
 import { categoryPreview, categoryPreviewFallback } from "@/lib/media";
 import { sharpThumb } from "@/lib/wallpaper-card-media";
@@ -35,7 +36,10 @@ async function loadHomeFeed(tasteIds?: string[]): Promise<HomePayload> {
 
 export const Route = createFileRoute("/app/")({
   head: () => pageHead({ title: APP_HOME_TITLE, description: APP_HOME_DESCRIPTION, path: "/app" }),
-  loader: () => loadHomeFeed(),
+  loader: async () => {
+    const [feed, pro] = await Promise.all([loadHomeFeed(), getProTeasers().catch(() => null)]);
+    return { feed, pro };
+  },
   // Rendered as a guest; the account's own feed is fetched once it is known.
   headers: () => publicDocumentHeaders(),
   staleTime: 15_000,
@@ -43,7 +47,7 @@ export const Route = createFileRoute("/app/")({
 });
 
 function HomePage() {
-  const initial = Route.useLoaderData();
+  const { feed: initial, pro } = Route.useLoaderData();
   const { user, isPending } = useCurrentUserState();
   const [data, setData] = useState<HomePayload | null>(initial);
   const [error, setError] = useState(false);
@@ -175,6 +179,7 @@ function HomePage() {
             trending={data.trending}
             feature={data.wotd ? { id: data.wotd.id, label: "Wallpaper of the Day" } : undefined}
             newTags={newTags}
+            pro={pro}
           />
 
           {homeDisplay.forYou.length > 0 ? (

@@ -48,6 +48,7 @@ function ProfilePage() {
   const navigate = useNavigate();
   const [showOps, setShowOps] = useState(false);
   const [tools, setTools] = useState<NonNullable<OpsSession["tools"]>>([]);
+  const [pro, setPro] = useState<OpsSession["pro"]>();
   const [downloads, setDownloads] = useState<DownloadHistoryItem[]>([]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -79,6 +80,7 @@ function ProfilePage() {
       .then((s) => {
         setShowOps(s.canModerate || s.canClaim);
         setTools(s.tools ?? []);
+        setPro(s.pro);
       })
       .catch(() => undefined);
     void listDownloads()
@@ -147,7 +149,10 @@ function ProfilePage() {
               {(user.displayName ?? user.primaryEmail ?? "M").charAt(0).toUpperCase()}
             </span>
             <div className="min-w-0">
-              <p className="truncate text-lg font-medium text-fg">{user.displayName ?? t.profile.guest}</p>
+              <p className="flex items-center gap-2 text-lg font-medium text-fg">
+                <span className="truncate">{user.displayName ?? t.profile.guest}</span>
+                {pro?.active ? <span className="shrink-0 rounded-full bg-[#cdb9ff] px-2 py-0.5 text-[11px] font-semibold text-[#2e1065]">Pro</span> : null}
+              </p>
               <p className="truncate text-sm text-muted">{user.primaryEmail}</p>
             </div>
           </div>
@@ -180,6 +185,25 @@ function ProfilePage() {
           <ChevronRight className="size-4 shrink-0 text-subtle" aria-hidden />
         </a>
       ))}
+
+      {user && pro ? (
+        <Link to="/pro" className="mt-4 flex items-center gap-3 rounded-[18px] bg-elevated p-4 ring-1 ring-brand/40">
+          <span className="mw-chrome-btn grid size-10 shrink-0 place-items-center rounded-[12px]" aria-hidden>
+            <Sparkles className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium text-fg">{pro.active ? "Your Pro packs" : "MrWallpaper Pro"}</span>
+            <span className="text-xs text-muted">
+              {pro.until
+                ? `Open until ${new Date(pro.until).toLocaleDateString("en-US", { month: "long", day: "numeric" })}`
+                : pro.active
+                  ? "Every pack, ready to save"
+                  : `Members-only packs, ${pro.price}`}
+            </span>
+          </span>
+          <ChevronRight className="size-4 shrink-0 text-subtle" aria-hidden />
+        </Link>
+      ) : null}
 
       <nav aria-label="Your stuff" className="mt-4 grid grid-cols-4 gap-2">
         <QuickTile to="/app/boards" icon={Bookmark} label="Saved" />

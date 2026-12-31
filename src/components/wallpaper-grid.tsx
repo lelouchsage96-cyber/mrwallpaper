@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
+import type { GridInsert } from "@/components/pro-tile";
 import { WallpaperCard, WallpaperCardSkeleton } from "@/components/wallpaper-card";
 import type { WallpaperCard as Card } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -12,6 +13,7 @@ export function WallpaperGrid({
   features,
   mobileLimit,
   tags,
+  inserts,
 }: {
   items: Card[];
   eager?: number;
@@ -20,6 +22,8 @@ export function WallpaperGrid({
   mobileLimit?: number;
   /** Corner labels by wallpaper id, such as "New". */
   tags?: Map<string, string>;
+  /** Other tiles between the wallpapers, each before the wallpaper at its place. */
+  inserts?: GridInsert[];
 }) {
   const featureLabels = new Map<string, string>((features ?? []).map((item) => [item.id, item.label] as const));
   if (feature) featureLabels.set(feature.id, feature.label);
@@ -27,15 +31,18 @@ export function WallpaperGrid({
   return (
     <div className={GRID_CLASSES}>
       {items.map((w, i) => (
-        <WallpaperCard
-          key={w.id}
-          wallpaper={w}
-          priority={i < eager}
-          featureLabel={featureLabels.get(w.id)}
-          tag={tags?.get(w.id)}
-          className={mobileLimit !== undefined && i >= mobileLimit ? "hidden lg:block" : undefined}
-        />
+        <Fragment key={w.id}>
+          {inserts?.map((insert) => (insert.at === i ? <Fragment key={insert.id}>{insert.node}</Fragment> : null))}
+          <WallpaperCard
+            wallpaper={w}
+            priority={i < eager}
+            featureLabel={featureLabels.get(w.id)}
+            tag={tags?.get(w.id)}
+            className={mobileLimit !== undefined && i >= mobileLimit ? "hidden lg:block" : undefined}
+          />
+        </Fragment>
       ))}
+      {inserts?.map((insert) => (insert.at === items.length ? <Fragment key={insert.id}>{insert.node}</Fragment> : null))}
     </div>
   );
 }

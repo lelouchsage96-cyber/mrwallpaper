@@ -1,0 +1,212 @@
+/**
+ * MrWallpaper Pro: packs, the free design of the week and what visitors see.
+ *
+ * Plain rules only, no storage and no network, and no `@/` imports, so the same
+ * file runs in the browser, on the server and under `node --test`.
+ */
+
+export type ProItem = {
+  id: string;
+  title: string;
+  width: number;
+  height: number;
+  bytes: number;
+  mime: string;
+  /** A tiny picture that is blurred in the file itself, so nothing on the page can sharpen it. */
+  blur: string;
+  addedAt: number;
+};
+
+export type ProPack = {
+  id: string;
+  title: string;
+  about: string;
+  published: boolean;
+  createdAt: number;
+  items: ProItem[];
+};
+
+export type ProTier = { id: string; title: string; amountCents: number };
+
+export type ProCatalog = {
+  version: 1;
+  /** Off: no Pro page, no locked designs, nothing in the gallery. */
+  open: boolean;
+  /** Where "Join on Patreon" goes. */
+  joinUrl: string;
+  /** As shown to visitors, for example "$3 a month". */
+  price: string;
+  /** The Patreon page this site belongs to. Memberships of any other page are ignored. */
+  campaignId: string | null;
+  tiers: ProTier[];
+  /** Tiers that unlock Pro. Empty: any paid tier does. */
+  proTierIds: string[];
+  /** The admin's pick for one week. Any other week falls back to a rotation. */
+  weekly: { week: number; itemId: string } | null;
+  packs: ProPack[];
+};
+
+export const EMPTY_CATALOG: ProCatalog = {
+  version: 1,
+  open: false,
+  joinUrl: "",
+  price: "$3 a month",
+  campaignId: null,
+  tiers: [],
+  proTierIds: [],
+  weekly: null,
+  packs: [],
+};
+
+const DAY = 24 * 60 * 60_000;
+const WEEK = 7 * DAY;
+/** Weeks turn over on Monday at midnight in Nepal, like the Wallpaper of the Day does each night. */
+const NEPAL = (5 * 60 + 45) * 60_000;
+const FIRST_MONDAY = 4 * DAY;
+
+export function weekNumber(now: number): number {
+  return Math.floor((now + NEPAL - FIRST_MONDAY) / WEEK);
+}
+
+export function weekStart(week: number): number {
+  return week * WEEK + FIRST_MONDAY - NEPAL;
+}
+
+export function publishedPacks(catalog: ProCatalog): ProPack[] {
+  return catalog.packs
+    .filter((pack) => pack.published && pack.items.length > 0)
+    .sort((a, b) => b.createdAt - a.createdAt);
+}
+
+export function findItem(catalog: ProCatalog, id: string): { pack: ProPack; item: ProItem } | null {
+  for (const pack of catalog.packs) {
+    const item = pack.items.find((entry) => entry.id === id);
+    if (item) return { pack, item };
+  }
+  return null;
+}
+
+/**
+ * This week's free design: the admin's pick, or else the next one in turn.
+ * Designs added during the week wait for the next one, so a new pack never
+ * swaps the free design under someone who is looking at it.
+ */
+export function weeklyItem(catalog: ProCatalog, now: number): ProItem | null {
+  const items = publishedPacks(catalog).flatMap((pack) => pack.items);
+  if (items.length === 0) return null;
+  const week = weekNumber(now);
+  if (catalog.weekly?.week === week) {
+    const picked = items.find((item) => item.id === catalog.weekly!.itemId);
+    if (picked) return picked;
+  }
+  const inTurn = [...items].sort((a, b) => a.addedAt - b.addedAt || (a.id < b.id ? -1 : 1));
+  const settled = inTurn.filter((item) => item.addedAt < weekStart(week));
+  const pool = settled.length > 0 ? settled : inTurn;
+  return pool[week % pool.length] ?? null;
+}
+
+/** What a page may show about a design to someone without Pro. */
+export type ProPeek = { id: string; title: string; width: number; height: number; blur: string };
+export type ProFree = ProPeek & { bytes: number; filename: string; endsAt: number };
+
+const peek = (item: ProItem): ProPeek => ({
+  id: item.id,
+  title: item.title,
+  width: item.width,
+  height: item.height,
+  blur: item.blur,
+});
+
+export type ProTeasers = { free: ProFree; locked: ProPeek[] };
+
+function freeDesign(catalog: ProCatalog, now: number): ProFree | null {
+  const item = weeklyItem(catalog, now);
+  return item && { ...peek(item), bytes: item.bytes, filename: downloadName(item), endsAt: weekStart(weekNumber(now) + 1) };
+}
+
+/** The few Pro designs mixed into the free gallery. Null when there is nothing to show. */
+export function proTeasers(catalog: ProCatalog | null, now: number, limit = 3): ProTeasers | null {
+  if (!catalog?.open) return null;
+  const free = freeDesign(catalog, now);
+  if (!free) return null;
+  const locked = publishedPacks(catalog)
+    .flatMap((pack) => pack.items)
+    // Tall ones only: the gallery's tiles are phone shaped.
+    .filter((item) => item.id !== free.id && item.height > item.width)
+    .slice(0, limit)
+    .map(peek);
+  return { free, locked };
+}
+
+export type ProPageData = {
+  price: string;
+  joinUrl: string;
+  free: ProFree;
+  packs: Array<{ id: string; title: string; about: string; items: ProPeek[] }>;
+};
+
+export function proPageData(catalog: ProCatalog | null, now: number): ProPageData | null {
+  if (!catalog?.open) return null;
+  const free = freeDesign(catalog, now);
+  if (!free) return null;
+  return {
+    price: catalog.price,
+    joinUrl: safeJoinUrl(catalog.joinUrl),
+    free,
+    packs: publishedPacks(catalog).map((pack) => ({
+      id: pack.id,
+      title: pack.title,
+      about: pack.about,
+      items: pack.items.map(peek),
+    })),
+  };
+}
+
+/** Only ever an https address on patreon.com, whatever was stored. */
+export function safeJoinUrl(value: string): string {
+  try {
+    const url = new URL(value.trim());
+    const host = url.hostname.toLowerCase();
+    if (url.protocol !== "https:" || url.username || url.password) return "";
+    return host === "patreon.com" || host === "www.patreon.com" ? url.href : "";
+  } catch {
+    return "";
+  }
+}
+
+export function priceLabel(cents: number): string {
+  const dollars = cents / 100;
+  return `$${Number.isInteger(dollars) ? dollars : dollars.toFixed(2)} a month`;
+}
+
+export const ITEM_ID = /^[a-z0-9]{12,32}$/;
+const BLUR = /^data:image\/(?:jpeg|webp|png);base64,[A-Za-z0-9+/]{40,6000}={0,2}$/;
+
+export function validBlur(value: string): boolean {
+  return BLUR.test(value);
+}
+
+export function fileExtension(mime: string): "jpg" | "png" | "webp" {
+  return mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+}
+
+/** "Violet Dunes" as a PNG -> "violet-dunes-mrwallpaper-pro.png". */
+export function downloadName(item: Pick<ProItem, "title" | "mime">): string {
+  const stem = item.title
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+  return `${stem ? `${stem}-` : ""}mrwallpaper-pro.${fileExtension(item.mime)}`;
+}
+
+/** The kind of picture a file really is, from its first bytes. */
+export function sniffImage(bytes: Uint8Array): "image/jpeg" | "image/png" | "image/webp" | null {
+  const at = (index: number) => bytes[index];
+  if (at(0) === 0xff && at(1) === 0xd8 && at(2) === 0xff) return "image/jpeg";
+  if (at(0) === 0x89 && at(1) === 0x50 && at(2) === 0x4e && at(3) === 0x47) return "image/png";
+  const text = String.fromCharCode(...bytes.subarray(0, 12));
+  return text.startsWith("RIFF") && text.slice(8) === "WEBP" ? "image/webp" : null;
+}

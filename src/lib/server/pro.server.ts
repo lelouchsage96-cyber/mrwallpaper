@@ -1,0 +1,107 @@
+import { getSql } from "@/lib/db";
+import { brand } from "@/lib/brand";
+import type { ProCatalog } from "@/lib/pro/catalog";
+import { CHECK_EVERY, proAccess, type ProAccess, type ProMember } from "@/lib/pro/member";
+import { checkEveryone, type PatreonApp } from "@/lib/pro/patreon";
+import { signFile } from "@/lib/pro/secrets";
+import { ProStore, type FileKind, type ProBucket } from "@/lib/pro/store";
+
+/**
+ * Pro on the running site: which bucket, which keys, and how often to look.
+ *
+ * Pages for visitors read one small file that each Worker instance keeps in
+ * memory, so Pro never wakes the database and never holds a page up.
+ */
+
+type Workers = { env: { MOCKUP_FILES?: ProBucket }; waitUntil(work: Promise<unknown>): void };
+
+async function workers(): Promise<Workers | null> {
+  try {
+    return (await import(/* @vite-ignore */ "cloudflare:workers")) as unknown as Workers;
+  } catch {
+    return null; // not on Cloudflare (local, tests)
+  }
+}
+
+export async function inBackground(work: Promise<unknown>): Promise<void> {
+  const quiet = work.catch((error) => console.error("[pro]", error));
+  (await workers())?.waitUntil(quiet);
+}
+
+export const siteSecret = (): string => process.env.BETTER_AUTH_SECRET?.trim() ?? "";
+
+export async function proStore(): Promise<ProStore | null> {
+  const bucket = (await workers())?.env.MOCKUP_FILES;
+  return bucket && siteSecret() ? new ProStore(bucket, siteSecret()) : null;
+}
+
+/** Null until the two Patreon keys are set on the Worker. */
+export async function patreonApp(): Promise<PatreonApp | null> {
+  const store = await proStore();
+  const clientId = process.env.PATREON_CLIENT_ID?.trim();
+  const clientSecret = process.env.PATREON_CLIENT_SECRET?.trim();
+  if (!store || !clientId || !clientSecret) return null;
+  return { clientId, clientSecret, site: brand.website, store, fetch: (url, init) => fetch(url, init), now: Date.now };
+}
+
+const RECHECK_MS = 60_000;
+const held = globalThis as typeof globalThis & {
+  __mrwallpaperPro__?: { catalog: ProCatalog; checkedAt: number };
+};
+
+export function holdCatalog(catalog: ProCatalog): ProCatalog {
+  held.__mrwallpaperPro__ = { catalog, checkedAt: Date.now() };
+  return catalog;
+}
+
+/**
+ * The packs and settings as visitors see them. A copy in hand answers at once
+ * and is refreshed behind the page. Any trouble means "no Pro", never an error.
+ */
+export async function visitorCatalog(): Promise<ProCatalog | null> {
+  try {
+    const now = held.__mrwallpaperPro__;
+    if (now && Date.now() - now.checkedAt < RECHECK_MS) return now.catalog;
+    const store = await proStore();
+    if (!store) return null;
+    const refresh = store.catalog().then(holdCatalog);
+    if (!now) return await refresh;
+    now.checkedAt = Date.now(); // one refresh at a time
+    await inBackground(refresh);
+    return now.catalog;
+  } catch (error) {
+    console.error("[pro] catalogue", error);
+    return null;
+  }
+}
+
+export type Viewer = ProAccess & { member: ProMember | null };
+
+export async function viewerAccess(userId: string | null): Promise<Viewer> {
+  const store = userId ? await proStore() : null;
+  const member = store && userId ? await store.member(userId) : null;
+  const now = Date.now();
+  if (member?.patreonId && now - member.confirmedAt > CHECK_EVERY) {
+    // The daily look at Patreon's list starts with the first Pro visit of the day.
+    const app = await patreonApp();
+    if (app) await inBackground(checkEveryone(app));
+  }
+  return { ...proAccess(member, now), member };
+}
+
+/** A link to one file for someone who has Pro. Works for a while, for that file only. */
+export function fileLink(itemId: string, kind: FileKind, minutes: number): string {
+  // Whole ten minutes, so a page opened twice asks for the same address and the browser's copy is used.
+  const step = 10 * 60_000;
+  const expires = Math.ceil((Date.now() + minutes * 60_000) / step) * step;
+  return `/api/pro/file/${itemId}/${kind}?${signFile(siteSecret(), `${itemId}/${kind}`, expires)}`;
+}
+
+export async function isAdmin(userId: string): Promise<boolean> {
+  const sql = await getSql();
+  const rows = await sql.query<{ role: string; status: string }>(
+    `select role, status from profiles where user_id = $1 limit 1`,
+    [userId],
+  );
+  return rows[0]?.role === "admin" && rows[0].status === "active";
+}

@@ -1,0 +1,184 @@
+import { EMPTY_CATALOG, type ProCatalog } from "./catalog.ts";
+import type { ProMember } from "./member.ts";
+import { seal, unseal } from "./secrets.ts";
+
+/**
+ * Pro's own shelf in the site's private bucket. The bucket has no public
+ * address, and nothing here touches the database.
+ *
+ *   catalog.json              packs, settings and the week's pick
+ *   items/<id>/<kind>         full, preview and card pictures
+ *   members/<site user>.json  who has Pro
+ *   patreon/<patreon user>    which site account that person connected
+ *   owner                     the site's own Patreon keys, locked
+ */
+
+export type StoredObject = {
+  etag: string;
+  size: number;
+  body: ReadableStream<Uint8Array>;
+  text(): Promise<string>;
+};
+export type PutOptions = {
+  onlyIf?: { etagMatches?: string; etagDoesNotMatch?: string };
+  httpMetadata?: { contentType?: string };
+  customMetadata?: Record<string, string>;
+};
+export type ProBucket = {
+  get(key: string): Promise<StoredObject | null>;
+  put(key: string, value: string | ArrayBuffer | Uint8Array, options?: PutOptions): Promise<{ etag: string } | null>;
+  delete(key: string | string[]): Promise<void>;
+  list(options: { prefix: string; cursor?: string; include?: string[] }): Promise<{
+    objects: Array<{ key: string; customMetadata?: Record<string, string> }>;
+    truncated: boolean;
+    cursor?: string;
+  }>;
+};
+
+export type FileKind = "full" | "preview" | "card";
+export const FILE_KINDS: readonly FileKind[] = ["full", "preview", "card"];
+
+/** The site's own Patreon connection. Kept locked with the site's secret. */
+export type OwnerKeys = {
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: number;
+  campaignId: string;
+  webhookSecret: string | null;
+  connectedAt: number;
+};
+
+const SAFE_ID = /^[\w-]{1,128}$/;
+const safe = (id: string): string => {
+  if (!SAFE_ID.test(id)) throw new Error("pro: bad id");
+  return id;
+};
+
+export class ProStore {
+  private readonly bucket: ProBucket;
+  private readonly secret: string;
+  private readonly root: string;
+
+  constructor(bucket: ProBucket, secret: string, root = "pro") {
+    this.bucket = bucket;
+    this.secret = secret;
+    this.root = root;
+  }
+
+  private key(path: string): string {
+    return `${this.root}/${path}`;
+  }
+
+  async catalog(): Promise<ProCatalog> {
+    return (await this.catalogFile()).catalog;
+  }
+
+  private async catalogFile(): Promise<{ catalog: ProCatalog; etag: string | null }> {
+    const file = await this.bucket.get(this.key("catalog.json"));
+    if (!file) return { catalog: EMPTY_CATALOG, etag: null };
+    return { catalog: { ...EMPTY_CATALOG, ...(JSON.parse(await file.text()) as ProCatalog) }, etag: file.etag };
+  }
+
+  /** Changes the catalogue. If someone else saved in between, the change is made again on top of theirs. */
+  async changeCatalog(change: (catalog: ProCatalog) => ProCatalog): Promise<ProCatalog> {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const { catalog, etag } = await this.catalogFile();
+      const next = change(structuredClone(catalog));
+      const saved = await this.bucket.put(this.key("catalog.json"), JSON.stringify(next), {
+        httpMetadata: { contentType: "application/json" },
+        // The first save has nothing to compare with.
+        ...(etag ? { onlyIf: { etagMatches: etag } } : {}),
+      });
+      if (saved) return next;
+      await new Promise((resolve) => setTimeout(resolve, 60 * (attempt + 1)));
+    }
+    throw new Error("pro: the catalogue is busy");
+  }
+
+  file(itemId: string, kind: FileKind): Promise<StoredObject | null> {
+    return this.bucket.get(this.key(`items/${safe(itemId)}/${kind}`));
+  }
+
+  async saveFiles(itemId: string, files: Record<FileKind, { bytes: ArrayBuffer | Uint8Array; mime: string }>): Promise<void> {
+    await Promise.all(
+      FILE_KINDS.map((kind) =>
+        this.bucket.put(this.key(`items/${safe(itemId)}/${kind}`), files[kind].bytes, {
+          httpMetadata: { contentType: files[kind].mime },
+        }),
+      ),
+    );
+  }
+
+  async deleteFiles(itemId: string): Promise<void> {
+    await this.bucket.delete(FILE_KINDS.map((kind) => this.key(`items/${safe(itemId)}/${kind}`)));
+  }
+
+  async member(userId: string): Promise<ProMember | null> {
+    const file = await this.bucket.get(this.key(`members/${safe(userId)}.json`));
+    return file ? (JSON.parse(await file.text()) as ProMember) : null;
+  }
+
+  async saveMember(member: ProMember): Promise<void> {
+    await this.bucket.put(this.key(`members/${safe(member.userId)}.json`), JSON.stringify(member), {
+      httpMetadata: { contentType: "application/json" },
+      // Listing shows these without opening every record.
+      customMetadata: { record: JSON.stringify(member) },
+    });
+  }
+
+  async members(): Promise<ProMember[]> {
+    const found: ProMember[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await this.bucket.list({ prefix: this.key("members/"), cursor, include: ["customMetadata"] });
+      for (const { customMetadata } of page.objects) {
+        if (customMetadata?.record) found.push(JSON.parse(customMetadata.record) as ProMember);
+      }
+      cursor = page.truncated ? page.cursor : undefined;
+    } while (cursor);
+    return found;
+  }
+
+  /** The site account a Patreon person connected, if any. */
+  async accountFor(patreonId: string): Promise<string | null> {
+    const file = await this.bucket.get(this.key(`patreon/${safe(patreonId)}`));
+    return file ? await file.text() : null;
+  }
+
+  async linkAccount(patreonId: string, userId: string): Promise<void> {
+    await this.bucket.put(this.key(`patreon/${safe(patreonId)}`), safe(userId));
+  }
+
+  /** Forgets a person: their record and the link to their Patreon account. */
+  async forget(userId: string): Promise<void> {
+    const member = await this.member(userId);
+    const keys = [this.key(`members/${safe(userId)}.json`)];
+    if (member?.patreonId && (await this.accountFor(member.patreonId)) === userId) {
+      keys.push(this.key(`patreon/${safe(member.patreonId)}`));
+    }
+    await this.bucket.delete(keys);
+  }
+
+  async owner(): Promise<OwnerKeys | null> {
+    const file = await this.bucket.get(this.key("owner"));
+    return file ? unseal<OwnerKeys>(this.secret, await file.text()) : null;
+  }
+
+  async saveOwner(keys: OwnerKeys): Promise<void> {
+    await this.bucket.put(this.key("owner"), seal(this.secret, keys));
+  }
+
+  /** True for one caller per `every`, so many visits at once start one check. */
+  async claimCheck(now: number, every: number): Promise<boolean> {
+    const key = this.key("last-check");
+    const file = await this.bucket.get(key);
+    if (file && now - Number(await file.text()) < every) return false;
+    const saved = await this.bucket.put(key, String(now), file ? { onlyIf: { etagMatches: file.etag } } : undefined);
+    return saved !== null;
+  }
+
+  async lastCheck(): Promise<number | null> {
+    const file = await this.bucket.get(this.key("last-check"));
+    return file ? Number(await file.text()) : null;
+  }
+}

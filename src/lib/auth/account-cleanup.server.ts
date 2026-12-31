@@ -1,4 +1,5 @@
 import { getSql } from "@/lib/db";
+import { proStore } from "@/lib/server/pro.server";
 
 /**
  * Remove or unlink app-owned data before the Better Auth user is deleted.
@@ -49,4 +50,7 @@ export async function cleanupAccountData(userId: string): Promise<void> {
   for (const table of tables) {
     await sql.query(`delete from ${table} where user_id = $1`, [userId]);
   }
+
+  // Pro and the link to a Patreon account. The membership itself is at Patreon.
+  await (await proStore())?.forget(userId);
 }

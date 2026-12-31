@@ -1,0 +1,48 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { downloadName, findItem, ITEM_ID, weeklyItem } from "@/lib/pro/catalog";
+import { fileSignatureOk } from "@/lib/pro/secrets";
+import { FILE_KINDS, type FileKind } from "@/lib/pro/store";
+import { proStore, siteSecret, visitorCatalog } from "@/lib/server/pro.server";
+
+const missing = () => new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+
+/**
+ * One picture of a Pro design. This week's free design is open to everyone;
+ * anything else needs a signed link, which only someone with Pro is given.
+ * No sign-in is looked up here, so pictures never touch the database.
+ */
+export const Route = createFileRoute("/api/pro/file/$id/$kind")({
+  server: {
+    handlers: {
+      GET: async ({ params, request }) => {
+        const kind = params.kind as FileKind;
+        if (!ITEM_ID.test(params.id) || !FILE_KINDS.includes(kind)) return missing();
+        try {
+          const [catalog, store] = await Promise.all([visitorCatalog(), proStore()]);
+          const found = catalog && findItem(catalog, params.id);
+          if (!found || !store) return missing();
+          const query = new URL(request.url).searchParams;
+          const free = catalog.open && weeklyItem(catalog, Date.now())?.id === params.id;
+          if (!free && !fileSignatureOk(siteSecret(), `${params.id}/${kind}`, query, Date.now())) return missing();
+          const file = await store.file(params.id, kind);
+          if (!file) return missing();
+          const full = kind === "full";
+          return new Response(file.body, {
+            headers: {
+              "Content-Type": full ? found.item.mime : "image/jpeg",
+              "Content-Length": String(file.size),
+              ...(full ? { "Content-Disposition": `attachment; filename="${downloadName(found.item)}"` } : {}),
+              // Kept by this browser only, never by a shared cache.
+              "Cache-Control": full ? "private, no-store" : "private, max-age=3000",
+              "X-Content-Type-Options": "nosniff",
+              "X-Robots-Tag": "noindex, nofollow",
+            },
+          });
+        } catch (error) {
+          console.error("[pro] file", error);
+          return missing();
+        }
+      },
+    },
+  },
+});

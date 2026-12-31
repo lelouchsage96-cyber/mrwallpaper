@@ -5,6 +5,7 @@ import { SlidersHorizontal, X } from "lucide-react";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
+import { nextPageTile, proInserts } from "@/components/pro-tile";
 import { SiteFooter } from "@/components/site-footer";
 import { WallpaperGrid } from "@/components/wallpaper-grid";
 import { brand, HOME_PATH } from "@/lib/brand";
@@ -20,6 +21,7 @@ import {
 import { getBannerIndex, getExploreMeta, getPfpIndex, searchWallpapers } from "@/lib/server/api";
 import { KindResults } from "@/components/other-kinds";
 import { kindQueryHref, parseKindQuery } from "@/lib/search-kind";
+import { getProTeasers } from "@/lib/server/pro";
 import { searchWallpapersV2 } from "@/lib/server/search-v2";
 import { CatalogSearchBox } from "@/components/catalog-search-box";
 import { rememberSearch } from "@/lib/recent-searches";
@@ -81,7 +83,9 @@ export const Route = createFileRoute("/wallpapers/")({
     const order = catalogOrder(sort);
     const apiSort = order === "fresh" ? "latest" : order;
     const offset = (page - 1) * PAGE_SIZE;
-    const meta = await getExploreMeta();
+    // Pro designs only sit on the plain first page: a search or filter shows exactly what was asked for.
+    const plain = page === 1 && sort === "trending" && !deps.q && !deps.category && !deps.device;
+    const [meta, pro] = await Promise.all([getExploreMeta(), plain ? getProTeasers().catch(() => null) : null]);
     // An unknown collection is dropped rather than returning an empty page.
     const category = (meta.categories ?? []).find((c: Category) => c.slug === deps.category)?.slug;
     const device = deps.device ?? "all";
@@ -114,6 +118,7 @@ export const Route = createFileRoute("/wallpapers/")({
     }
     return {
       meta,
+      pro,
       others,
       items: catalog.items as WallpaperCard[],
       q: deps.q,
@@ -245,6 +250,8 @@ function WallpapersIndex() {
 
   const prev = page > 1 ? page - 1 : null;
   const next = hasMore ? page + 1 : null;
+  const inserts = proInserts(data.pro, { free: 4, locked: [9, 16] });
+  if (inserts.length === 3 && items.length === 24 && next) inserts.push({ at: 24, id: "next-page", node: nextPageTile(next) });
   const sortOptions = catalogSortOptions(Boolean(filters.q));
   const sortLabel = sortOptions.find((option) => option.id === sort)?.label ?? "Trending";
   const deviceLabel = CATALOG_DEVICES.find((d) => d.id === device)?.label;
@@ -484,7 +491,7 @@ function WallpapersIndex() {
           ) : null}
         </div>
         {items.length > 0 ? (
-          <WallpaperGrid items={items} eager={4} />
+          <WallpaperGrid items={items} eager={4} inserts={inserts} />
         ) : (
           <div className="rounded-[20px] bg-elevated px-5 py-8 text-center">
             <p className="text-sm text-fg">

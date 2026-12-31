@@ -19,6 +19,13 @@ import { Route as CreatorsRouteImport } from './routes/creators'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as FindRouteImport } from './routes/find'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as ProRouteImport } from './routes/pro'
+import { Route as ApiPatreonWebhookRouteImport } from './routes/api/patreon/webhook'
+import { Route as ApiProAddRouteImport } from './routes/api/pro/add'
+import { Route as ApiProFileIdKindRouteImport } from './routes/api/pro/file.$id.$kind'
+import { Route as AuthPatreonCallbackRouteImport } from './routes/auth/patreon/callback'
+import { Route as AuthPatreonStartRouteImport } from './routes/auth/patreon/start'
+import { Route as OpsProRouteImport } from './routes/ops/pro'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as OpsRouteImport } from './routes/ops'
 import { Route as RequestRouteImport } from './routes/request'
@@ -384,6 +391,41 @@ const OpsUsersRoute = OpsUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => OpsRoute,
 } as any)
+const ProRoute = ProRouteImport.update({
+  id: '/pro',
+  path: '/pro',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPatreonWebhookRoute = ApiPatreonWebhookRouteImport.update({
+  id: '/api/patreon/webhook',
+  path: '/api/patreon/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiProAddRoute = ApiProAddRouteImport.update({
+  id: '/api/pro/add',
+  path: '/api/pro/add',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiProFileIdKindRoute = ApiProFileIdKindRouteImport.update({
+  id: '/api/pro/file/$id/$kind',
+  path: '/api/pro/file/$id/$kind',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthPatreonCallbackRoute = AuthPatreonCallbackRouteImport.update({
+  id: '/auth/patreon/callback',
+  path: '/auth/patreon/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthPatreonStartRoute = AuthPatreonStartRouteImport.update({
+  id: '/auth/patreon/start',
+  path: '/auth/patreon/start',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OpsProRoute = OpsProRouteImport.update({
+  id: '/pro',
+  path: '/pro',
+  getParentRoute: () => OpsRoute,
+} as any)
 const OpsWallpapersRoute = OpsWallpapersRouteImport.update({
   id: '/wallpapers',
   path: '/wallpapers',
@@ -511,6 +553,13 @@ export interface FileRoutesByFullPath {
   '/ops/settings': typeof OpsSettingsRoute
   '/ops/upload': typeof OpsUploadRoute
   '/ops/users': typeof OpsUsersRoute
+  '/pro': typeof ProRoute
+  '/api/patreon/webhook': typeof ApiPatreonWebhookRoute
+  '/api/pro/add': typeof ApiProAddRoute
+  '/api/pro/file/$id/$kind': typeof ApiProFileIdKindRoute
+  '/auth/patreon/callback': typeof AuthPatreonCallbackRoute
+  '/auth/patreon/start': typeof AuthPatreonStartRoute
+  '/ops/pro': typeof OpsProRoute
   '/ops/wallpapers': typeof OpsWallpapersRoute
   '/pair/$slug': typeof PairSlugRoute
   '/pfp/$id': typeof PfpIdRoute
@@ -585,6 +634,13 @@ export interface FileRoutesByTo {
   '/ops/settings': typeof OpsSettingsRoute
   '/ops/upload': typeof OpsUploadRoute
   '/ops/users': typeof OpsUsersRoute
+  '/pro': typeof ProRoute
+  '/api/patreon/webhook': typeof ApiPatreonWebhookRoute
+  '/api/pro/add': typeof ApiProAddRoute
+  '/api/pro/file/$id/$kind': typeof ApiProFileIdKindRoute
+  '/auth/patreon/callback': typeof AuthPatreonCallbackRoute
+  '/auth/patreon/start': typeof AuthPatreonStartRoute
+  '/ops/pro': typeof OpsProRoute
   '/ops/wallpapers': typeof OpsWallpapersRoute
   '/pair/$slug': typeof PairSlugRoute
   '/pfp/$id': typeof PfpIdRoute
@@ -662,6 +718,13 @@ export interface FileRoutesById {
   '/ops/settings': typeof OpsSettingsRoute
   '/ops/upload': typeof OpsUploadRoute
   '/ops/users': typeof OpsUsersRoute
+  '/pro': typeof ProRoute
+  '/api/patreon/webhook': typeof ApiPatreonWebhookRoute
+  '/api/pro/add': typeof ApiProAddRoute
+  '/api/pro/file/$id/$kind': typeof ApiProFileIdKindRoute
+  '/auth/patreon/callback': typeof AuthPatreonCallbackRoute
+  '/auth/patreon/start': typeof AuthPatreonStartRoute
+  '/ops/pro': typeof OpsProRoute
   '/ops/wallpapers': typeof OpsWallpapersRoute
   '/pair/$slug': typeof PairSlugRoute
   '/pfp/$id': typeof PfpIdRoute
@@ -740,6 +803,13 @@ export interface FileRouteTypes {
     | '/ops/settings'
     | '/ops/upload'
     | '/ops/users'
+    | '/pro'
+    | '/api/patreon/webhook'
+    | '/api/pro/add'
+    | '/api/pro/file/$id/$kind'
+    | '/auth/patreon/callback'
+    | '/auth/patreon/start'
+    | '/ops/pro'
     | '/ops/wallpapers'
     | '/pair/$slug'
     | '/pfp/$id'
@@ -814,6 +884,13 @@ export interface FileRouteTypes {
     | '/ops/settings'
     | '/ops/upload'
     | '/ops/users'
+    | '/pro'
+    | '/api/patreon/webhook'
+    | '/api/pro/add'
+    | '/api/pro/file/$id/$kind'
+    | '/auth/patreon/callback'
+    | '/auth/patreon/start'
+    | '/ops/pro'
     | '/ops/wallpapers'
     | '/pair/$slug'
     | '/pfp/$id'
@@ -890,6 +967,13 @@ export interface FileRouteTypes {
     | '/ops/settings'
     | '/ops/upload'
     | '/ops/users'
+    | '/pro'
+    | '/api/patreon/webhook'
+    | '/api/pro/add'
+    | '/api/pro/file/$id/$kind'
+    | '/auth/patreon/callback'
+    | '/auth/patreon/start'
+    | '/ops/pro'
     | '/ops/wallpapers'
     | '/pair/$slug'
     | '/pfp/$id'
@@ -922,6 +1006,12 @@ export interface RootRouteChildren {
   FaqRoute: typeof FaqRoute
   FindRoute: typeof FindRoute
   LoginRoute: typeof LoginRoute
+  ProRoute: typeof ProRoute
+  ApiPatreonWebhookRoute: typeof ApiPatreonWebhookRoute
+  ApiProAddRoute: typeof ApiProAddRoute
+  ApiProFileIdKindRoute: typeof ApiProFileIdKindRoute
+  AuthPatreonCallbackRoute: typeof AuthPatreonCallbackRoute
+  AuthPatreonStartRoute: typeof AuthPatreonStartRoute
   OnboardingRoute: typeof OnboardingRoute
   OpsRoute: typeof OpsRouteWithChildren
   RequestRoute: typeof RequestRoute
@@ -1374,6 +1464,55 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OpsUploadRouteImport
       parentRoute: typeof OpsRoute
     }
+    '/pro': {
+      id: '/pro'
+      path: '/pro'
+      fullPath: '/pro'
+      preLoaderRoute: typeof ProRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/patreon/webhook': {
+      id: '/api/patreon/webhook'
+      path: '/api/patreon/webhook'
+      fullPath: '/api/patreon/webhook'
+      preLoaderRoute: typeof ApiPatreonWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/pro/add': {
+      id: '/api/pro/add'
+      path: '/api/pro/add'
+      fullPath: '/api/pro/add'
+      preLoaderRoute: typeof ApiProAddRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/pro/file/$id/$kind': {
+      id: '/api/pro/file/$id/$kind'
+      path: '/api/pro/file/$id/$kind'
+      fullPath: '/api/pro/file/$id/$kind'
+      preLoaderRoute: typeof ApiProFileIdKindRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/patreon/callback': {
+      id: '/auth/patreon/callback'
+      path: '/auth/patreon/callback'
+      fullPath: '/auth/patreon/callback'
+      preLoaderRoute: typeof AuthPatreonCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/patreon/start': {
+      id: '/auth/patreon/start'
+      path: '/auth/patreon/start'
+      fullPath: '/auth/patreon/start'
+      preLoaderRoute: typeof AuthPatreonStartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ops/pro': {
+      id: '/ops/pro'
+      path: '/pro'
+      fullPath: '/ops/pro'
+      preLoaderRoute: typeof OpsProRouteImport
+      parentRoute: typeof OpsRoute
+    }
     '/ops/users': {
       id: '/ops/users'
       path: '/users'
@@ -1531,6 +1670,7 @@ interface OpsRouteChildren {
   OpsRequestsRoute: typeof OpsRequestsRoute
   OpsSettingsRoute: typeof OpsSettingsRoute
   OpsUploadRoute: typeof OpsUploadRoute
+  OpsProRoute: typeof OpsProRoute
   OpsUsersRoute: typeof OpsUsersRoute
   OpsWallpapersRoute: typeof OpsWallpapersRoute
   OpsIndexRoute: typeof OpsIndexRoute
@@ -1546,6 +1686,7 @@ const OpsRouteChildren: OpsRouteChildren = {
   OpsRequestsRoute: OpsRequestsRoute,
   OpsSettingsRoute: OpsSettingsRoute,
   OpsUploadRoute: OpsUploadRoute,
+  OpsProRoute: OpsProRoute,
   OpsUsersRoute: OpsUsersRoute,
   OpsWallpapersRoute: OpsWallpapersRoute,
   OpsIndexRoute: OpsIndexRoute,
@@ -1576,6 +1717,12 @@ const rootRouteChildren: RootRouteChildren = {
   FaqRoute: FaqRoute,
   FindRoute: FindRoute,
   LoginRoute: LoginRoute,
+  ProRoute: ProRoute,
+  ApiPatreonWebhookRoute: ApiPatreonWebhookRoute,
+  ApiProAddRoute: ApiProAddRoute,
+  ApiProFileIdKindRoute: ApiProFileIdKindRoute,
+  AuthPatreonCallbackRoute: AuthPatreonCallbackRoute,
+  AuthPatreonStartRoute: AuthPatreonStartRoute,
   OnboardingRoute: OnboardingRoute,
   OpsRoute: OpsRouteWithChildren,
   RequestRoute: RequestRoute,

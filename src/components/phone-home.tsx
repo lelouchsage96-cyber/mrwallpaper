@@ -1,9 +1,11 @@
 import { ChevronRight, CircleUserRound, Image as ImageIcon, PanelTop, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { LazyImage } from "@/components/lazy";
+import { proInserts } from "@/components/pro-tile";
 import { SoftLink } from "@/components/soft-link";
 import { WallpaperGrid, WallpaperGridSkeleton } from "@/components/wallpaper-grid";
 import { getPhoneShelves, searchWallpapers } from "@/lib/server/api";
+import type { ProTeasers } from "@/lib/pro/catalog";
 import { bannerPath, pfpPath, wallpaperPath } from "@/lib/seo";
 import type { MatchingSet, PhoneShelves, WallpaperCard as Card } from "@/lib/types";
 import { cardSource, fallBackToThumbnail, gridImage } from "@/lib/wallpaper-card-media";
@@ -76,6 +78,7 @@ export function FilterChipGrid({
   feature,
   newTags,
   onTop = true,
+  pro,
 }: {
   forYou: Card[];
   fresh: Card[];
@@ -84,6 +87,8 @@ export function FilterChipGrid({
   newTags: Map<string, string>;
   /** False when another row of pictures comes first on the screen. */
   onTop?: boolean;
+  /** Pro designs to mix in, when Pro is open. */
+  pro?: ProTeasers | null;
 }) {
   const [active, setActiveState] = useState<ChipId>(() => lastChip);
   const setActive = (next: ChipId) => {
@@ -139,6 +144,10 @@ export function FilterChipGrid({
     items = loaded ?? [];
   }
 
+  // One locked design and the week's free one take two places of the first list,
+  // so the grid keeps its whole rows.
+  const inserts = active === "for-you" ? proInserts(pro, { locked: [2], free: 5 }) : [];
+
   const showsOnlyNew = active === "new" || (active === "for-you" && showsFreshByDefault);
 
   const seeAll = chip.category
@@ -191,9 +200,10 @@ export function FilterChipGrid({
         <WallpaperGridSkeleton />
       ) : (
         <WallpaperGrid
-          items={items}
+          items={inserts.length > 0 ? items.slice(0, 12 - inserts.length) : items}
+          inserts={inserts}
           eager={onTop && active === "for-you" ? 2 : 0}
-          mobileLimit={8}
+          mobileLimit={8 - inserts.length}
           feature={featureForGrid}
           // A grid of only new wallpapers would say "New" on every tile.
           tags={showsOnlyNew ? undefined : newTags}
