@@ -5,7 +5,7 @@ export const SAMPLE_DESCRIPTIONS: Record<string, string> = {
   "red-eyed-itachi-among-blue-snow":
     "Snow falls across a close-up of Itachi Uchiha from Naruto, with one glowing red eye between strands of black hair. Cold blue fills the picture except for that eye and the red cloak, so it suits a dark, moody lock screen.",
   "black-porsche-911-rooftop-parking":
-    "A matte black Porsche 911 sits alone on a sunlit rooftop car park, with office blocks behind it. Plain grey sky fills the top of the picture, so the clock stays clear and never covers the car.",
+    "A matte black Porsche 911 sits alone on a sunlit rooftop car park, with office blocks behind it. Plain grey sky fills the top of the picture, so the clock never covers the car.",
   "misty-mountain-meadow-and-forest":
     "A rider and two animals cross a bright green valley, tiny against the hills, while pine forest fades into mist behind them. It is calm from top to bottom, and the pale hills at the top leave room for the clock.",
   "dream-big-work-hard-quote":
