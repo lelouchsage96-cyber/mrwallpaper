@@ -1,6 +1,8 @@
-// TEMPORARY test-copy probe, removed after testing. Reads only public pages and no database.
+// TEMPORARY test-copy probe, removed after testing. One small read of a public wallpaper per call.
 import { createFileRoute } from "@tanstack/react-router";
 import { createHash } from "node:crypto";
+import { getSql } from "@/lib/db";
+import { loadMediaFile } from "@/lib/server/storage";
 import { requestWallpaperSeoCandidate } from "@/lib/server/ops-upload";
 import { buildWallpaperSeoDeveloperPrompt } from "@/lib/mrwallpaper-ai";
 
@@ -31,26 +33,43 @@ export const Route = createFileRoute("/api/caption-probe")({
         const host = url.hostname.endsWith(".workers.dev");
         if (!host || key !== KEY_HASH || Date.now() > EXPIRES) return new Response("Not found", { status: 404 });
         const slug = url.searchParams.get("slug") ?? "";
-        const ai = AIS[url.searchParams.get("m") as keyof typeof AIS];
-        if (!SLUGS.includes(slug) || !ai) return new Response("Bad request", { status: 400 });
-        const page = await (await fetch("https://mrwallpaper.org/wallpaper/" + slug)).text();
-        const meta = (name: string) => page.match(new RegExp('<meta[^>]+(?:property|name)="' + name + '"[^>]+content="([^"]*)"'))?.[1] ?? "";
-        const imageUrl = new URL(meta("og:image"), "https://mrwallpaper.org").toString();
-        const image = await fetch(imageUrl);
-        const bytes = Buffer.from(await image.arrayBuffer());
-        const type = image.headers.get("content-type") ?? "";
-        const before = { title: meta("og:title"), description: meta("description"), imageUrl, type, size: bytes.length };
-        if (!type.startsWith("image/") || bytes.length > 2_000_000) return Response.json({ before, error: "image" });
-        const result = await requestWallpaperSeoCandidate({
-          ai,
-          apiKey: process.env.OPENAI_API_KEY?.trim() ?? "",
-          developerPrompt: buildWallpaperSeoDeveloperPrompt({ supports4k: false, field: "all", contentType: "wallpaper" }),
-          userText: "Content type: wallpaper.\nDevice: phone\nTitle: \nDescription: \nTags: \nAlt text: \nPrimary keyword: \nCategory ID: \n\nAllowed categories:\n" + CATEGORIES.map((c) => c.id + ": " + c.name).join("\n"),
-          imageDataUrl: "data:" + type + ";base64," + bytes.toString("base64"),
-          field: "all",
-          categories: CATEGORIES,
-        });
-        return Response.json({ before, result });
+        if (!SLUGS.includes(slug)) return new Response("Bad request", { status: 400 });
+        const sql = await getSql();
+        const rows = await sql.query<{ title: string; description: string; path: string | null }>(
+          `select w.title, w.description,
+                  (select a.path from wallpaper_assets a where a.wallpaper_id = w.id and a.kind = 'preview' limit 1) as path
+           from wallpapers w where w.slug = $1 and w.status = 'approved' limit 1`,
+          [slug],
+        );
+        const row = rows[0];
+        if (!row?.path) return Response.json({ error: "no preview" });
+        let bytes: Buffer;
+        let type: string;
+        if (row.path.startsWith("/api/media/")) {
+          const media = await loadMediaFile(row.path.split("/").pop() ?? "");
+          if (!media) return Response.json({ error: "no media" });
+          bytes = Buffer.from(media.bytes);
+          type = media.mime;
+        } else {
+          const image = await fetch(row.path);
+          bytes = Buffer.from(await image.arrayBuffer());
+          type = image.headers.get("content-type") ?? "";
+        }
+        const before = { title: row.title, description: row.description, size: bytes.length };
+        if (!type.startsWith("image/") || bytes.length > 2_000_000) return Response.json({ before, type, error: "image" });
+        const after: Record<string, unknown> = {};
+        for (const [name, ai] of Object.entries(AIS)) {
+          after[name] = await requestWallpaperSeoCandidate({
+            ai,
+            apiKey: process.env.OPENAI_API_KEY?.trim() ?? "",
+            developerPrompt: buildWallpaperSeoDeveloperPrompt({ supports4k: false, field: "all", contentType: "wallpaper" }),
+            userText: "Content type: wallpaper.\nDevice: phone\nTitle: \nDescription: \nTags: \nAlt text: \nPrimary keyword: \nCategory ID: \n\nAllowed categories:\n" + CATEGORIES.map((c) => c.id + ": " + c.name).join("\n"),
+            imageDataUrl: "data:" + type + ";base64," + bytes.toString("base64"),
+            field: "all",
+            categories: CATEGORIES,
+          });
+        }
+        return Response.json({ before, after });
       },
     },
   },
