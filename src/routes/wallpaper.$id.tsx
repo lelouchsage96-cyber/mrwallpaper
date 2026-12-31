@@ -38,6 +38,7 @@ import {
 } from "@/lib/seo";
 import { getSeoRedirect, getWallpaper, submitReport } from "@/lib/server/api";
 import { formatBytes, formatCount, formatDate } from "@/lib/utils";
+import { SAMPLE_DESCRIPTIONS } from "@/lib/sample-descriptions";
 import type { WallpaperCard, WallpaperDetail } from "@/lib/types";
 import { rememberRecentlyViewed } from "@/lib/recently-viewed";
 import { getExploreCategoryUrl } from "@/lib/explore-links";
@@ -530,7 +531,7 @@ function DetailsPage() {
           <h1 className="font-display text-3xl text-fg lg:text-4xl">{wallpaper.title}</h1>
           {wallpaper.description ? (
             <p className="mt-2.5 max-w-[60ch] text-pretty text-[15px] leading-relaxed text-fg/80 lg:mt-3 lg:text-base">
-              {wallpaper.description}
+              {SAMPLE_DESCRIPTIONS[wallpaper.slug || ""] ?? wallpaper.description}
             </p>
           ) : null}
           {/* Resolution, quality and aspect ratio live under "More wallpaper information". */}
