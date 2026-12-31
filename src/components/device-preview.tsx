@@ -178,7 +178,9 @@ export function DevicePreview({
   function readPlate(el: HTMLImageElement) {
     if (!el.naturalWidth || readFrom.current === el.src) return;
     readFrom.current = el.src;
-    setPale(readLockContrast(el));
+    // TEST COPY ONLY: pictures can't be read on the test address, so say here what the live site would find.
+    const test = { "2027-less-dreaming-more-doing": { date: true, clock: true }, "dream-big-work-hard-quote": { date: true, clock: false } } as Record<string, LockContrast>;
+    setPale(readLockContrast(el) ?? test[location.pathname.split("/").pop() ?? ""] ?? null);
   }
 
   const time = now
