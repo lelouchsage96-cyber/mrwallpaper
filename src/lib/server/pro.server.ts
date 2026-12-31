@@ -4,6 +4,7 @@ import type { ProCatalog } from "@/lib/pro/catalog";
 import { CHECK_EVERY, proAccess, type ProAccess, type ProMember } from "@/lib/pro/member";
 import { checkEveryone, type PatreonApp } from "@/lib/pro/patreon";
 import { signFile } from "@/lib/pro/secrets";
+import { demoBucket } from "@/lib/server/pro-demo.server";
 import { ProStore, type FileKind, type ProBucket } from "@/lib/pro/store";
 
 /**
@@ -31,7 +32,8 @@ export async function inBackground(work: Promise<unknown>): Promise<void> {
 export const siteSecret = (): string => process.env.BETTER_AUTH_SECRET?.trim() ?? "";
 
 export async function proStore(): Promise<ProStore | null> {
-  const bucket = (await workers())?.env.MOCKUP_FILES;
+  const assets = ((await workers())?.env as { ASSETS?: { fetch(url: string): Promise<Response> } } | undefined)?.ASSETS;
+  const bucket = assets ? demoBucket(assets) : null;
   return bucket && siteSecret() ? new ProStore(bucket, siteSecret()) : null;
 }
 

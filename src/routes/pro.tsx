@@ -13,7 +13,7 @@ import { qualityLabel } from "@/lib/download-sizes";
 import { FREE_A_DAY, type ProFree, type ProPageData, type ProPeek } from "@/lib/pro/catalog";
 import { savePicture } from "@/lib/save-picture";
 import { pageHead } from "@/lib/seo";
-import { disconnectPatreon, getMyPro, getProPage, openProDesign, type MyPro } from "@/lib/server/pro";
+import { demoMyPro, demoOpen, disconnectPatreon, getProPage, type DemoMode, type MyPro } from "@/lib/server/pro";
 import { cn, formatBytes } from "@/lib/utils";
 
 type ProSearch = { design?: string; patreon?: string };
@@ -61,19 +61,23 @@ function ProPage() {
   const page = Route.useLoaderData();
   const { design, patreon } = Route.useSearch();
   const navigate = useNavigate();
-  const { user, isPending } = useCurrentUserState();
+  useCurrentUserState();
+  const isPending = false;
+  const [mode, setMode] = useState<DemoMode>("visitor");
+  useEffect(() => setMode((sessionStorage.getItem("prodemo") as DemoMode | null) ?? "visitor"), []);
+  const user = { id: mode };
   const [me, setMe] = useState<MyPro | null>(null);
   const [wentToJoin, setWentToJoin] = useState(false);
   const userId = user?.id ?? null;
 
   const refresh = useCallback(() => {
-    void getMyPro()
+    void demoMyPro({ data: { mode } })
       .then((answer) => {
         setMe(answer);
         rememberPro(answer.pro);
       })
       .catch(() => undefined);
-  }, []);
+  }, [mode]);
 
   useEffect(() => {
     // A visitor who isn't signed in has nothing to ask the server about.
@@ -154,6 +158,23 @@ function ProPage() {
         <SiteFooter />
       </main>
       <BottomNav />
+      <div role="group" aria-label="Test copy: see the page as" className="fixed right-3 top-[calc(env(safe-area-inset-top)+4.5rem)] z-40">
+        <select
+          aria-label="See the page as"
+          value={mode}
+          onChange={(event) => {
+            sessionStorage.setItem("prodemo", event.target.value);
+            setMode(event.target.value as DemoMode);
+          }}
+          className="h-10 rounded-full bg-black px-3 text-xs text-white ring-1 ring-white/40"
+        >
+          <option value="visitor">Test: a visitor</option>
+          <option value="signedin">Test: signed in</option>
+          <option value="member">Test: has Pro</option>
+          <option value="cancelled">Test: cancelled</option>
+          <option value="declined">Test: card declined</option>
+        </select>
+      </div>
       {opened ? (
         <Viewer
           key={opened.item.id}
@@ -452,7 +473,7 @@ function Viewer({
       setFile({ url: freePicture(item, "full"), preview: freePicture(item, "preview"), filename: freeName });
       return;
     }
-    void openProDesign({ data: { id: item.id } })
+    void demoOpen({ data: { id: item.id } })
       .then((answer) => (answer.ok ? setFile(answer) : setFailed(true)))
       .catch(() => setFailed(true));
   }, [item, mode, freeName]);

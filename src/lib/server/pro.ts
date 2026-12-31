@@ -333,3 +333,34 @@ export const giftPro = createServerFn({ method: "POST" })
     const access = proAccess(member, now);
     return { ok: true, person: access.pro ? { userId: data.userId, until: access.until, gift: data.on } : null };
   });
+
+/* TEST COPY ONLY: what a made-up person would see. Never ship. */
+const demoMode = z.enum(["visitor", "signedin", "member", "cancelled", "declined"]);
+export type DemoMode = z.infer<typeof demoMode>;
+
+export const demoMyPro = createServerFn({ method: "GET" })
+  .validator(z.object({ mode: demoMode }))
+  .handler(async ({ data }): Promise<MyPro> => {
+    if (data.mode === "visitor") return NOBODY;
+    const { fileLink, visitorCatalog } = await server();
+    const pro = data.mode === "member" || data.mode === "cancelled";
+    const items = pro ? ((await visitorCatalog())?.packs ?? []).flatMap((pack) => pack.items) : [];
+    return {
+      signedIn: true,
+      connected: data.mode !== "signedin",
+      pro,
+      until: data.mode === "cancelled" ? Date.now() + 17 * 86_400_000 : null,
+      declined: data.mode === "declined",
+      gift: false,
+      pictures: Object.fromEntries(items.map((item) => [item.id, fileLink(item.id, "card", 60)])),
+    };
+  });
+
+export const demoOpen = createServerFn({ method: "GET" })
+  .validator(z.object({ id: itemId }))
+  .handler(async ({ data }): Promise<ProDownload> => {
+    const { fileLink, visitorCatalog } = await server();
+    const found = findItem((await visitorCatalog())!, data.id);
+    if (!found) return { ok: false };
+    return { ok: true, url: fileLink(data.id, "full", 30), preview: fileLink(data.id, "preview", 60), filename: downloadName(found.item) };
+  });
