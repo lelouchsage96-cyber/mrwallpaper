@@ -1,8 +1,6 @@
 import {
   Battery,
   Activity,
-  Camera,
-  Flashlight,
   Globe,
   Images,
   Mail,
@@ -17,7 +15,10 @@ import {
   Wallet,
   Wifi,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { GlassClock, LockButton, PhoneFrame } from "@/components/phone-parts";
+import { clockText } from "@/lib/clock-digits";
+import { readLockContrast, type LockContrast } from "@/lib/lock-contrast";
 import { t } from "@/lib/i18n/en";
 import { cn } from "@/lib/utils";
 
@@ -135,6 +136,9 @@ export function DevicePreview({
 }) {
   const [now, setNow] = useState<Date | null>(null);
   const [plateSrc, setPlateSrc] = useState(src);
+  // On a pale wallpaper the lock screen's white date turns dark, as on a real phone.
+  const [pale, setPale] = useState<LockContrast | null>(null);
+  const readFrom = useRef("");
   // Clear glass icons only: the wallpaper shows through every icon.
   const iconStyle: IconStyle = "clear";
 
@@ -167,6 +171,14 @@ export function DevicePreview({
   // with no one listening; catch it once the element is attached.
   function checkPlate(el: HTMLImageElement | null) {
     if (el && el.complete && el.naturalWidth === 0 && fallbackSrc && el.getAttribute("src") !== fallbackSrc) onPlateError();
+    else if (el && el.complete && variant === "phone") readPlate(el);
+  }
+
+  /** Once per picture. */
+  function readPlate(el: HTMLImageElement) {
+    if (!el.naturalWidth || readFrom.current === el.src) return;
+    readFrom.current = el.src;
+    setPale(readLockContrast(el));
   }
 
   const time = now
@@ -353,10 +365,7 @@ export function DevicePreview({
     <div>
       <div className="px-3">
         <div className="mw-phone">
-          <span className="mw-phone-silent" aria-hidden />
-          <span className="mw-phone-vol-up" aria-hidden />
-          <span className="mw-phone-vol-down" aria-hidden />
-          <span className="mw-phone-power" aria-hidden />
+          <PhoneFrame />
           <div className="mw-phone-screen" data-icons={iconStyle}>
             {videoSrc ? (
               <video
@@ -379,6 +388,7 @@ export function DevicePreview({
                 decoding="async"
                 fetchPriority="high"
                 onError={onPlateError}
+                onLoad={(event) => readPlate(event.currentTarget)}
                 ref={checkPlate}
               />
             )}
@@ -386,18 +396,17 @@ export function DevicePreview({
 
             <div
               className={cn(
-                "pointer-events-none absolute inset-0 z-[4] flex flex-col overflow-hidden transition-opacity duration-200 ease-out",
+                "pointer-events-none absolute inset-0 z-[4] overflow-hidden transition-opacity duration-200 ease-out",
                 mode === "lock" ? "opacity-100" : "hidden",
               )}
               aria-hidden={mode !== "lock"}
             >
-              <p className="mw-lock-date-glass relative z-[2] whitespace-nowrap px-3 text-center">
+              <p className="mw-lock-date-glass" data-dark={pale?.date || undefined}>
                 {shortDate}
               </p>
-              {/* Tall glass clock, stretched like the newest phone lock screens. */}
-              <p className="mw-lock-glass" aria-label={time}>
-                <span>{time}</span>
-              </p>
+              <div data-pale={pale?.clock || undefined}>
+                <GlassClock time={now ? clockText(time, now) : "9:41"} />
+              </div>
               {depthMask && now && !videoSrc ? (
                 <img
                   src={plateSrc}
@@ -408,17 +417,9 @@ export function DevicePreview({
                   style={{ WebkitMaskImage: `url(${depthMask})`, maskImage: `url(${depthMask})` }}
                 />
               ) : null}
-              <div className="relative z-[2] mt-auto flex flex-col items-center gap-5 pb-3">
-                <div className="flex w-full justify-between px-8">
-                  <span className="mw-lock-btn size-12 rounded-full">
-                    <Flashlight className="size-5" strokeWidth={1.6} />
-                  </span>
-                  <span className="mw-lock-btn size-12 rounded-full">
-                    <Camera className="size-5" strokeWidth={1.6} />
-                  </span>
-                </div>
-                <span className="mw-phone-home-bar" />
-              </div>
+              <LockButton kind="torch" />
+              <LockButton kind="camera" />
+              <span className="mw-phone-home-bar" />
             </div>
 
             {/* Home screen laid out like the newest phones: two square widgets,

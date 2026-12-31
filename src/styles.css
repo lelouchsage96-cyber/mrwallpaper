@@ -35,8 +35,6 @@
   --radius-md: 12px;
   --radius-lg: 16px;
   --radius-xl: 24px;
-  --radius-phone: 3.4rem;
-  --radius-phone-screen: 2.68rem;
 
   --shadow-border: 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
@@ -557,29 +555,32 @@ html.light .mw-search-field {
     0 4px 14px rgb(24 20 12 / 0.07);
 }
 
-/* Physical iPhone frame — hardware chrome stays dark in both themes. */
+/* Phone frame, drawn by PhoneFrame. The hardware stays dark in both themes.
+   Sizes are shares of the phone, so it looks the same at any width. */
 .mw-phone {
   position: relative;
   width: min(100%, 19.25rem);
   margin-inline: auto;
-  padding: 0.72rem;
-  border-radius: var(--radius-phone);
-  background:
-    linear-gradient(150deg, #6a6a72 0%, #2a2a30 12%, #121214 42%, #0b0b0d 70%, #3a3a42 100%);
-  box-shadow:
-    0 0 0 1px color-mix(in oklab, white 14%, transparent),
-    inset 0 1px 0 color-mix(in oklab, white 32%, transparent),
-    inset 0 -1px 1px color-mix(in oklab, black 50%, transparent),
-    0 24px 48px color-mix(in oklab, black 38%, transparent);
+  aspect-ratio: 13906 / 28966;
+  border-radius: 16% / 7.7%;
+  box-shadow: 0 24px 48px color-mix(in oklab, black 38%, transparent);
+}
+
+.mw-phone-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
 .mw-phone-screen {
   container-type: inline-size;
-  position: relative;
+  position: absolute;
+  inset: 1.737% 3.618%;
   overflow: hidden;
   isolation: isolate;
-  aspect-ratio: 393 / 852;
-  border-radius: var(--radius-phone-screen);
+  border-radius: 12.8% / 5.9%;
   background: #000;
 }
 
@@ -596,90 +597,23 @@ html.light .mw-search-field {
 
 .mw-phone-island {
   position: absolute;
-  top: 0.55rem;
-  left: 50%;
+  top: 3cqw;
+  left: 38cqw;
   z-index: 6;
-  width: 5.7rem;
-  height: 1.68rem;
-  translate: -50% 0;
+  width: 24cqw;
+  height: 9cqw;
   border-radius: 999px;
-  background: #000;
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, white 10%, transparent);
-}
-
-.mw-phone-island::before,
-.mw-phone-island::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  border-radius: 999px;
-  translate: 0 -50%;
-}
-
-.mw-phone-island::before {
-  right: 0.42rem;
-  width: 0.58rem;
-  height: 0.58rem;
-  background: radial-gradient(circle at 35% 35%, #3d4d66, #0b1018 68%);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, white 16%, transparent);
-}
-
-.mw-phone-island::after {
-  right: 1.18rem;
-  width: 0.32rem;
-  height: 0.32rem;
-  background: #141414;
-}
-
-.mw-phone-silent,
-.mw-phone-vol-up,
-.mw-phone-vol-down,
-.mw-phone-power {
-  position: absolute;
-  z-index: 2;
-  background: #2c2c32;
-  box-shadow:
-    inset 0 1px 0 color-mix(in oklab, white 22%, transparent),
-    inset 0 -1px 0 color-mix(in oklab, black 40%, transparent);
-}
-
-.mw-phone-silent {
-  top: 6.2rem;
-  left: -0.14rem;
-  width: 0.2rem;
-  height: 1.15rem;
-  border-radius: 2px 0 0 2px;
-}
-
-.mw-phone-vol-up {
-  top: 8.4rem;
-  left: -0.16rem;
-  width: 0.22rem;
-  height: 1.7rem;
-  border-radius: 2px 0 0 2px;
-}
-
-.mw-phone-vol-down {
-  top: 10.4rem;
-  left: -0.16rem;
-  width: 0.22rem;
-  height: 1.7rem;
-  border-radius: 2px 0 0 2px;
-}
-
-.mw-phone-power {
-  top: 9.1rem;
-  right: -0.16rem;
-  width: 0.22rem;
-  height: 3.1rem;
-  border-radius: 0 2px 2px 0;
+  background: radial-gradient(circle at 19.3cqw 4.3cqw, #1d2547, #0d1124 0.9cqw, #08090d 1.8cqw, #000 1.9cqw);
 }
 
 .mw-phone-home-bar {
-  width: 7.4rem;
-  height: 0.28rem;
+  position: absolute;
+  bottom: 2.17cqw;
+  left: 32.5cqw;
+  width: 35cqw;
+  height: 1.16cqw;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--color-on-photo) 86%, transparent);
+  background: #fff;
 }
 
 /* Lock screen: a bold clock like current iPhones, with a soft shadow so it
@@ -696,63 +630,44 @@ html.light .mw-search-field {
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.16), 0 2px 22px rgb(0 0 0 / 0.2);
 }
 
-/* Lock screen clock: tall, narrow digits in see-through glass, as on the
-   newest phones. The digits come from a free font (Antonio, SIL Open Font
-   Licence) cut down to 0-9 and ":" (1.7 KB), fetched only where a clock shows. */
-@font-face {
-  font-family: "MW Clock";
-  src: url("/fonts/clock-digits.woff2") format("woff2");
-  font-weight: 350;
-  font-display: swap;
+/* Date and clear glass clock, drawn by GlassClock. */
+.mw-lock-date-glass {
+  position: absolute;
+  inset-inline: 0;
+  top: 25cqw;
+  translate: 0 -50%;
+  text-align: center;
+  white-space: nowrap;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-size: 5.4cqw;
+  font-weight: 600;
+  line-height: 1;
+  color: rgb(255 255 255 / 0.94);
+  text-shadow: 0 0.1cqw 0.7cqw rgb(0 0 0 / 0.3);
 }
 
-.mw-lock-date-glass {
-  margin-top: 15.5cqw;
-  font-family: ui-rounded, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  font-size: 5.6cqw;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  color: rgb(214 232 255 / 0.95);
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+/* On a pale wallpaper white can't be read. */
+.mw-lock-date-glass[data-dark] {
+  color: #26262b;
+  text-shadow: none;
 }
 
 .mw-lock-glass {
-  position: relative;
-  height: 78cqw;
-  margin-top: 0.6cqw;
-  text-align: center;
-  white-space: nowrap;
-  pointer-events: none;
+  position: absolute;
+  top: 34cqw;
+  left: 0;
+  width: 100cqw;
+  height: 63.02cqw;
+  overflow: visible;
 }
 
-.mw-lock-glass > span {
-  display: inline-block;
-  font-family: "MW Clock", "Antonio", "Arial Narrow", sans-serif-condensed, sans-serif;
-  font-size: 45cqw;
-  font-weight: 350;
-  line-height: 1;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
-  transform: scaleY(1.92);
-  transform-origin: 50% 0;
-  margin-top: -6.5cqw;
-  color: transparent;
-  /* Light blue glass: brighter at the top like light on glass. */
-  background: linear-gradient(
-    175deg,
-    rgb(232 242 255 / 0.78) 0%,
-    rgb(186 214 255 / 0.6) 38%,
-    rgb(150 192 255 / 0.5) 70%,
-    rgb(176 208 255 / 0.62) 100%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  /* The bright rim around each digit. */
-  -webkit-text-stroke: 0.3cqw rgb(255 255 255 / 0.5);
-  filter:
-    drop-shadow(0 0 0.5cqw rgb(255 255 255 / 0.22))
-    drop-shadow(0 1.2cqw 2.4cqw rgb(16 32 80 / 0.22));
-}
+.mw-clock-shadow { opacity: 0.67; }
+.mw-clock-body { fill: rgb(255 255 255 / 0.43); }
+.mw-clock-dark { fill: rgb(0 0 0 / 0.3); }
+[data-pale] .mw-clock-dark { fill: rgb(0 0 0 / 0.5); }
+/* A little smoke keeps white glass readable on a white wallpaper. */
+[data-pale] .mw-clock-body { fill: rgb(208 208 214 / 0.48); }
+[data-pale] .mw-clock-shadow { opacity: 1; }
 
 /* The cut-out of the wallpaper's subject, laid over the clock for the depth
    effect. Same size and crop as the wallpaper itself. */
@@ -772,13 +687,26 @@ html.light .mw-search-field {
 }
 
 .mw-lock-btn {
-  display: grid;
-  place-items: center;
-  color: var(--color-on-photo);
-  background: rgb(24 22 32 / 0.3);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
-  backdrop-filter: blur(14px) saturate(1.4);
-  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  position: absolute;
+  bottom: 10.7cqw;
+  left: 9.7cqw;
+  width: 12.6cqw;
+  height: 12.6cqw;
+  border-radius: 999px;
+  background: rgb(128 128 136 / 0.4);
+  backdrop-filter: blur(9px) saturate(1.4);
+  -webkit-backdrop-filter: blur(9px) saturate(1.4);
+}
+
+.mw-lock-btn[data-kind="camera"] {
+  left: auto;
+  right: 9.7cqw;
+}
+
+.mw-lock-btn > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .mw-home-shade {
