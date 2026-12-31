@@ -2,7 +2,7 @@ import type { LegalText } from "@/lib/legal-pages";
 
 export const termsOfService: LegalText = {
   description: "The rules for using MrWallpaper, what you may do with downloads, and what happens when you submit a wallpaper.",
-  updated: "December 28, 2026",
+  updated: "January 1, 2027",
   sections: [
     {
       title: "Using the site",
@@ -19,14 +19,22 @@ export const termsOfService: LegalText = {
     {
       title: "Accounts",
       body: [
-        "You can browse, use the maker and download up to 3 items a day without an account. Downloading more, saving to boards, notifications, reporting and submitting need a free account.",
+        "You can browse, use the maker and download up to 3 items a day without an account. A free account can download 10 different items a day, and saving to boards, notifications, reporting and submitting need one too. MrWallpaper Pro has no daily limit.",
         "Keep your account information accurate, and keep your password and sign-in codes to yourself. You can delete your account from your [Profile](/app/profile). The [Privacy Policy](/legal/privacy) says what is removed.",
+      ],
+    },
+    {
+      title: "MrWallpaper Pro",
+      body: [
+        "[MrWallpaper Pro](/pro) is an optional paid membership with extra packs of designs. You join and pay on Patreon, under Patreon’s own terms, and you change or cancel it there. Refunds are handled through Patreon.",
+        "Pro opens on this site once you connect your Patreon account, for one MrWallpaper account at a time. If you cancel, your packs stay open until the end of the time you paid for. If a payment fails or is refunded, they close. Files you saved before that are still yours to use under the next section.",
+        "Packs and designs may be added or taken out over time, and one of our own designs may move between the free gallery and Pro. Anything you already downloaded stays yours to use under the next section. Designs in the free gallery and the weekly free Pro design don’t need a membership.",
       ],
     },
     {
       title: "What you may do with downloads",
       body: [
-        "Images here may belong to MrWallpaper, community contributors or other rights holders. Unless a specific image says otherwise, downloads are for your own personal use: wallpapers on your devices, and PFPs and banners on your own profiles.",
+        "Images here may belong to MrWallpaper, community contributors or other rights holders. Unless a specific image says otherwise, downloads, Pro designs included, are for your own personal use: wallpapers on your devices, and PFPs and banners on your own profiles.",
         "Downloading does not make you the owner. Do not resell, redistribute, sublicense or re-upload our images as a collection, claim you made them, or use them commercially.",
       ],
     },

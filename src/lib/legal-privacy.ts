@@ -6,7 +6,7 @@ import type { LegalText } from "@/lib/legal-pages";
  */
 export const privacyPolicy: LegalText = {
   description: "What MrWallpaper keeps about you, why, who else handles it, and how to delete it.",
-  updated: "December 28, 2026",
+  updated: "January 1, 2027",
   sections: [
     {
       title: "The short version",
@@ -30,7 +30,7 @@ export const privacyPolicy: LegalText = {
       points: [
         {
           label: "Downloads",
-          text: "Guests can download 3 items a day. To count them, your browser keeps a random ID, and we keep a record of what that ID downloaded.",
+          text: "Guests can download 3 items a day. To count them, your browser keeps a random ID, and we keep a record of what that ID downloaded. With an account, your download history does the counting.",
         },
         {
           label: "Requests and feedback",
@@ -43,6 +43,13 @@ export const privacyPolicy: LegalText = {
       ],
     },
     {
+      title: "If you connect Patreon",
+      body: [
+        "[MrWallpaper Pro](/pro) is paid on Patreon, so we never see your card or bank details. When you connect your account, Patreon tells us your Patreon ID and whether you are a member of our page. We do not ask Patreon for your email address or your other memberships.",
+        "We keep that ID, whether your membership includes Pro, and the day your paid time ends. Patreon tells us when it changes, and we compare it with Patreon’s list about once a day. Disconnect on the Pro page to remove it. That does not cancel your membership, which you do on Patreon.",
+      ],
+    },
+    {
       title: "Things that stay on your device",
       points: [
         {
@@ -52,7 +59,7 @@ export const privacyPolicy: LegalText = {
         { label: "The quiz", text: "Your score and winning streak are saved only in your browser." },
         {
           label: "Your preferences",
-          text: "Recent searches, recently viewed items and your light or dark theme are saved in your browser. So are the categories you pick, which are also saved to your account if you are signed in.",
+          text: "Recent searches, recently viewed items and your light or dark theme are saved in your browser. So are the categories you pick, which are also saved to your account if you are signed in, and a note that you have Pro.",
         },
         {
           label: "Offline copies",
@@ -84,6 +91,7 @@ export const privacyPolicy: LegalText = {
         { label: "Neon", text: "holds our database, including accounts." },
         { label: "Google", text: "provides Google sign-in, Google Analytics and the fonts our pages load." },
         { label: "Resend", text: "sends our sign-in codes, password resets and account deletion emails." },
+        { label: "Patreon", text: "takes the payments for MrWallpaper Pro and tells us who is a member, only if you join and connect." },
         { label: "OpenAI", text: "suggests titles and tags, only when someone submitting a wallpaper asks for it." },
       ],
       after:
@@ -105,7 +113,7 @@ export const privacyPolicy: LegalText = {
       title: "Deleting your account",
       body: ["Open your [Profile](/app/profile), tap Delete account and confirm. We email you a link that works for 24 hours. Open it in the same browser where you are signed in, and the account is deleted for good."],
       points: [
-        { label: "Deleted", text: "your account and sign-ins, profile, favorites, boards, followed categories, download history, notifications and reports." },
+        { label: "Deleted", text: "your account and sign-ins, profile, favorites, boards, followed categories, download history, notifications, reports and the link to your Patreon account." },
         { label: "Kept", text: "wallpapers you submitted, no longer linked to you. Ones still waiting for review are rejected." },
         { label: "Also kept", text: "messages you sent through the request form. Ask us if you want those removed." },
       ],

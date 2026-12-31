@@ -54,6 +54,7 @@ export function SiteFooter({ faqHref = "/faq" }: { faqHref?: string }) {
             <a href="/browse" className={footerLinkClass}>Browse A to Z</a>
             <a href="/create?from=footer" className={footerLinkClass}>Make your own</a>
             <a href="/request" className={footerLinkClass}>Request a wallpaper</a>
+            <a href="/pro" className={footerLinkClass}>Pro</a>
           </span>
 
           <span className="flex flex-wrap gap-x-5 gap-y-0 sm:border-l sm:border-border sm:px-4">

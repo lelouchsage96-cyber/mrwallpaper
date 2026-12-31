@@ -52,7 +52,7 @@ const OFFERS = [
 const NOTES = [
   {
     title: "Free to use",
-    text: "Everything you download here is free, and there is no paid tier. Without an account, you can download 3 items a day. A free account takes that limit away and lets you save things to boards and see your past downloads.",
+    text: "Everything in the main gallery is free. [MrWallpaper Pro](/pro) is an optional membership with extra packs and no daily limit. Without an account, you can download 3 items a day. A free account gets 10 a day and lets you save things to boards and see your past downloads.",
   },
   {
     title: "Matches that go together",

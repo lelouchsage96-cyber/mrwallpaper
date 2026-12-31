@@ -12,12 +12,25 @@ const items: Array<{ id: string; question: string; answer: ReactNode }> = [
   {
     id: "free",
     question: "Are wallpapers on MrWallpaper free?",
-    answer: <>Yes. Published wallpapers on MrWallpaper are free to browse and download. There is no premium wallpaper tier.</>,
+    answer: <>Yes. Everything in the main gallery is free to browse and download. Extra packs made only for members are in <a href="/pro" className="font-medium text-fg underline underline-offset-4">MrWallpaper Pro</a>, and one of those designs is free each week.</>,
+  },
+  {
+    id: "pro",
+    question: "What is MrWallpaper Pro?",
+    answer: (
+      <>
+        A paid membership with packs of our own original designs. You join on Patreon, connect it once on the{" "}
+        <a href="/pro" className="font-medium text-fg underline underline-offset-4">
+          Pro page
+        </a>
+        , and the packs open. If you cancel, they stay open until the end of the time you paid for.
+      </>
+    ),
   },
   {
     id: "account",
     question: "Do I need an account to download wallpapers?",
-    answer: <>No. You can browse everything and download 3 items a day without signing in. A free account takes that limit away, and you need one to save to boards or submit a wallpaper.</>,
+    answer: <>No. You can browse everything and download 3 items a day without signing in. A free account gets 10 a day, and you need one to save to boards or submit a wallpaper. With MrWallpaper Pro there is no daily limit.</>,
   },
   {
     id: "devices",
