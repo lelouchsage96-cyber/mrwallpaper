@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useRouterState } from "@tanstack/react-router";
+import { isBotVisit } from "@/lib/bot-visit";
 
 export type ClientAnalyticsEvent =
   | "page_view"
@@ -174,7 +175,7 @@ function deviceType(): "mobile" | "tablet" | "desktop" {
 
 function trackingAllowed(): boolean {
   if (typeof window === "undefined" || typeof navigator === "undefined") return false;
-  return navigator.doNotTrack !== "1";
+  return navigator.doNotTrack !== "1" && !isBotVisit();
 }
 
 export function trackEvent(eventName: ClientAnalyticsEvent, data: EventData = {}): void {
