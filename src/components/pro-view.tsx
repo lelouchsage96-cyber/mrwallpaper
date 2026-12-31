@@ -102,6 +102,7 @@ export function ProView({
               <h2 id={`pack-${pack.id}`} className="font-display text-3xl text-fg">{pack.title}</h2>
               <p className="text-sm text-muted">
                 {pack.total} {pack.total === 1 ? "design" : "designs"}
+                {pack.id === EARLY_PACK ? "" : " · Members only"}
               </p>
             </div>
             {pack.about ? <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted">{pack.about}</p> : null}
@@ -206,9 +207,9 @@ function Hero({ page, join, me }: { page: ProPageData; join: ReactNode; me: MyPr
           Our own original designs, clean and full size. The free gallery stays, with new free wallpapers coming in all the time.
         </p>
         <ul className="mt-5 grid gap-2 text-[15px] text-fg">
-          <Point>Every exclusive pack, old and new, while you’re a member</Point>
+          <Point>Every pack, old and new, while you’re a member. Packs are only for members</Point>
           <Point>
-            Early access: new wallpapers {page.earlyDays} {page.earlyDays === 1 ? "day" : "days"} before everyone else
+            Early access to new free wallpapers, {page.earlyDays} {page.earlyDays === 1 ? "day" : "days"} before they open to everyone
           </Point>
           <Point>Unlimited full-quality downloads, up to 4K. A free account gets {FREE_A_DAY} a day</Point>
           <Point>Opens on any phone or computer you sign in to</Point>

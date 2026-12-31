@@ -87,7 +87,7 @@ export function emptyEarlyPack(): ProPack {
   return {
     id: EARLY_PACK,
     title: "Early access",
-    about: "New wallpapers, for members first. Each one opens to everyone on its day.",
+    about: "New free wallpapers, for members first. Each one opens to everyone on its day. The packs below stay with members.",
     published: true,
     createdAt: 0,
     items: [],
