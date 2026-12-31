@@ -1,6 +1,6 @@
 /**
  * How well white text on the lock screen can be read over a wallpaper. Reads a
- * few pixels of the picture that is already on the page; nothing is fetched.
+ * few pixels of a loaded picture.
  */
 export type LockContrast = { date: boolean; clock: boolean };
 
@@ -53,4 +53,21 @@ export function readLockContrast(img: HTMLImageElement): LockContrast | null {
     // A picture from another address can't be read. White stays.
     return null;
   }
+}
+
+/** Loads a picture once the page has finished and the browser has nothing better to do. */
+export function loadWhenIdle(src: string, onLoad: (img: HTMLImageElement) => void): void {
+  const load = () => {
+    const img = new Image();
+    img.decoding = "async";
+    img.fetchPriority = "low";
+    img.onload = () => onLoad(img);
+    img.src = src;
+  };
+  const whenIdle = () => {
+    if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(load, { timeout: 2000 });
+    else window.setTimeout(load, 200);
+  };
+  if (document.readyState === "complete") whenIdle();
+  else window.addEventListener("load", whenIdle, { once: true });
 }

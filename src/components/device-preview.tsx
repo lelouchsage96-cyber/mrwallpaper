@@ -18,7 +18,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { GlassClock, LockButton, PhoneFrame } from "@/components/phone-parts";
 import { clockText } from "@/lib/clock-digits";
-import { readLockContrast, type LockContrast } from "@/lib/lock-contrast";
+import { loadWhenIdle, readLockContrast, type LockContrast } from "@/lib/lock-contrast";
 import { t } from "@/lib/i18n/en";
 import { cn } from "@/lib/utils";
 
@@ -117,11 +117,15 @@ export function DevicePreview({
   landscape = false,
   onPreviewClick,
   depthMask,
+  contrastSrc,
 }: {
   src: string;
   /** A small mask of the wallpaper's subject. When set, the subject is drawn
       again over the lock screen clock, so the clock sits behind it. */
   depthMask?: string | null;
+  /** The same picture from this site's own address. Browsers only let a page
+      read pixels from there; used when `src` itself can't be read. */
+  contrastSrc?: string;
   /** Used when `src` (a resized copy) fails to load, e.g. where the image service is off. */
   fallbackSrc?: string;
   videoSrc?: string | null;
@@ -177,8 +181,15 @@ export function DevicePreview({
   /** Once per picture. */
   function readPlate(el: HTMLImageElement) {
     if (!el.naturalWidth || readFrom.current === el.src) return;
-    readFrom.current = el.src;
-    setPale(readLockContrast(el));
+    const key = el.src;
+    readFrom.current = key;
+    const found = readLockContrast(el);
+    setPale(found);
+    if (!found && contrastSrc) {
+      loadWhenIdle(contrastSrc, (copy) => {
+        if (readFrom.current === key) setPale(readLockContrast(copy));
+      });
+    }
   }
 
   const time = now

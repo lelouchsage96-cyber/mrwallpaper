@@ -43,7 +43,7 @@ import { rememberRecentlyViewed } from "@/lib/recently-viewed";
 import { getExploreCategoryUrl } from "@/lib/explore-links";
 import { SoftLink } from "@/components/soft-link";
 import { HomeButton, KeepBrowsing } from "@/components/item-nav";
-import { itemHeroImage, originalSafeImage } from "@/lib/wallpaper-card-media";
+import { itemHeroImage, originalSafeImage, readableCopy } from "@/lib/wallpaper-card-media";
 import { depthMaskFor } from "@/lib/depth-masks";
 
 export const Route = createFileRoute("/wallpaper/$id")({
@@ -491,6 +491,7 @@ function DetailsPage() {
               onModeChange={setMode}
               variant={wallpaper.deviceType === "tablet" ? "tablet" : "phone"}
               depthMask={depthMaskFor(wallpaper.slug)}
+              contrastSrc={readableCopy(wallpaper.thumbnailUrl)}
             />
           )}
           {neighbors.previous || neighbors.next ? (

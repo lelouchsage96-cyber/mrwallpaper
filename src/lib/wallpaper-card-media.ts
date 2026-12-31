@@ -50,6 +50,16 @@ export function sharpThumb(url: string): string {
 }
 
 /**
+ * The grid's copy of a wallpaper, when it has one on this site's own address,
+ * where a page may read its pixels (`/media/` addresses lead to the CDN). It is
+ * the same file the grids show, so often already in the browser's cache.
+ */
+export function readableCopy(thumbnailUrl: string): string | undefined {
+  const copy = sharpThumb(thumbnailUrl);
+  return copy.startsWith("/cdn-cgi/image/") ? copy : undefined;
+}
+
+/**
  * The picture for a grid card. CDN thumbs are 480 px on the long edge, so a
  * phone wallpaper's is only about 270 px wide and looks soft in a card on any
  * sharp screen. Cards use the wider preview copy instead. It has the same
