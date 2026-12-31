@@ -528,7 +528,13 @@ function DetailsPage() {
 
         <div className="pt-6 lg:pt-4">
           <h1 className="font-display text-3xl text-fg lg:text-4xl">{wallpaper.title}</h1>
-          <p className="mt-1 text-sm text-muted">
+          {wallpaper.description ? (
+            <p className="mt-2.5 max-w-[60ch] text-pretty text-[15px] leading-relaxed text-fg/80 lg:mt-3 lg:text-base">
+              {wallpaper.description}
+            </p>
+          ) : null}
+          {/* Resolution, quality and aspect ratio live under "More wallpaper information". */}
+          <p className="mt-3 text-[13px] text-muted lg:mt-4">
             {/* Opens Explore filtered to this category. The indexable
                 /wallpapers/<category> pages stay linked from the JSON-LD
                 breadcrumb and the related-collections list below. */}
@@ -539,26 +545,14 @@ function DetailsPage() {
             >
               {wallpaper.categoryName}
             </SoftLink>
-            <span className="text-subtle"> · {designedFor(wallpaper.deviceType)}</span>
+            <span> · {designedFor(wallpaper.deviceType)}</span>
+            {wallpaper.downloadCount > 0 ? (
+              <span>
+                {" "}
+                · {formatCount(wallpaper.downloadCount)} {wallpaper.downloadCount === 1 ? "download" : "downloads"}
+              </span>
+            ) : null}
           </p>
-
-          {hasDimensions ? (
-            <ul className="mt-3 flex flex-wrap gap-1.5 text-xs" aria-label="At a glance">
-              <li className="rounded-full bg-fg px-2.5 py-1 font-semibold text-bg">{quality}</li>
-              <li className="rounded-full bg-elevated px-2.5 py-1 tabular-nums text-muted">
-                {wallpaper.width} × {wallpaper.height}
-              </li>
-              <li className="rounded-full bg-elevated px-2.5 py-1 text-muted">
-                {aspectLabel(wallpaper.width, wallpaper.height)}
-              </li>
-              {wallpaper.downloadCount > 0 ? (
-                <li className="rounded-full bg-elevated px-2.5 py-1 text-muted">
-                  {formatCount(wallpaper.downloadCount)} {t.wallpaper.downloads}
-                </li>
-              ) : null}
-            </ul>
-          ) : null}
-
 
           <section className="mt-3 lg:mt-6" aria-labelledby="download-heading">
             {/* Phones and tablets download from the sticky bar at the bottom. */}
@@ -631,12 +625,7 @@ function DetailsPage() {
                 onClick={() => setInfoOpen((open) => !open)}
                 className="-my-2 flex min-h-11 w-full items-center justify-between gap-3 text-left"
               >
-                <span>
-                  Wallpaper information
-                  <span className="ml-2 font-normal text-subtle">
-                    {wallpaper.width > 0 ? `${wallpaper.width} × ${wallpaper.height}` : null}
-                  </span>
-                </span>
+                <span>More wallpaper information</span>
                 <ChevronDown
                   className={cn("size-4 shrink-0 text-subtle transition-transform", infoOpen && "rotate-180")}
                   aria-hidden="true"
@@ -644,9 +633,6 @@ function DetailsPage() {
               </button>
             </h2>
             <div id="info-body" className={infoOpen ? "block" : "hidden"}>
-            {wallpaper.description ? (
-              <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted lg:text-base">{wallpaper.description}</p>
-            ) : null}
             <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
               {info.map((item) => (
                 <div key={item.label} className="min-w-0">
