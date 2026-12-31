@@ -8,10 +8,12 @@ import { wallpaperAlt } from "@/lib/seo";
 import type { WallpaperCard as Card } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-export function WallpaperCard({ wallpaper, priority, featureLabel, tag, className, aspectClass }: {
+export function WallpaperCard({ wallpaper, priority, featureLabel, featureOnPhonesOnly, tag, className, aspectClass }: {
   wallpaper: Card;
   priority?: boolean;
   featureLabel?: string;
+  /** Desktop keeps the ordinary corner badge instead of the feature label. */
+  featureOnPhonesOnly?: boolean;
   /** A small corner label such as "New", shown when there is no feature label. */
   tag?: string;
   className?: string;
@@ -55,14 +57,15 @@ export function WallpaperCard({ wallpaper, priority, featureLabel, tag, classNam
         </div>
       </Link>
       {featureLabel ? (
-        <span className="pointer-events-none absolute left-2 top-2 inline-flex max-w-[calc(100%-3.75rem)] items-center gap-1 rounded-full bg-amber-400 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-black shadow-sm sm:left-2.5 sm:top-2.5 sm:text-[11px]">
+        <span className={cn("pointer-events-none absolute left-2 top-2 inline-flex max-w-[calc(100%-3.75rem)] items-center gap-1 rounded-full bg-amber-400 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-black shadow-sm sm:left-2.5 sm:top-2.5 sm:text-[11px]", featureOnPhonesOnly && "lg:hidden")}>
           <Star className="size-3 shrink-0" fill="currentColor" strokeWidth={1.7} />
           <span className="truncate">{featureLabel}</span>
         </span>
-      ) : tag ? (
-        <span className="pointer-events-none absolute left-2.5 top-2.5 rounded-full bg-brand px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white shadow-sm">{tag}</span>
+      ) : null}
+      {featureLabel && !featureOnPhonesOnly ? null : tag ? (
+        <span className={cn("pointer-events-none absolute left-2.5 top-2.5 rounded-full bg-brand px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white shadow-sm", featureLabel && "max-lg:hidden")}>{tag}</span>
       ) : badge ? (
-        <span className="pointer-events-none absolute left-2.5 top-2.5 rounded-full bg-bg/70 px-2.5 py-1 text-[11px] font-medium tracking-wide text-fg backdrop-blur-sm">{badge}</span>
+        <span className={cn("pointer-events-none absolute left-2.5 top-2.5 rounded-full bg-bg/70 px-2.5 py-1 text-[11px] font-medium tracking-wide text-fg backdrop-blur-sm", featureLabel && "max-lg:hidden")}>{badge}</span>
       ) : null}
       <SaveToBoardButton
         wallpaperId={wallpaper.id}

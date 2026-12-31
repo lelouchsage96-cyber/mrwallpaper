@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState, ErrorState } from "@/components/empty-state";
 import { Input } from "@/components/ui/input";
@@ -16,7 +16,8 @@ import { getSearchMetaV2, searchWallpapersV2 } from "@/lib/server/search-v2";
 import type { Category, WallpaperCard } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ColourRow } from "@/components/colour-row";
-import { COLOURS, colourForQuery } from "@/lib/colours";
+import { colourForQuery } from "@/lib/colours";
+import { ExploreBarControls, ExploreFilterSheet } from "@/components/explore-filters";
 import { parsePfpQuery } from "@/lib/pfp-filters";
 
 type Sort = "latest" | "trending" | "downloads" | "favorites";
@@ -44,11 +45,6 @@ const sortChips: { id: Sort; label: string }[] = [
 // Quick category chips on mobile: the first categories in the catalogue's own
 // order, so they always use real slugs and follow the ops ordering.
 const QUICK_CATEGORY_COUNT = 6;
-
-const vibeChips = ["cute", "minimal", "calm", "faith", "discipline", "space"] as const;
-
-// Same twelve colours as the catalogue and homepage.
-const colorChips = COLOURS.map((c) => ({ query: c.query, label: c.label, swatch: c.hex }));
 
 /**
  * What Explore last showed for each set of filters, for this tab only. Back from
@@ -240,13 +236,6 @@ function ExplorePage() {
   }, [search.q]);
 
   useEffect(() => {
-    if (!filtersOpen) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = previous; };
-  }, [filtersOpen]);
-
-  useEffect(() => {
     // Bring the URL in line with what is shown: an unknown category is
     // removed, and a loosely written one ("Bible Verses") becomes its slug.
     if (!categoriesReady || categories.length === 0 || !search.category) return;
@@ -371,34 +360,6 @@ function ExplorePage() {
     setSearch({ q: debounced || undefined, category: categorySlug, access, sort, device: search.device });
   }, [debounced]);
 
-  const deviceButtons = deviceChips.map((filter) => (
-    <button
-      key={filter.id}
-      type="button"
-      onClick={() => setSearch({ q: debounced || undefined, category: categorySlug, access, sort, device: filter.id })}
-      className={cn(
-        "h-9 shrink-0 rounded-full px-4 text-sm font-medium transition-colors",
-        device === filter.id ? "bg-fg text-bg" : "bg-elevated text-muted hover:text-fg",
-      )}
-    >
-      {filter.label}
-    </button>
-  ));
-
-  const sortButtons = sortChips.map((filter) => (
-    <button
-      key={filter.id}
-      type="button"
-      onClick={() => setSearch({ q: debounced || undefined, category: categorySlug, access, sort: filter.id, device })}
-      className={cn(
-        "h-9 shrink-0 rounded-full px-4 text-sm font-medium transition-colors",
-        sort === filter.id ? "bg-fg text-bg" : "bg-elevated text-muted hover:text-fg",
-      )}
-    >
-      {filter.label}
-    </button>
-  ));
-
   return (
     <div className="px-4 pt-5 lg:px-6 lg:pt-5 xl:px-8">
       <h1 className="font-display text-3xl text-fg lg:hidden">{t.explore.title}</h1>
@@ -420,38 +381,13 @@ function ExplorePage() {
           className="mw-glass-button text-base sm:text-sm"
         />
 
-        {!q && !categorySlug && categories.length > 0 ? (
-          <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {categories.slice(0, QUICK_CATEGORY_COUNT).map((category) => (
-              <button
-                key={category.id}
-                type="button"
-                onClick={() => setSearch({ category: category.slug, access, sort, device })}
-                className="h-9 shrink-0 rounded-full bg-elevated px-3.5 text-sm text-muted transition-colors hover:text-fg"
-              >
-                {category.name}
-              </button>
-            ))}
-          </div>
-        ) : null}
-
-        <div className="mt-3 flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => setFiltersOpen(true)}
-            className="mw-glass-button inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-medium text-fg transition-colors active:scale-[0.98]"
-          >
-            <SlidersHorizontal className="size-4" strokeWidth={1.8} />
-            Filters
-            {activeFilterCount > 0 ? (
-              <span className="grid size-5 place-items-center rounded-full bg-fg text-[11px] font-semibold text-bg">
-                {activeFilterCount}
-              </span>
-            ) : null}
-          </button>
-
-          <span className="min-w-0 truncate text-xs text-subtle">{activeSummary}</span>
-        </div>
+        <ExploreBarControls
+          quickCategories={!q && !categorySlug ? categories.slice(0, QUICK_CATEGORY_COUNT) : []}
+          onQuickCategory={(slug) => setSearch({ category: slug, access, sort, device })}
+          onOpenFilters={() => setFiltersOpen(true)}
+          activeFilterCount={activeFilterCount}
+          summary={activeSummary}
+        />
       </div>
 
       <div className="mw-glass hidden lg:sticky lg:top-[4.5rem] lg:z-30 lg:block lg:rounded-2xl lg:p-2">
@@ -650,159 +586,39 @@ function ExplorePage() {
       </div>
 
       {filtersOpen ? (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Explore filters">
-          <button
-            type="button"
-            aria-label="Close filters"
-            onClick={() => setFiltersOpen(false)}
-            className="absolute inset-0 bg-black/55 backdrop-blur-[2px]"
-          />
-
-          <div className="mw-sheet mw-glass mw-glass-panel absolute inset-x-0 bottom-0 max-h-[82dvh] overflow-y-auto rounded-t-[28px] px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
-            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-muted/35" aria-hidden="true" />
-
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-medium uppercase tracking-[0.16em] text-subtle">Refine results</p>
-                <h2 className="mt-1 font-display text-2xl text-fg">Filters</h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setFiltersOpen(false)}
-                className="mw-glass-button grid size-10 place-items-center rounded-full text-muted"
-                aria-label="Close filters"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-
-            <section className="mt-6">
-              <p className="mb-2 text-xs font-medium uppercase tracking-[0.14em] text-subtle">Device</p>
-              <div className="flex flex-wrap gap-2">{deviceButtons}</div>
-            </section>
-
-            <section className="mt-6">
-              <p className="mb-2 text-xs font-medium uppercase tracking-[0.14em] text-subtle">Sort by</p>
-              <div className="flex flex-wrap gap-2">{sortButtons}</div>
-            </section>
-
-            {categories.length > 0 ? (
-              <section className="mt-6">
-                <p className="mb-2 text-xs font-medium uppercase tracking-[0.14em] text-subtle">Category</p>
-                <div className="flex max-h-36 flex-wrap gap-2 overflow-y-auto pr-1">
-                  <button
-                    type="button"
-                    onClick={() => setSearch({ q: debounced || undefined, category: undefined, access, sort, device })}
-                    className={cn(
-                      "h-9 rounded-full px-4 text-sm font-medium transition-colors",
-                      !categorySlug ? "bg-fg text-bg" : "bg-elevated text-muted",
-                    )}
-                  >
-                    All
-                  </button>
-                  {categories.map((category) => (
-                    <button
-                      key={category.id}
-                      type="button"
-                      onClick={() => setSearch({ q: debounced || undefined, category: category.slug === categorySlug ? undefined : category.slug, access, sort, device })}
-                      className={cn(
-                        "h-9 rounded-full px-4 text-sm font-medium transition-colors",
-                        categorySlug === category.slug ? "bg-fg text-bg" : "bg-elevated text-muted",
-                      )}
-                    >
-                      {category.name}
-                    </button>
-                  ))}
-                </div>
-              </section>
-            ) : null}
-
-            <section className="mt-6">
-              <p className="mb-2 text-xs font-medium uppercase tracking-[0.14em] text-subtle">Find by vibe</p>
-              <div className="flex flex-wrap gap-2">
-                {vibeChips.map((term) => (
-                  <button
-                    key={term}
-                    type="button"
-                    onClick={() => {
-                      setQ(term);
-                      setDebounced(term);
-                      setSearch({ q: term, category: undefined, access, sort, device: undefined });
-                      setFiltersOpen(false);
-                    }}
-                    className="h-9 rounded-full bg-elevated px-3 text-sm capitalize text-muted"
-                  >
-                    {term}
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            <section className="mt-6">
-              <p className="mb-2 text-xs font-medium uppercase tracking-[0.14em] text-subtle">Browse by color</p>
-              <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                {colorChips.map((color) => (
-                  <button
-                    key={color.query}
-                    type="button"
-                    onClick={() => {
-                      setQ(color.query);
-                      setDebounced(color.query);
-                      setSearch({ q: color.query, category: categorySlug, access, sort, device: undefined });
-                      setFiltersOpen(false);
-                    }}
-                    className="flex h-10 shrink-0 items-center gap-2 rounded-full bg-elevated px-3 text-sm text-muted active:scale-[0.98]"
-                  >
-                    <span className="size-4 rounded-full border border-white/20 shadow-sm" style={{ backgroundColor: color.swatch }} aria-hidden="true" />
-                    {color.label}
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            {!debounced && popular.length > 0 ? (
-              <section className="mt-6">
-                <p className="mb-2 text-xs font-medium uppercase tracking-[0.14em] text-subtle">{t.explore.popularSearches}</p>
-                <div className="flex flex-wrap gap-2">
-                  {popular.map((term) => (
-                    <button
-                      key={term}
-                      type="button"
-                      onClick={() => {
-                        setQ(term);
-                        setDebounced(term);
-                        setSearch({ q: term, category: categorySlug, access, sort, device: undefined });
-                        setFiltersOpen(false);
-                      }}
-                      className="h-9 rounded-full bg-elevated px-3 text-sm text-muted"
-                    >
-                      {term}
-                    </button>
-                  ))}
-                </div>
-              </section>
-            ) : null}
-
-            <div className="sticky bottom-0 mt-7 flex gap-2 border-t border-border bg-bg/95 py-3 backdrop-blur-xl">
-              {hasCustomFilters ? (
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className="h-11 flex-1 rounded-full border border-border text-sm font-medium text-muted"
-                >
-                  Clear
-                </button>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => setFiltersOpen(false)}
-                className="h-11 flex-1 rounded-full bg-fg text-sm font-medium text-bg"
-              >
-                Show wallpapers
-              </button>
-            </div>
-          </div>
-        </div>
+        <ExploreFilterSheet
+          devices={deviceChips}
+          device={device}
+          onDevice={(id) => setSearch({ q: debounced || undefined, category: categorySlug, access, sort, device: id })}
+          sorts={sortChips}
+          sort={sort}
+          onSort={(id) => setSearch({ q: debounced || undefined, category: categorySlug, access, sort: id, device })}
+          categories={categories}
+          categorySlug={categorySlug}
+          onCategory={(slug) => setSearch({ q: debounced || undefined, category: slug, access, sort, device })}
+          onVibe={(term) => {
+            setQ(term);
+            setDebounced(term);
+            setSearch({ q: term, category: undefined, access, sort, device: undefined });
+            setFiltersOpen(false);
+          }}
+          onColour={(query) => {
+            setQ(query);
+            setDebounced(query);
+            setSearch({ q: query, category: categorySlug, access, sort, device: undefined });
+            setFiltersOpen(false);
+          }}
+          popular={!debounced ? popular : []}
+          onPopular={(term) => {
+            setQ(term);
+            setDebounced(term);
+            setSearch({ q: term, category: categorySlug, access, sort, device: undefined });
+            setFiltersOpen(false);
+          }}
+          hasCustomFilters={hasCustomFilters}
+          onClear={clearFilters}
+          onClose={() => setFiltersOpen(false)}
+        />
       ) : null}
     </div>
   );

@@ -1,12 +1,17 @@
 import { createFileRoute, redirect, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { PRIVATE_DOCUMENT_CACHE, publicDocumentHeaders } from "@/lib/cache-headers";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { WallpaperGrid } from "@/components/wallpaper-grid";
+import { ExploreBarControls, ExploreFilterSheet } from "@/components/explore-filters";
+import { HidingBar } from "@/components/hiding-bar";
+import { Input } from "@/components/ui/input";
+import { EXPLORE_POPULAR_SEARCHES } from "@/lib/explore-popular";
+import { t } from "@/lib/i18n/en";
 import { brand, HOME_PATH } from "@/lib/brand";
 import {
   breadcrumbJsonLd,
@@ -219,10 +224,12 @@ function WallpapersIndex() {
   };
   const anyFilter = Boolean(q || category || device || sort !== "trending");
   const formRef = useRef<HTMLFormElement>(null);
-  // Phones only: after a search or filter the controls fold behind "Filters",
-  // so the wallpapers are on the first screen. A checkbox, so it opens before
-  // JavaScript loads and nothing jumps when it does.
-  const filtersToggleRef = useRef<HTMLInputElement>(null);
+  // Phones get Explore's search box and Filters sheet instead of the panel.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [text, setText] = useState(q ?? "");
+  useEffect(() => {
+    setText(filters.q ?? "");
+  }, [filters.q]);
 
   function hrefWith(next: Partial<Filters>, nextPage?: number) {
     return catalogHref("/wallpapers", { ...filters, ...next, page: nextPage });
@@ -230,7 +237,6 @@ function WallpapersIndex() {
 
   function go(next: Partial<Filters>) {
     // Any change of filter starts again at page 1.
-    if (filtersToggleRef.current) filtersToggleRef.current.checked = false;
     const merged = { ...filters, ...next };
     void navigate({
       to: "/wallpapers",
@@ -248,6 +254,18 @@ function WallpapersIndex() {
   const sortOptions = catalogSortOptions(Boolean(filters.q));
   const sortLabel = sortOptions.find((option) => option.id === sort)?.label ?? "Trending";
   const deviceLabel = CATALOG_DEVICES.find((d) => d.id === device)?.label;
+
+  const phoneDevice = filters.device ?? "all";
+  const phoneSort = filters.sort ?? "trending";
+  const phoneSummary = [t.explore.device[phoneDevice], categories.find((c) => c.slug === filters.category)?.name, sortOptions.find((o) => o.id === phoneSort)?.label]
+    .filter(Boolean)
+    .join(" · ");
+  const phoneFilterCount = Number(Boolean(filters.category)) + Number(Boolean(filters.device)) + Number(phoneSort !== "trending");
+  // Same rank badges as Explore. Search results are ordered by match, so they carry none.
+  const trending =
+    !q && sort === "trending" && page === 1
+      ? items.slice(0, 3).map((w, index) => ({ id: w.id, label: `#${index + 1} Trending` }))
+      : undefined;
 
   const pickedColour = colourForQuery(q);
   const heading = pickedColour
@@ -268,10 +286,56 @@ function WallpapersIndex() {
   return (
     <>
       <DesktopNav />
-    <main className="mx-auto max-w-7xl px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:pb-20 lg:pt-6">
-      <Breadcrumbs items={[{ name: "Home", href: HOME_PATH }, { name: "Wallpapers" }]} />
-      <h1 className="mt-6 font-display text-4xl text-fg">{heading}</h1>
-      <p className={cn("mt-3 max-w-2xl text-sm leading-relaxed text-muted", anyFilter && "max-lg:hidden")}>
+    {/* Phones look like Explore: search and wallpapers first. The page's own
+        heading, text and collection links stay in the page, below the grid. */}
+    <main className="mx-auto max-w-7xl px-4 pb-28 pt-[calc(env(safe-area-inset-top)+1.25rem)] max-lg:flex max-lg:flex-col lg:pb-20 lg:pt-6">
+      <p className="font-display text-3xl text-fg lg:hidden">{t.explore.title}</p>
+
+      <HidingBar>
+        <form
+          action="/wallpapers"
+          method="get"
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const value = text.trim();
+            if (value) rememberSearch(value);
+            (document.activeElement as HTMLElement | null)?.blur();
+            go({ q: value || undefined });
+          }}
+        >
+          {filters.category ? <input type="hidden" name="category" value={filters.category} /> : null}
+          {filters.device ? <input type="hidden" name="device" value={filters.device} /> : null}
+          {phoneSort !== "trending" ? <input type="hidden" name="sort" value={phoneSort} /> : null}
+          {/* Searches when Search is pressed, not on every letter. */}
+          <Input
+            name="q"
+            type="search"
+            enterKeyHint="search"
+            value={text}
+            onChange={(event) => {
+              setText(event.target.value);
+              if (!event.target.value && filters.q) go({ q: undefined });
+            }}
+            placeholder={t.explore.placeholder}
+            aria-label={t.explore.placeholder}
+            className="mw-glass-button text-base sm:text-sm"
+          />
+        </form>
+        <ExploreBarControls
+          quickCategories={!filters.q && !filters.category ? categories.slice(0, 6) : []}
+          onQuickCategory={(slug) => go({ category: slug })}
+          onOpenFilters={() => setFiltersOpen(true)}
+          activeFilterCount={phoneFilterCount}
+          summary={phoneSummary}
+        />
+      </HidingBar>
+
+      <div className={anyFilter ? "max-lg:hidden" : "max-lg:order-1 max-lg:mt-10 max-lg:border-t max-lg:border-border max-lg:pt-6"}>
+        <Breadcrumbs items={[{ name: "Home", href: HOME_PATH }, { name: "Wallpapers" }]} />
+      </div>
+      <h1 className={cn("mt-6 font-display text-4xl text-fg", anyFilter ? "max-lg:sr-only" : "max-lg:order-1 max-lg:text-3xl")}>{heading}</h1>
+      <p className={cn("mt-3 max-w-2xl text-sm leading-relaxed text-muted", anyFilter ? "max-lg:hidden" : "max-lg:order-1")}>
         HD and 4K plates for iPhone, Android, iPad and tablets. Search by name or subject, narrow by collection and device, then download the original file.
       </p>
 
@@ -283,7 +347,7 @@ function WallpapersIndex() {
         method="get"
         role="search"
         aria-label="Search and filter wallpapers"
-        className={cn("mt-6 rounded-[20px] bg-surface p-3 ring-1 ring-border/70 sm:p-4", anyFilter && "max-lg:flex max-lg:flex-col")}
+        className="mt-6 rounded-[20px] bg-surface p-3 ring-1 ring-border/70 max-lg:hidden sm:p-4"
         onSubmit={(event) => {
           event.preventDefault();
           const value = String(new FormData(event.currentTarget).get("q") ?? "").trim();
@@ -298,85 +362,60 @@ function WallpapersIndex() {
           onWallpaper={(slug) => void navigate({ to: "/wallpaper/$id", params: { id: slug } })}
         />
 
-        {anyFilter ? (
-          <input
-            ref={filtersToggleRef}
-            id="catalog-filters-toggle"
-            type="checkbox"
-            aria-controls="catalog-filters"
-            className="peer sr-only lg:hidden"
+        <div className="mt-3 grid gap-3 lg:flex lg:flex-wrap lg:items-end lg:gap-4">
+          <label className="grid gap-1.5 lg:w-60">
+            <span className="text-xs font-medium text-subtle">Collection</span>
+            <span className="relative">
+              <select
+                name="category"
+                value={filters.category ?? ""}
+                onChange={(event) => go({ category: event.target.value || undefined })}
+                className="h-11 w-full appearance-none rounded-full bg-elevated pl-4 pr-10 text-sm text-fg ring-1 ring-border focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <option value="">All collections</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.slug}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              <SlidersHorizontal className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-subtle" aria-hidden="true" />
+            </span>
+          </label>
+
+          <Segmented
+            legend="Device"
+            name="device"
+            value={filters.device ?? ""}
+            options={CATALOG_DEVICES.map((d) => ({ value: d.id ?? "", label: d.id ? d.label : "All", hint: d.hint }))}
+            onChange={(value) => go({ device: parseCatalogDevice(value) })}
           />
-        ) : null}
 
-        <div
-          id="catalog-filters"
-          className={cn(anyFilter && "max-lg:order-last max-lg:mt-3 max-lg:hidden max-lg:border-t max-lg:border-border max-lg:peer-checked:block")}
-        >
-          <div className="mt-3 grid gap-3 lg:flex lg:flex-wrap lg:items-end lg:gap-4">
-            <label className="grid gap-1.5 lg:w-60">
-              <span className="text-xs font-medium text-subtle">Collection</span>
-              <span className="relative">
-                <select
-                  name="category"
-                  value={filters.category ?? ""}
-                  onChange={(event) => go({ category: event.target.value || undefined })}
-                  className="h-11 w-full appearance-none rounded-full bg-elevated pl-4 pr-10 text-sm text-fg ring-1 ring-border focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <option value="">All collections</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.slug}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-                <SlidersHorizontal className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-subtle" aria-hidden="true" />
-              </span>
-            </label>
-
-            <Segmented
-              legend="Device"
-              name="device"
-              value={filters.device ?? ""}
-              options={CATALOG_DEVICES.map((d) => ({ value: d.id ?? "", label: d.id ? d.label : "All", hint: d.hint }))}
-              onChange={(value) => go({ device: parseCatalogDevice(value) })}
-            />
-
-            <Segmented
-              legend="Sort by"
-              name="sort"
-              value={filters.sort ?? "trending"}
-              options={sortOptions.map((o) => ({ value: o.id, label: o.label, hint: o.hint }))}
-              onChange={(value) => go({ sort: parseCatalogSort(value) ?? "trending" })}
-            />
-
-            <noscript>
-              <button type="submit" className="h-11 rounded-full bg-fg px-5 text-sm font-medium text-bg">
-                Apply filters
-              </button>
-            </noscript>
-          </div>
-
-          <ColourRow
-            className="mt-4 border-t border-border pt-3"
-            label="Colour"
-            activeId={pickedColour?.id}
-            hrefFor={(colour) => hrefWith({ q: colour.query })}
-            onPick={(colour) => go({ q: colour.query })}
+          <Segmented
+            legend="Sort by"
+            name="sort"
+            value={filters.sort ?? "trending"}
+            options={sortOptions.map((o) => ({ value: o.id, label: o.label, hint: o.hint }))}
+            onChange={(value) => go({ sort: parseCatalogSort(value) ?? "trending" })}
           />
+
+          <noscript>
+            <button type="submit" className="h-11 rounded-full bg-fg px-5 text-sm font-medium text-bg">
+              Apply filters
+            </button>
+          </noscript>
         </div>
 
+        <ColourRow
+          className="mt-4 border-t border-border pt-3"
+          label="Colour"
+          activeId={pickedColour?.id}
+          hrefFor={(colour) => hrefWith({ q: colour.query })}
+          onPick={(colour) => go({ q: colour.query })}
+        />
+
         {chips.length > 0 ? (
-          <div
-            className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3 max-lg:border-t-0 max-lg:pt-0 max-lg:peer-checked:[&>label]:bg-fg max-lg:peer-checked:[&>label]:text-bg max-lg:peer-focus-visible:[&>label]:ring-2 max-lg:peer-focus-visible:[&>label]:ring-ring"
-            aria-label="Active filters"
-          >
-            <label
-              htmlFor="catalog-filters-toggle"
-              className="inline-flex h-9 cursor-pointer select-none items-center gap-1.5 rounded-full bg-elevated px-3.5 text-sm font-medium text-fg ring-1 ring-border lg:hidden"
-            >
-              <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-              Filters
-            </label>
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3" aria-label="Active filters">
             {chips.map((chip) => (
               <a
                 key={chip.label}
@@ -407,7 +446,7 @@ function WallpapersIndex() {
       ) : null}
 
       {!anyFilter && page === 1 ? (
-        <nav aria-label="Wallpaper collections" className="mt-6 flex flex-wrap gap-2">
+        <nav aria-label="Wallpaper collections" className="mt-6 flex flex-wrap gap-2 max-lg:order-1">
           {categories.map((c) => (
             <a
               key={c.id}
@@ -430,7 +469,7 @@ function WallpapersIndex() {
       ) : null}
 
       {!anyFilter && page === 1 && curated.length > 0 ? (
-        <section className="mt-10" aria-labelledby="curated-collections-title">
+        <section className="mt-10 max-lg:order-1" aria-labelledby="curated-collections-title">
           <h2 id="curated-collections-title" className="mb-4 font-display text-2xl text-fg">
             Curated collections
           </h2>
@@ -469,8 +508,8 @@ function WallpapersIndex() {
         </div>
       ) : null}
 
-      <section className={cn("mt-10", anyFilter && "max-lg:mt-5")} aria-labelledby="results-title">
-        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+      <section className="mt-10 max-lg:mt-4" aria-labelledby="results-title">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 max-lg:sr-only">
           <h2 id="results-title" className="font-display text-2xl text-fg">
             {q || category || device ? "Results" : sortLabel}
           </h2>
@@ -484,7 +523,7 @@ function WallpapersIndex() {
           ) : null}
         </div>
         {items.length > 0 ? (
-          <WallpaperGrid items={items} eager={4} />
+          <WallpaperGrid items={items} eager={4} features={trending} featuresOnPhonesOnly />
         ) : (
           <div className="rounded-[20px] bg-elevated px-5 py-8 text-center">
             <p className="text-sm text-fg">
@@ -527,9 +566,44 @@ function WallpapersIndex() {
           <span className="text-subtle">Next</span>
         )}
       </nav>
-      <SiteFooter />
+      <div className="max-lg:order-2">
+        <SiteFooter />
+      </div>
     </main>
     <BottomNav />
+    {filtersOpen ? (
+      <ExploreFilterSheet
+        devices={[
+          { id: "phone", label: t.explore.device.phone },
+          { id: "tablet", label: t.explore.device.tablet },
+          { id: "all", label: t.explore.device.all },
+        ]}
+        device={phoneDevice}
+        onDevice={(id) => go({ device: id === "all" ? undefined : id })}
+        sorts={sortOptions}
+        sort={phoneSort}
+        onSort={(id) => go({ sort: id })}
+        categories={categories}
+        categorySlug={filters.category}
+        onCategory={(slug) => go({ category: slug })}
+        onVibe={(term) => {
+          go({ q: term, category: undefined, device: undefined });
+          setFiltersOpen(false);
+        }}
+        onColour={(query) => {
+          go({ q: query, device: undefined });
+          setFiltersOpen(false);
+        }}
+        popular={filters.q ? [] : EXPLORE_POPULAR_SEARCHES}
+        onPopular={(term) => {
+          go({ q: term, device: undefined });
+          setFiltersOpen(false);
+        }}
+        hasCustomFilters={Boolean(filters.q) || phoneFilterCount > 0}
+        onClear={() => void navigate({ to: "/wallpapers", search: {} })}
+        onClose={() => setFiltersOpen(false)}
+      />
+    ) : null}
     </>
   );
 }

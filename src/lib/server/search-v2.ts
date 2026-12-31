@@ -1,3 +1,4 @@
+import { EXPLORE_POPULAR_SEARCHES } from "@/lib/explore-popular";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getSql } from "@/lib/db";
@@ -54,17 +55,6 @@ function cachedGuestRead<T>(key: string, ttlMs: number, load: () => Promise<T>):
   });
 }
 
-const POPULAR_SEARCHES = [
-  "motivational",
-  "bible verse",
-  "amoled",
-  "anime",
-  "cars",
-  "nature",
-  "minimal",
-  "dark",
-];
-
 type SearchSort = "latest" | "trending" | "week" | "downloads" | "favorites";
 type SearchDevice = "all" | "phone" | "tablet";
 
@@ -81,7 +71,7 @@ export const getSearchMetaV2 = createServerFn({ method: "GET" })
   // A failure throws, here and below: an empty answer would be kept for an
   // hour and served to everyone as if the site had nothing.
   categories: await fetchCategories(),
-  popular: POPULAR_SEARCHES,
+  popular: EXPLORE_POPULAR_SEARCHES,
 })));
 
 /**

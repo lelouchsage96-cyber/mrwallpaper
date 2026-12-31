@@ -10,6 +10,7 @@ export function WallpaperGrid({
   eager = 0,
   feature,
   features,
+  featuresOnPhonesOnly,
   mobileLimit,
   tags,
 }: {
@@ -17,6 +18,8 @@ export function WallpaperGrid({
   eager?: number;
   feature?: { id: string; label: string };
   features?: Array<{ id: string; label: string }>;
+  /** Hide the amber feature labels on desktop. */
+  featuresOnPhonesOnly?: boolean;
   mobileLimit?: number;
   /** Corner labels by wallpaper id, such as "New". */
   tags?: Map<string, string>;
@@ -32,6 +35,7 @@ export function WallpaperGrid({
           wallpaper={w}
           priority={i < eager}
           featureLabel={featureLabels.get(w.id)}
+          featureOnPhonesOnly={featuresOnPhonesOnly}
           tag={tags?.get(w.id)}
           className={mobileLimit !== undefined && i >= mobileLimit ? "hidden lg:block" : undefined}
         />
