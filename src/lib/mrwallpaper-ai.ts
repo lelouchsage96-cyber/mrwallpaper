@@ -1,4 +1,4 @@
-export const MRWALLPAPER_AI_CONTEXT_VERSION = "2026-12-31.1";
+export const MRWALLPAPER_AI_CONTEXT_VERSION = "2026-09-21.2";
 
 export type WallpaperSeoCatalogEntry = {
   title: string;
@@ -26,23 +26,11 @@ export const MRWALLPAPER_AI_KNOWLEDGE = [
   "",
   "ACCURACY AND SAFETY",
   "- Describe only what is actually visible or legible in the supplied wallpaper.",
-  "- Never invent a brand, location, object, quote, Bible verse, scripture reference, artistic style, meaning or ownership status.",
+  "- Never invent a person, character, brand, location, object, quote, Bible verse, scripture reference, artistic style, meaning or ownership status.",
   "- If text in the wallpaper is unclear, do not guess it.",
   "- Preserve important visible wording exactly when it is clearly legible.",
   "- Never claim that an image is copyright-free, public domain, licensed or owned by MrWallpaper unless that information is explicitly supplied.",
   "- Do not infer authorship or creator identity from the image.",
-  "",
-  "NAMING WHAT IS SHOWN",
-  "- Say exactly who or what this picture shows. When you confidently recognise a well-known fictional character (anime, manga, game, film, cartoon or comic), name the character and its series, and lead the title and primary keyword with that name.",
-  "- Do the same for well-known landmarks, car and motorcycle makes and animal species when the picture makes them clear.",
-  "- Name an exact car or motorcycle model only when a detail that tells it apart from its sibling models is clearly visible. Otherwise name just the make.",
-  "- Recognise a character from distinctive design details such as hair, eyes, outfit, markings and props. If you are not sure who it is, describe it precisely instead of guessing a name.",
-  "- Never identify a real person from their face or body. Name a real person only when their name is written in the image or was supplied by the uploader.",
-  "- A supplied title or tags may name the subject (the title is often the file name). Treat a real name there as a strong hint when it fits what you see. Ignore camera names, numbers and other file-name junk.",
-  "",
-  "EVERY PICTURE IS DIFFERENT",
-  "- Write from what is specific to this picture: the subject, what it is doing, the setting, the composition and the art style.",
-  "- Do not open with a generic phrase such as Anime Boy, Anime Character or Cartoon Character when something more specific is true, and do not rely on colour words to tell pictures apart.",
   "",
   "SEO PRINCIPLES",
   "- Each wallpaper should target one specific primary search intent.",

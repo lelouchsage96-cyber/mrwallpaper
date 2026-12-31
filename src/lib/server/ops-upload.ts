@@ -204,24 +204,11 @@ function seoRegenerationTooSimilar(
   return (titleSimilarity >= 0.82 && keywordSimilarity >= 0.82) || tooClose >= 3;
 }
 
-/**
- * The admin's own uploads get the stronger model. Its first captions each day
- * fall under OpenAI's free allowance and the rest are paid from prepaid credit.
- * Community submissions stay on the small model so they can't spend that credit.
- */
-const SEO_AI = {
-  admin: { model: "gpt-6.1-sol", effort: "low" },
-  member: { model: "gpt-5.6-luna", effort: "none" },
-} as const;
-
-export type SeoAi = (typeof SEO_AI)[keyof typeof SEO_AI];
-
 type SeoModelCall =
   | { ok: true; parsed: GeneratedWallpaperSeo; usage?: { input_tokens?: number; output_tokens?: number } }
   | { ok: false; status: number; detail: string };
 
-export async function requestWallpaperSeoCandidate(input: {
-  ai: SeoAi;
+async function requestWallpaperSeoCandidate(input: {
   apiKey: string;
   developerPrompt: string;
   userText: string;
@@ -236,10 +223,9 @@ export async function requestWallpaperSeoCandidate(input: {
       Authorization: `Bearer ${input.apiKey}`,
     },
     body: JSON.stringify({
-      model: input.ai.model,
-      reasoning: { effort: input.ai.effort },
-      // Thinking counts against this limit too.
-      max_output_tokens: (input.field === "all" ? 700 : 300) + (input.ai.effort === "none" ? 0 : 1_800),
+      model: "gpt-5.6-luna",
+      reasoning: { effort: "none" },
+      max_output_tokens: input.field === "all" ? 700 : 300,
       store: false,
       input: [
         {
@@ -344,7 +330,6 @@ export const generateWallpaperSeo = createServerFn({ method: "POST" })
     const categoryOptions = categories.map((category) => `${category.id}: ${category.name}`).join("\n");
     const supports4k = Math.max(data.width, data.height) >= 3840 && Math.min(data.width, data.height) >= 2160;
     const field = data.field || "all";
-    const ai = role === "admin" ? SEO_AI.admin : SEO_AI.member;
     const contentType: CatalogContentType = parseContentType(data.contentType);
     const catalogRows = await sql.query<{ title: string; primary_keyword: string | null }>(
       `select w.title, w.primary_keyword
@@ -371,7 +356,6 @@ export const generateWallpaperSeo = createServerFn({ method: "POST" })
 
     try {
       let modelCall = await requestWallpaperSeoCandidate({
-        ai,
         apiKey,
         developerPrompt,
         userText,
@@ -405,7 +389,6 @@ export const generateWallpaperSeo = createServerFn({ method: "POST" })
           "\n\nAUTOMATIC DIVERSITY RETRY\n- The previous regeneration candidate was still too similar to the rejected value. Produce a clearly different alternative now.\n- Change the phrasing, structure, and search angle more substantially while remaining faithful to the image.\n- Do not merely swap one adjective, reorder words, or repeat most of the same tags.";
 
         modelCall = await requestWallpaperSeoCandidate({
-          ai,
           apiKey,
           developerPrompt: retryPrompt,
           userText,
@@ -448,7 +431,7 @@ export const generateWallpaperSeo = createServerFn({ method: "POST" })
         return { ok: false as const, code: "malformed_output" as const, error: "OpenAI returned incomplete details. Please try again." };
       }
       console.info("[ops-upload] OpenAI SEO usage", {
-        model: ai.model,
+        model: "gpt-5.6-luna",
         field,
         regenerate: Boolean(data.regenerate),
         variationIndex,
