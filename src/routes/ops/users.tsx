@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { showActionToast } from "@/components/action-toast";
 import { ErrorState } from "@/components/empty-state";
 import { UserRow } from "@/components/ops/user-row";
 import { Input } from "@/components/ui/input";
@@ -8,6 +9,7 @@ import { getOpsSession, listOpsUsers, updateOpsUser } from "@/lib/server/ops";
 import { listMockupAccess, setMockupAccess } from "@/lib/server/mockup-access";
 import { giftPro, listProMembers, type ProPerson } from "@/lib/server/pro";
 import type { OpsUserRow } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/ops/users")({ component: OpsUsersPage });
 
@@ -17,8 +19,9 @@ function OpsUsersPage() {
   const [q, setQ] = useState("");
   const [error, setError] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  // Moderators switched on for the private mockup page; null until known.
+  // Members and moderators switched on for the private mockup page; null until known.
   const [mockups, setMockups] = useState<Set<string> | null>(null);
+  const [onlyStudio, setOnlyStudio] = useState(false);
   // Who has Pro, whatever their role; null until known.
   const [pro, setPro] = useState<Map<string, ProPerson> | null>(null);
 
@@ -53,12 +56,15 @@ function OpsUsersPage() {
   const filtered = useMemo(() => {
     if (!users) return [];
     const needle = q.trim().toLowerCase();
-    if (!needle) return users;
-    if (needle === "pro" && pro) return users.filter((u) => pro.has(u.userId));
-    return users.filter((u) =>
+    const shown = onlyStudio && mockups ? users.filter((u) => mockups.has(u.userId)) : users;
+    if (!needle) return shown;
+    if (needle === "pro" && pro) return shown.filter((u) => pro.has(u.userId));
+    return shown.filter((u) =>
       [u.name, u.email, u.role, u.status, u.userId].some((v) => v?.toLowerCase().includes(needle)),
     );
-  }, [users, q, pro]);
+  }, [users, q, pro, onlyStudio, mockups]);
+
+  const studioCount = users && mockups ? users.filter((u) => mockups.has(u.userId)).length : 0;
 
   async function changeRole(userId: string, role: "user" | "moderator" | "admin") {
     const res = await updateOpsUser({ data: { userId, role } });
@@ -67,7 +73,14 @@ function OpsUsersPage() {
       return;
     }
     setUsers((prev) => (prev ? prev.map((x) => (x.userId === userId ? { ...x, role } : x)) : prev));
-    if (role !== "moderator") setMockups((prev) => (prev ? new Set([...prev].filter((id) => id !== userId)) : prev));
+    if (role === "moderator" || !mockups?.has(userId)) return;
+    setMockups((prev) => (prev ? new Set([...prev].filter((id) => id !== userId)) : prev));
+    if (role === "user") {
+      showActionToast("Now a Member, so the studio is off", {
+        label: "Turn it on",
+        onClick: () => void changeMockups(userId, true),
+      });
+    }
   }
 
   async function changeStatus(userId: string, status: "active" | "suspended") {
@@ -78,7 +91,7 @@ function OpsUsersPage() {
   async function changeMockups(userId: string, allowed: boolean) {
     const res = await setMockupAccess({ data: { userId, allowed } }).catch(() => null);
     if (!res?.ok) {
-      setMsg(t.ops.failed);
+      showActionToast(t.ops.failed);
       return;
     }
     setMockups((prev) => {
@@ -87,6 +100,10 @@ function OpsUsersPage() {
       else next.delete(userId);
       return next;
     });
+    const person = users?.find((u) => u.userId === userId);
+    const name = person?.name || person?.email || "This account";
+    if (allowed) showActionToast(`${name} can open the mockup studio now`);
+    else showActionToast(`Mockup studio is off for ${name}`, { label: "Undo", onClick: () => void changeMockups(userId, true) });
   }
 
   async function gift(userId: string, on: boolean) {
@@ -120,6 +137,24 @@ function OpsUsersPage() {
         aria-label={t.ops.searchAccounts}
         type="search"
       />
+      {studioCount > 0 || onlyStudio ? (
+        <div className="flex flex-wrap gap-2">
+          {[false, true].map((studio) => (
+            <button
+              key={String(studio)}
+              type="button"
+              aria-pressed={onlyStudio === studio}
+              onClick={() => setOnlyStudio(studio)}
+              className={cn(
+                "h-9 rounded-full px-4 text-sm transition-colors",
+                onlyStudio === studio ? "bg-fg text-bg" : "bg-elevated text-muted hover:text-fg",
+              )}
+            >
+              {studio ? `Has the studio (${studioCount})` : "Everyone"}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {filtered.length === 0 ? (
         <p className="rounded-xl bg-elevated px-4 py-10 text-center text-sm text-muted">{t.ops.noUsers}</p>
       ) : (
@@ -129,11 +164,11 @@ function OpsUsersPage() {
               key={u.userId}
               user={u}
               pro={pro?.get(u.userId)}
-              onGift={pro ? (on) => void gift(u.userId, on) : undefined}
+              onGift={pro ? (on) => gift(u.userId, on) : undefined}
               mockups={mockups?.has(u.userId)}
               onRole={(role) => void changeRole(u.userId, role)}
               onStatus={(status) => void changeStatus(u.userId, status)}
-              onMockups={(allowed) => void changeMockups(u.userId, allowed)}
+              onMockups={(allowed) => changeMockups(u.userId, allowed)}
             />
           ))}
         </ul>

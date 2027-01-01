@@ -2,11 +2,11 @@
 
 export type MockupAccessRow = { role: string; status: string; granted: boolean };
 
-/** Admins always; moderators only when an admin switched them on. */
+/** Admins always; everyone else, members and moderators alike, only when an admin switched them on. */
 export function mayOpenMockups(row: MockupAccessRow | undefined | null): boolean {
   if (!row || row.status !== "active") return false;
   if (row.role === "admin") return true;
-  return row.role === "moderator" && row.granted === true;
+  return row.granted === true;
 }
 
 const TYPES: Record<string, string> = {

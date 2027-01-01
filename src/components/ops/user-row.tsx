@@ -1,4 +1,5 @@
 import { Sparkles } from "lucide-react";
+import { PersonSwitch } from "@/components/ops/person-switch";
 import { t } from "@/lib/i18n/en";
 import type { ProPerson } from "@/lib/server/pro";
 import type { OpsUserRow } from "@/lib/types";
@@ -16,26 +17,29 @@ export function UserRow({
   user: OpsUserRow;
   pro?: ProPerson;
   /** Left out until it is known who has Pro. */
-  onGift?: (on: boolean) => void;
+  onGift?: (on: boolean) => Promise<void>;
   /** Undefined until it is known who may open the mockup page. */
   mockups?: boolean;
   onRole: (role: "user" | "moderator" | "admin") => void;
   onStatus: (status: "active" | "suspended") => void;
-  onMockups: (allowed: boolean) => void;
+  onMockups: (allowed: boolean) => Promise<void>;
 }) {
+  const who = u.name || u.email || u.userId;
   return (
-    <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface text-sm font-medium text-fg">
-        {(u.name || u.email || "A").charAt(0).toUpperCase()}
-      </span>
-      <span className="min-w-0 flex-1 text-sm text-fg">
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          {u.name || u.email || u.userId}
-          <ProLabel person={pro} />
+    <li className="flex flex-col gap-3 px-4 py-3 lg:flex-row lg:items-center">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface text-sm font-medium text-fg">
+          {(u.name || u.email || "A").charAt(0).toUpperCase()}
         </span>
-        {u.email ? <span className="mt-0.5 block text-xs text-muted">{u.email}</span> : null}
-      </span>
-      <div className="flex flex-wrap gap-2">
+        <span className="min-w-0 flex-1 text-sm text-fg">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            {u.name || u.email || u.userId}
+            <ProLabel person={pro} />
+          </span>
+          {u.email ? <span className="mt-0.5 block truncate text-xs text-muted">{u.email}</span> : null}
+        </span>
+      </div>
+      <div className="grid grid-cols-2 gap-2 lg:flex">
         <select
           aria-label={t.ops.role}
           value={u.role === "creator" ? "user" : u.role}
@@ -55,17 +59,12 @@ export function UserRow({
           <option value="active">active</option>
           <option value="suspended">suspended</option>
         </select>
-        {u.role === "moderator" && mockups !== undefined ? (
-          <label className="flex h-11 items-center gap-2 rounded-md bg-surface px-3 text-sm text-fg">
-            <input type="checkbox" className="size-4" checked={mockups} onChange={(e) => onMockups(e.target.checked)} />
-            Mockup page
-          </label>
+        {/* Admins can always open the studio, so they have no switch. */}
+        {u.role !== "admin" && mockups !== undefined ? (
+          <PersonSwitch label="Mockup studio" who={who} on={mockups} onChange={onMockups} />
         ) : null}
         {onGift && (!pro || pro.gift) ? (
-          <label className="flex h-11 items-center gap-2 rounded-md bg-surface px-3 text-sm text-fg">
-            <input type="checkbox" className="size-4" checked={Boolean(pro)} onChange={(e) => onGift(e.target.checked)} />
-            Free Pro
-          </label>
+          <PersonSwitch label="Free Pro" who={who} on={Boolean(pro)} onChange={onGift} />
         ) : null}
       </div>
     </li>

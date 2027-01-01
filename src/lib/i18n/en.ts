@@ -407,7 +407,7 @@ export const t = {
     catalogHint: "Approve, set device type, and place on Home.",
     reportsHint: "Reports from the consumer app. Resolve or dismiss.",
     settingsHint: "Download rules, feature flags, categories, and storage.",
-    usersHint: "Roles, account status, and gift premium. You cannot demote yourself.",
+    usersHint: "Roles, account status and who can open the mockup studio. You cannot demote yourself.",
     seo: "Search",
     seoHint: "Titles, descriptions, slugs, and tracking. Empty fields use automatic values.",
     seoTitle: "SEO title",

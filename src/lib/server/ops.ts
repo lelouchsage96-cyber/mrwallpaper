@@ -147,15 +147,17 @@ const MOCKUP_LINK = {
   hint: "Turn wallpapers into phone mockups.",
 };
 
-async function canOpenMockups(userId: string, role: OpsRole, status: string): Promise<boolean> {
-  if (role !== "moderator") return mayOpenMockups({ role, status, granted: false });
-  try {
-    const sql = await getSql();
-    const rows = await sql.query(`select 1 from mockup_access where user_id = $1`, [userId]);
-    return mayOpenMockups({ role, status, granted: rows.length > 0 });
-  } catch {
-    return false; // The admin link must not depend on this.
-  }
+/** Role, status and the mockup page switch in one read, as every signed-in visit to Profile asks for them. */
+async function loadRoleAndTools(userId: string): Promise<{ role: OpsRole; status: string; granted: boolean }> {
+  const sql = await getSql();
+  await ensureProfileRow(userId);
+  const rows = await sql.query<{ role: OpsRole; status: string; granted: boolean }>(
+    `select p.role, p.status,
+            exists (select 1 from mockup_access m where m.user_id = p.user_id) as granted
+     from profiles p where p.user_id = $1 limit 1`,
+    [userId],
+  );
+  return rows[0] ?? { role: "user", status: "active", granted: false };
 }
 
 /** What Profile shows about Pro. Read from the site's storage, not the database. */
@@ -175,7 +177,7 @@ async function proBadge(userId: string): Promise<Pick<OpsSession, "pro">> {
 export const getOpsSession = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }): Promise<OpsSession> => {
-    const { role, status } = await loadRole(context.userId);
+    const { role, status, granted } = await loadRoleAndTools(context.userId);
     const exists = await adminExists();
     const active = status === "active";
     const canModerate = active && (role === "admin" || role === "moderator");
@@ -184,7 +186,8 @@ export const getOpsSession = createServerFn({ method: "GET" })
       canClaim: active && !exists,
       canModerate,
       canAdmin: active && role === "admin",
-      ...(canModerate && (await canOpenMockups(context.userId, role, status)) ? { tools: [MOCKUP_LINK] } : {}),
+      // A member can have the mockup page too, with none of the rights above.
+      ...(mayOpenMockups({ role, status, granted }) ? { tools: [MOCKUP_LINK] } : {}),
       ...(await proBadge(context.userId)),
     };
   });
@@ -1021,17 +1024,20 @@ export const listOpsUsers = createServerFn({ method: "GET" })
       name: string | null;
       is_premium: number;
     }>(
-      `select p.user_id, p.role, p.status, u.email, u.name,
+      // From the accounts, not the profiles: a profile only exists after the first visit to
+      // Profile, and someone who has just signed up must be on this list already.
+      `select u.id as user_id, coalesce(p.role, 'user') as role, coalesce(p.status, 'active') as status,
+              u.email, u.name,
               coalesce((
                 select 1 from subscriptions s
-                where s.user_id = p.user_id and s.status = 'active'
+                where s.user_id = u.id and s.status = 'active'
                   and (s.expires_at is null or s.expires_at > now())
                 limit 1
               ), 0)::int as is_premium
-       from profiles p
-       left join "user" u on u.id = p.user_id
-       order by p.created_at desc
-       limit 80`,
+       from "user" u
+       left join profiles p on p.user_id = u.id
+       order by u."createdAt" desc
+       limit 500`,
     );
     return {
       items: rows.map((r) => ({
@@ -1060,12 +1066,14 @@ export const updateOpsUser = createServerFn({ method: "POST" })
       return { ok: false as const, message: "You cannot demote your own admin role." };
     }
     const sql = await getSql();
+    await ensureProfileRow(data.userId);
     if (data.role) {
       await sql.query(
         `update profiles set role = $1, updated_at = now() where user_id = $2`,
         [data.role, data.userId],
       );
-      // Leaving the moderator role also ends access to the private mockup page.
+      // Taking someone's moderator role away also ends access to the private mockup page;
+      // the Users page says so and offers to switch it back on.
       if (data.role !== "moderator") {
         await sql
           .query(`delete from mockup_access where user_id = $1`, [data.userId])

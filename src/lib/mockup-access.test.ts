@@ -2,13 +2,16 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mayOpenMockups, mockupContentType, mockupFilePath } from "./mockup-access.ts";
 
-test("only admins and switched-on moderators may open the mockup page", () => {
+test("only admins and people who are switched on may open the mockup page", () => {
   const row = (role: string, status = "active", granted = false) => ({ role, status, granted });
   assert.equal(mayOpenMockups(row("admin")), true);
   assert.equal(mayOpenMockups(row("moderator")), false);
   assert.equal(mayOpenMockups(row("moderator", "active", true)), true);
-  assert.equal(mayOpenMockups(row("user", "active", true)), false);
-  assert.equal(mayOpenMockups(row("creator", "active", true)), false);
+  assert.equal(mayOpenMockups(row("user")), false);
+  assert.equal(mayOpenMockups(row("user", "active", true)), true);
+  assert.equal(mayOpenMockups(row("user", "suspended", true)), false);
+  assert.equal(mayOpenMockups(row("creator")), false);
+  assert.equal(mayOpenMockups(row("creator", "active", true)), true);
   assert.equal(mayOpenMockups(row("admin", "suspended")), false);
   assert.equal(mayOpenMockups(row("moderator", "suspended", true)), false);
   assert.equal(mayOpenMockups(undefined), false);

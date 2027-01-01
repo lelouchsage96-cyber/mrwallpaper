@@ -20,7 +20,7 @@ async function requireAdmin(userId: string) {
   if (rows[0]?.role !== "admin" || rows[0]?.status !== "active") throw new ForbiddenError();
 }
 
-/** Moderators who are switched on for the private mockup page. */
+/** Members and moderators who are switched on for the private mockup page. */
 export const listMockupAccess = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }): Promise<{ userIds: string[] }> => {
@@ -30,7 +30,10 @@ export const listMockupAccess = createServerFn({ method: "GET" })
     return { userIds: rows.map((r) => r.user_id) };
   });
 
-/** Switch one moderator on or off for the private mockup page. */
+/**
+ * Switch one account on or off for the private mockup page. This opens that page
+ * and nothing else: the account's role, and so the admin area, stays as it was.
+ */
 export const setMockupAccess = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ userId: z.string().min(1).max(128), allowed: z.boolean() }))
@@ -41,9 +44,14 @@ export const setMockupAccess = createServerFn({ method: "POST" })
       await sql.query(`delete from mockup_access where user_id = $1`, [data.userId]);
       return { ok: true };
     }
+    // An account gets its profile on the first visit to Profile, which a friend may not have made yet.
+    await sql.query(
+      `insert into profiles (user_id) select id from "user" where id = $1 on conflict (user_id) do nothing`,
+      [data.userId],
+    );
     const rows = await sql.query<{ user_id: string }>(
       `insert into mockup_access (user_id, granted_by)
-       select p.user_id, $2 from profiles p where p.user_id = $1 and p.role = 'moderator'
+       select p.user_id, $2 from profiles p where p.user_id = $1 and p.role <> 'admin'
        on conflict (user_id) do update set granted_by = excluded.granted_by
        returning user_id`,
       [data.userId, context.userId],
