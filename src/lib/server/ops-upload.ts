@@ -9,7 +9,8 @@ import type { Category } from "@/lib/types";
 import { sha256Buffer } from "./dupes";
 import { publishWallpaper, type PublishFile } from "./publish-wallpaper";
 import { fetchCategories, WALLPAPER_ONLY_SQL } from "./queries";
-import { isOwnInboxKey, persistPlateMedia, storeItemFiles } from "./storage";
+import { isOwnInboxKey, itemPictureKeys, persistPlateMedia, storeItemFiles } from "./storage";
+import { isShowing, validBlur } from "@/lib/pro/catalog";
 import { findSeoConflicts, MAX_BATCH, wordSimilarity } from "@/lib/bulk-upload";
 import { MAX_ORIGINAL_BYTES } from "@/lib/upload-limit";
 import { buildWallpaperSeoFields, normalizeTag, trimAtWord } from "@/lib/wallpaper-seo";
@@ -20,7 +21,7 @@ import {
   SEO_AI,
 } from "@/lib/mrwallpaper-ai";
 import { notifyTasteSubscribersForWallpaper } from "./notify";
-import { invalidatesPublicContent } from "./public-cache";
+import { invalidatePublicContent } from "./public-cache";
 
 const MAX_PREVIEW = MAX_ORIGINAL_BYTES;
 const MAX_THUMB = 800_000;
@@ -730,8 +731,22 @@ async function afterResponse(work: () => Promise<void>): Promise<void> {
   waitUntil(work());
 }
 
+/** What an early upload needs besides the wallpaper itself. Null when it should simply go to everyone. */
+async function membersFirst(data: FormData) {
+  const blur = formString(data, "blur");
+  const marked = await formBuffer(data, "marked", MAX_THUMB);
+  if (!marked || sniffImage(marked)?.mime !== "image/jpeg" || !validBlur(blur)) return null;
+  const { proStore } = await import("./pro.server");
+  const store = await proStore();
+  const catalog = await store?.catalog().catch(() => null);
+  if (!store || !catalog || !isShowing(catalog)) return null;
+  const { giveMembersFirst } = await import("./pro-gallery.server");
+  type Design = Omit<Parameters<typeof giveMembersFirst>[1], "blur">;
+  return { give: (design: Design) => giveMembersFirst(store, { ...design, blur }, new Uint8Array(marked).buffer) };
+}
+
 export const uploadOpsWallpaper = createServerFn({ method: "POST" })
-  .middleware([authMiddleware, invalidatesPublicContent("uploadOpsWallpaper")])
+  .middleware([authMiddleware])
   .validator((input: unknown) => {
     if (typeof FormData !== "undefined" && input instanceof FormData) return input;
     throw new Error("Expected FormData");
@@ -743,8 +758,9 @@ export const uploadOpsWallpaper = createServerFn({ method: "POST" })
     const wallpaperId = `w${sha256Buffer(Buffer.from(originalKey)).slice(0, 12)}`;
     // now() keeps these answers out of the database's one-minute read cache.
     const [[caller], cats] = await Promise.all([
-      sql.query<{ role: string; status: string; slug: string | null; duplicate: string | null }>(
+      sql.query<{ role: string; status: string; slug: string | null; access: string | null; duplicate: string | null }>(
         `select role, status, (select slug from wallpapers where id = $2) as slug,
+                (select access_type from wallpapers where id = $2) as access,
                 (select id from wallpapers where (sha256 = $3 or source_sha256 = $4) and id <> $2 limit 1) as duplicate
          from profiles where user_id = $1 and now() is not null limit 1`,
         [context.userId, wallpaperId, formHex(data, "fileSha256") ?? "", formHex(data, "sourceSha256") ?? ""],
@@ -758,7 +774,8 @@ export const uploadOpsWallpaper = createServerFn({ method: "POST" })
     const categoryId = formString(data, "categoryId");
     const tagNames = parseTags(data);
     const contentType = formContentType(data);
-    const early = contentType === "wallpaper" && formString(data, "early") === "1";
+    /** Members first, when the admin wants that and Pro is open at this moment. */
+    const members = contentType === "wallpaper" && formString(data, "early") === "1" ? await membersFirst(data) : null;
     const seo = buildWallpaperSeoFields({
       title,
       description,
@@ -772,7 +789,59 @@ export const uploadOpsWallpaper = createServerFn({ method: "POST" })
     if (!originalKey || !isOwnInboxKey(originalKey, context.userId)) {
       return { ok: false as const, error: "image" };
     }
-    if (caller.slug) return { ok: true as const, id: wallpaperId, slug: caller.slug, contentType };
+    const category = cats.find((item) => item.id === categoryId)!;
+    /** Shows it: to members now and everyone on its day, or to everyone at once. */
+    const release = async (slug: string, kept: boolean): Promise<{ ok: true; id: string; slug: string; contentType: CatalogContentType; early: boolean }> => {
+      const { previewKey, thumbKey } = itemPictureKeys(wallpaperId);
+      const early =
+        kept &&
+        (await members!.give({
+          // Its own number, so nothing a visitor sees gives away where the files are.
+          id: sha256Buffer(Buffer.from(`early ${originalKey}`)).slice(0, 16),
+          title,
+          named: true,
+          width: Math.round(Number(formString(data, "width")) || 0),
+          height: Math.round(Number(formString(data, "height")) || 0),
+          bytes: Number(formString(data, "bytes")) || 0,
+          mime: formString(data, "mime") || "image/jpeg",
+          page: {
+            about: description,
+            alt: altText,
+            seoTitle: seo.seoTitle,
+            keyword: seo.primaryKeyword,
+            device: formDevice(data, Number(formString(data, "width")), Number(formString(data, "height"))),
+            category: { id: category.id, name: category.name, slug: category.slug },
+          },
+          addedAt: Date.now(),
+          from: { wallpaperId, path: `/wallpaper/${slug}`, files: [originalKey, previewKey, thumbKey], moved: false },
+        }));
+      // The gallery and its followers hear of an early one on the day it opens.
+      if (!early) {
+        await invalidatePublicContent("uploadOpsWallpaper");
+        if (contentType === "wallpaper") {
+          await afterResponse(async () => {
+            // Pictures published together land first, so each one counts them all.
+            if (__DEPLOY_TARGET__ === "cloudflare") await new Promise((resolve) => setTimeout(resolve, 2_000));
+            await notifyTasteSubscribersForWallpaper({
+              wallpaperId,
+              categoryId,
+              categoryName: category.name,
+              categorySlug: category.slug,
+            }).catch((error) => console.error("[push] new wallpaper", error));
+          });
+        }
+      }
+      return { ok: true, id: wallpaperId, slug, contentType, early };
+    };
+    if (caller.slug) {
+      // Sent twice. One that was saved but never shown to anyone is finished here.
+      if (caller.access !== "premium") return { ok: true as const, id: wallpaperId, slug: caller.slug, contentType, early: false };
+      if (members) return release(caller.slug, true);
+      const { showLeftOut } = await import("./pro-gallery.server");
+      return (await showLeftOut(wallpaperId))
+        ? release(caller.slug, false)
+        : { ok: true as const, id: wallpaperId, slug: caller.slug, contentType, early: true };
+    }
     if (caller.duplicate) return { ok: false as const, error: "duplicate" };
     const preview = await formBuffer(data, "preview", MAX_PREVIEW);
     const thumb = await formBuffer(data, "thumb", MAX_THUMB);
@@ -830,6 +899,8 @@ export const uploadOpsWallpaper = createServerFn({ method: "POST" })
         ]
       : [];
 
+    // Files kept in the database instead of storage can't wait for members only.
+    const early = members !== null && kept !== null;
     const saved = await publishWallpaper(sql, {
       id: wallpaperId,
       title,
@@ -861,22 +932,6 @@ export const uploadOpsWallpaper = createServerFn({ method: "POST" })
       early,
     });
     if (!saved.ok) return saved;
-    const slug = saved.slug;
-
-    const category = cats.find((item) => item.id === categoryId);
-    // Followers hear of an early one on the day it opens.
-    if (category && contentType === "wallpaper" && !early) {
-      await afterResponse(async () => {
-        // Pictures published together land first, so each one counts them all.
-        if (__DEPLOY_TARGET__ === "cloudflare") await new Promise((resolve) => setTimeout(resolve, 2_000));
-        await notifyTasteSubscribersForWallpaper({
-          wallpaperId,
-          categoryId,
-          categoryName: category.name,
-          categorySlug: category.slug,
-        }).catch((error) => console.error("[push] new wallpaper", error));
-      });
-    }
-    return { ok: true as const, id: wallpaperId, slug, contentType };
+    return release(saved.slug, early);
   });
 

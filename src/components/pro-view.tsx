@@ -7,9 +7,9 @@ import { BlurredPicture, freePicture, LocalDay, LockBadge, MarkedPicture, OpensL
 import { SiteFooter } from "@/components/site-footer";
 import { HOME_PATH } from "@/lib/brand";
 import { qualityLabel } from "@/lib/download-sizes";
-import { FREE_A_DAY, type ProFree, type ProPageData, type ProPeek } from "@/lib/pro/catalog";
+import { EARLY_PACK, FREE_A_DAY, type ProFree, type ProPageData, type ProPeek } from "@/lib/pro/catalog";
 import { savePicture } from "@/lib/save-picture";
-import { disconnectPatreon, type MyPro, type ProDownload } from "@/lib/server/pro";
+import { disconnectPatreon, getMoreEarly, getProDesign, type MyPro, type ProDownload } from "@/lib/server/pro";
 import { cn, formatBytes } from "@/lib/utils";
 
 type OpenFile = (id: string) => Promise<ProDownload>;
@@ -46,8 +46,36 @@ export function ProView({
   openFile: OpenFile;
 }) {
   const pro = me?.pro ?? false;
-  const all = page.packs.flatMap((pack) => pack.items.map((item) => ({ item, pack: pack.title })));
-  const opened = design ? all.find((entry) => entry.item.id === design) : undefined;
+  const [more, setMore] = useState<ProPeek[]>([]);
+  const [loading, setLoading] = useState(false);
+  const packs = page.packs.map((pack) => {
+    if (pack.id !== EARLY_PACK) return pack;
+    const here = new Set(pack.items.map((item) => item.id));
+    return { ...pack, items: [...pack.items, ...more.filter((item) => !here.has(item.id))] };
+  });
+  async function showMore(from: number) {
+    setLoading(true);
+    const next = await getMoreEarly({ data: { from } }).catch(() => null);
+    if (next) setMore((now) => [...now, ...next]);
+    else showActionToast("That didn’t load. Please try again.");
+    setLoading(false);
+  }
+  // A link can lead to a design that isn't among the ones sent along.
+  const [linked, setLinked] = useState<{ item: ProPeek; pack: string } | null>(null);
+  const all = packs.flatMap((pack) => pack.items.map((item) => ({ item, pack: pack.title })));
+  const shown = design ? all.find((entry) => entry.item.id === design) : undefined;
+  const missing = design && !shown ? design : null;
+  useEffect(() => {
+    if (!missing) return;
+    let gone = false;
+    void getProDesign({ data: { id: missing } })
+      .then((found) => !gone && setLinked(found))
+      .catch(() => undefined);
+    return () => {
+      gone = true;
+    };
+  }, [missing]);
+  const opened = shown ?? (linked && linked.item.id === design ? linked : undefined);
   const open = onDesign;
   const pictureOf = (item: ProPeek) => (item.id === page.free.id ? freePicture(page.free, "card") : me?.pictures[item.id]);
   const join = <JoinButtons page={page} me={me} waiting={waiting} onJoin={onJoin} />;
@@ -68,12 +96,12 @@ export function ProView({
 
         <FreeDesign item={page.free} />
 
-        {page.packs.map((pack) => (
+        {packs.map((pack) => (
           <section key={pack.id} className="mt-14" aria-labelledby={`pack-${pack.id}`}>
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
               <h2 id={`pack-${pack.id}`} className="font-display text-3xl text-fg">{pack.title}</h2>
               <p className="text-sm text-muted">
-                {pack.items.length} {pack.items.length === 1 ? "design" : "designs"}
+                {pack.total} {pack.total === 1 ? "design" : "designs"}
               </p>
             </div>
             {pack.about ? <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted">{pack.about}</p> : null}
@@ -99,6 +127,11 @@ export function ProView({
                 );
               })}
             </div>
+            {pack.items.length < pack.total ? (
+              <button type="button" disabled={loading} onClick={() => void showMore(pack.items.length)} className={cn(SECONDARY, "mt-5 w-full sm:w-fit")}>
+                {loading ? "Loading…" : `Show more (${pack.total - pack.items.length})`}
+              </button>
+            ) : null}
           </section>
         ))}
 

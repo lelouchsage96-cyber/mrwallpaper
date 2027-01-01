@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { EARLY_PACK, emptyEarlyPack, EMPTY_CATALOG, proPageData, weeklyItem, type ProCatalog, type ProItem } from "./catalog.ts";
+import { EARLY_PACK, earlyPages, EMPTY_CATALOG, moreEarly, onePeek, proPageData, proTeasers, weeklyItem, type ProCatalog, type ProItem } from "./catalog.ts";
 import { MemoryBucket } from "./fake-patreon.testkit.ts";
-import { dueToOpen, returnToGallery, settleGallery, type Gallery } from "./gallery.ts";
+import { addEarly, dueForMove, dueToOpen, noteOpened, returnToGallery, settleGallery, type Gallery } from "./gallery.ts";
 import { ProStore } from "./store.ts";
 
 const FILES = ["originals/a.png", "previews/a.jpg", "thumbs/a.jpg"];
@@ -86,40 +86,94 @@ test("a move that broke off half way finishes on the next try", async () => {
   assert.ok(hidden.has("w1"));
 });
 
-test("early access opens by itself on its day, and not before", async () => {
-  const { open, store, hidden, gallery, save, item } = await setUp(["w1", "w2"]);
-  const DAY = 24 * 60 * 60_000;
-  const now = Date.parse("2027-01-06T12:00:00Z");
-  const catalog = await save({ open: true });
-  const [one, two] = catalog.packs[0]!.items;
-  const early = { ...emptyEarlyPack(), items: [{ ...one!, opensAt: now + 3 * DAY }] };
-  const moved = await settleGallery(store, open, gallery, await store.changeCatalog(() => ({ ...catalog, packs: [{ ...catalog.packs[0]!, items: [two!] }, early] })));
-  assert.ok(!open.files.has("originals/w1.png"), "no public file before its day");
+const HOUR = 60 * 60_000;
+const DAY = 24 * HOUR;
+const now = Date.parse("2027-01-06T12:20:00Z");
 
-  assert.equal(weeklyItem(moved, now)!.id, two!.id, "never the week's free one");
-  const page = proPageData(moved, now)!;
-  assert.equal(page.packs[0]!.id, EARLY_PACK);
-  assert.equal(page.packs[0]!.items[0]!.opensAt, now + 3 * DAY);
+function upload(name: string, at = now) {
+  return {
+    id: `early${name}`, title: name, named: true, width: 1440, height: 2560, bytes: 5, mime: "image/png", blur: "", marked: `https://cdn.example/pro/${name}.jpg`, addedAt: at,
+    page: { about: "A line.", alt: name, seoTitle: "", keyword: "", device: "phone", category: { id: "c", name: "Dark", slug: "dark" } },
+    from: { wallpaperId: name, path: `/wallpaper/${name}`, files: [`originals/${name}.png`, `previews/${name}.jpg`, `thumbs/${name}.jpg`], moved: false },
+  };
+}
 
-  assert.deepEqual(dueToOpen(moved, now + 3 * DAY - 1), []);
-  const due = dueToOpen(moved, now + 3 * DAY);
-  assert.deepEqual(due.map(({ id }) => id), [item.id]);
-  await returnToGallery(store, open, gallery, due);
-  assert.ok(open.files.has("originals/w1.png"));
-  assert.ok(!hidden.has("w1") && hidden.has("w2"));
-  assert.deepEqual(dueToOpen(await store.catalog(), now + 30 * DAY), []);
+test("while Pro is closed, or has nothing to show, a new upload belongs to everyone", async () => {
+  const { store, save } = await setUp();
+  await save({ open: false });
+  assert.equal(await addEarly(store, upload("n1"), now), null);
+  await save({ open: true }, false);
+  assert.equal(await addEarly(store, upload("n1"), now), null);
+  assert.equal((await store.catalog()).packs.some((pack) => pack.id === EARLY_PACK), false);
 });
 
-test("an early one whose file can't be put back keeps its place and is tried again", async () => {
-  const { open, closed, store, hidden, gallery, save } = await setUp();
-  const catalog = await settleGallery(store, open, gallery, await save({ open: true }));
-  const early = { ...catalog.packs[0]!.items[0]!, opensAt: 1 };
-  await store.changeCatalog((now) => ({ ...now, packs: [{ ...now.packs[0]!, items: [early] }] }));
-  const kept = closed.files.get("pro/gallery/w1/0")!;
-  closed.files.delete("pro/gallery/w1/0");
-  assert.deepEqual(await returnToGallery(store, open, gallery, [early]), []);
-  assert.ok(hidden.has("w1"));
-  closed.files.set("pro/gallery/w1/0", kept);
-  assert.equal((await returnToGallery(store, open, gallery, dueToOpen(await store.catalog(), 2))).length, 1);
-  assert.ok(!hidden.has("w1"));
+test("while it is open, members have it first, and it opens by itself on its day", async () => {
+  const { open, store, hidden, gallery, save } = await setUp();
+  await save({ open: true });
+  hidden.add("n1");
+  const files = new Set(open.files.keys());
+  const catalog = (await addEarly(store, upload("n1"), now))!;
+  const opensAt = Date.parse("2027-01-09T13:00:00Z"); // on the hour, never short of three days
+  const item = catalog.packs.find((pack) => pack.id === EARLY_PACK)!.items[0]!;
+  assert.equal(item.opensAt, opensAt);
+  await addEarly(store, upload("n1"), now + HOUR);
+  assert.equal((await store.catalog()).packs.find((pack) => pack.id === EARLY_PACK)!.items.length, 1, "sent twice, added once");
+
+  assert.ok(!dueForMove(catalog).some(({ id }) => id === item.id), "its files stay where they are");
+  assert.notEqual(weeklyItem(catalog, now)!.id, item.id, "never the week's free one");
+  assert.equal(proPageData(catalog, now)!.packs[0]!.id, EARLY_PACK);
+  assert.equal(earlyPages(catalog)[0]!.path, "/wallpaper/n1");
+
+  assert.deepEqual(dueToOpen(catalog, opensAt - 1), []);
+  const due = dueToOpen(catalog, opensAt);
+  assert.deepEqual(due.map(({ id }) => id), [item.id]);
+  await noteOpened(store, due, opensAt);
+  await returnToGallery(store, open, gallery, due);
+  assert.ok(!hidden.has("n1"));
+  const after = await store.catalog();
+  assert.deepEqual(dueToOpen(after, opensAt + 30 * DAY), []);
+  assert.deepEqual(new Set(open.files.keys()), files, "nothing was copied or deleted");
+  // Its page stays until every copy of the gallery has it.
+  assert.equal(earlyPages(after)[0]!.opening, true);
+});
+
+test("closing Pro, or switching its only pack off, opens every early one", async () => {
+  const { store, save } = await setUp();
+  await save({ open: true });
+  await addEarly(store, upload("n1"), now);
+  const catalog = (await addEarly(store, upload("n2"), now + 1))!;
+  assert.equal(dueToOpen(catalog, now).length, 0);
+  assert.equal(dueToOpen({ ...catalog, open: false }, now).length, 2);
+  assert.equal(dueToOpen({ ...catalog, packs: catalog.packs.map((pack) => (pack.id === "one" ? { ...pack, published: false } : pack)) }, now).length, 2);
+  assert.deepEqual(earlyPages({ ...catalog, open: false }), []);
+});
+
+test("the small marked picture of an opened one goes a few hours later", async () => {
+  const { store, save } = await setUp();
+  await save({ open: true });
+  const one = { ...upload("n1"), opensAt: now };
+  const two = { ...upload("n2"), opensAt: now + 3 * HOUR };
+  assert.deepEqual((await noteOpened(store, [one], now)).spent, []);
+  const { catalog, spent } = await noteOpened(store, [two], now + 3 * HOUR);
+  assert.deepEqual(spent.map(({ id }) => id), ["earlyn1"]);
+  assert.deepEqual(catalog.opened!.map(({ id }) => id), ["earlyn2"]);
+});
+
+test("a bulk upload saves four at a time and loses none", async () => {
+  const { store, save } = await setUp();
+  await save({ open: true });
+  for (let at = 0; at < 24; at += 4) {
+    const added = await Promise.all([0, 1, 2, 3].map((lane) => addEarly(store, upload(`b${at + lane}`, now + at + lane), now)));
+    assert.ok(added.every(Boolean));
+  }
+  const catalog = await store.catalog();
+  assert.equal(catalog.packs.find((pack) => pack.id === EARLY_PACK)!.items.length, 24);
+
+  const page = proPageData(catalog, now)!.packs[0]!;
+  assert.deepEqual([page.items.length, page.total, page.items[0]!.title], [10, 24, "b23"]);
+  assert.equal(moreEarly(catalog, 10).length, 14);
+  assert.equal(onePeek(catalog, "earlyb0")!.pack, "Early access");
+  // Three tiles in the gallery at most, and the packs keep their share of them.
+  const { locked } = proTeasers({ ...catalog, packs: catalog.packs.map((pack) => (pack.id === "one" ? { ...pack, items: ["p1", "p2"].map((id) => ({ ...pack.items[0]!, id })) } : pack)) }, now)!;
+  assert.deepEqual(locked.map(({ id }) => id.startsWith("early")), [true, false, true]);
 });

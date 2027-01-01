@@ -175,6 +175,12 @@ export async function streamStudioOriginal(opts: {
  * Names come from `itemId` alone, so a repeated publish writes the same files.
  * Returns null when the files must go through `persistPlateMedia` instead.
  */
+/** Where `storeItemFiles` puts the two small pictures of an item. */
+export function itemPictureKeys(itemId: string): { previewKey: string; thumbKey: string } {
+  const stamp = itemId.slice(-8);
+  return { previewKey: `previews/${itemId}-${stamp}.jpg`, thumbKey: `thumbs/${itemId}-${stamp}.jpg` };
+}
+
 export async function storeItemFiles(opts: {
   itemId: string;
   originalKey: string;
@@ -183,8 +189,7 @@ export async function storeItemFiles(opts: {
 }): Promise<(StoredPlate & { originalKey: string; previewKey: string; thumbKey: string }) | null> {
   if (!opts.originalKey.startsWith("originals/inbox/") || !(await r2Configured())) return null;
   const stamp = opts.itemId.slice(-8);
-  const previewKey = `previews/${opts.itemId}-${stamp}.jpg`;
-  const thumbKey = `thumbs/${opts.itemId}-${stamp}.jpg`;
+  const { previewKey, thumbKey } = itemPictureKeys(opts.itemId);
   const bucket = await mediaBucket();
   const put = async (key: string, bytes: Uint8Array) => {
     if (bucket) await bucket.put(key, bytes, { httpMetadata: { contentType: "image/jpeg" } });

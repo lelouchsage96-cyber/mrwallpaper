@@ -10,6 +10,7 @@ import { CompleteTheLook } from "@/components/complete-the-look";
 import { DevicePreview, type PreviewMode } from "@/components/device-preview";
 import { MakerPromoCard } from "@/components/maker-promo";
 import { makerModeFor } from "@/lib/wallpaper-maker";
+import { EarlyWallpaper, earlyHead } from "@/components/early-wallpaper";
 import { DownloadSheet } from "@/components/download-sheet";
 import { DownloadSizeList, DownloadSizePicker } from "@/components/download-sizes";
 import { useHolidayLook } from "@/components/holiday";
@@ -57,6 +58,7 @@ export const Route = createFileRoute("/wallpaper/$id")({
       throw redirect({ href: alias.to_path, statusCode: alias.status || 301 });
     }
     const data = await getWallpaper({ data: { id: requestedId } });
+    if (data.status === "early") return data;
     if (data.status === "gone") {
       // Google treats 404 and 410 alike. A thrown Response cannot be sent to
       // the browser with the page, so visitors got an error page instead.
@@ -78,6 +80,8 @@ export const Route = createFileRoute("/wallpaper/$id")({
   headers: () => publicDocumentHeaders(),
   staleTime: 30_000,
   head: ({ loaderData }) => {
+    const early = loaderData && "early" in loaderData ? loaderData.early : null;
+    if (early) return earlyHead(early);
     const w = loaderData?.wallpaper;
     if (!w) return pageHead({ title: brand.name, description: brand.positioning, path: "/", noindex: true });
     const meta = wallpaperMeta({
@@ -114,8 +118,13 @@ export const Route = createFileRoute("/wallpaper/$id")({
       ],
     });
   },
-  component: DetailsPage,
+  component: WallpaperPage,
 });
+
+function WallpaperPage() {
+  const data = Route.useLoaderData();
+  return "early" in data ? <EarlyWallpaper page={data.early} related={data.related} /> : <DetailsPage />;
+}
 
 type DetailPayload = {
   wallpaper: WallpaperDetail | null;

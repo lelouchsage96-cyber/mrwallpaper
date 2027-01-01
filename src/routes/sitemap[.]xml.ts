@@ -4,6 +4,8 @@ import { absUrl, bannerCategoryPath, bannerPath, categoryPath, pfpCategoryPath, 
 import { browsePath } from "@/lib/browse-names";
 import { MIN_INDEXABLE_CATEGORY_SIZE } from "@/lib/seo-discovery";
 import { getBannerSitemapData, getBrowseIndex, getPfpSitemapData, getSitemapData } from "@/lib/server/api";
+import { earlyPages } from "@/lib/pro/catalog";
+import { visitorCatalog } from "@/lib/server/pro.server";
 import { SITEMAP_DEVICE_HUB_PATHS, SITEMAP_STATIC_PATHS } from "@/lib/seo-discovery";
 
 function esc(value: string) {
@@ -32,11 +34,12 @@ export const Route = createFileRoute("/sitemap.xml")({
   server: {
     handlers: {
       GET: async () => {
-        const [data, pfpData, bannerRaw, browse] = await Promise.all([
+        const [data, pfpData, bannerRaw, browse, pro] = await Promise.all([
           getSitemapData(),
           getPfpSitemapData().catch(() => ({ pfps: [], categories: [] })),
           getBannerSitemapData().catch(() => ({ pfps: [], categories: [] })),
           getBrowseIndex().catch(() => null),
+          visitorCatalog(),
         ]);
         // The banners section stays out of the sitemap (and noindex) until it
         // has enough banners to be worth a visit; see routes/banners.index.tsx.
@@ -91,6 +94,11 @@ export const Route = createFileRoute("/sitemap.xml")({
               `${safeLastmod(w.updated)}<changefreq>weekly</changefreq><priority>0.8</priority>${image}`,
             );
           }),
+          // Members have these first, and Google can read their pages meanwhile.
+          // Without the picture: the small marked one is gone once they open.
+          ...earlyPages(pro).map((page) =>
+            add(page.path, `${safeLastmod(new Date(page.addedAt).toISOString())}<changefreq>daily</changefreq><priority>0.8</priority>`),
+          ),
           ...pfpData.pfps.map((pfp) => {
             const image = pfp.image
               ? `<image:image><image:loc>${esc(absUrl(pfp.image))}</image:loc></image:image>`

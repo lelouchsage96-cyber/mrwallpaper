@@ -10,8 +10,9 @@ import {
   Upload,
 } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { addEarly, AudienceChoice, type Audience } from "@/components/ops/pro-switch";
+import { askForEarly, EarlySwitch } from "@/components/ops/pro-switch";
 import { Button } from "@/components/ui/button";
+import { knownName } from "@/lib/pro/known-names";
 import { getProPicks, type ProPicks } from "@/lib/server/pro";
 import { Input } from "@/components/ui/input";
 import { getBearerToken } from "@/lib/auth/client";
@@ -79,6 +80,8 @@ type BatchItem = {
   originalKey: string | null;
   /** Failed on the way, so trying again as it is can work. */
   retryable: boolean;
+  /** Early access, where the admin changed it. Otherwise the setting in Admin, Pro decides. */
+  early: boolean | null;
 };
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -141,9 +144,7 @@ function OpsBulkUploadPage() {
   }, [working]);
 
   const [picks, setPicks] = useState<ProPicks | null>(null);
-  const [audience, setAudience] = useState<Audience>("everyone");
-  const audienceRef = useRef(audience);
-  audienceRef.current = audience;
+  const isEarly = (item: BatchItem) => item.contentType === "wallpaper" && (item.early ?? picks?.earlyAll ?? true);
   useEffect(() => {
     void getProPicks().then(setPicks, () => undefined);
   }, []);
@@ -197,6 +198,7 @@ function OpsBulkUploadPage() {
         sha256: null,
         originalKey: null,
         retryable: false,
+        early: null,
       }),
     );
     setItems((current) => [...current, ...added]);
@@ -407,8 +409,8 @@ function OpsBulkUploadPage() {
       );
       form.set("fileSha256", sha256);
       form.set("sourceSha256", sha256);
-      const early = audienceRef.current === "early" && item.contentType === "wallpaper";
-      if (early) form.set("early", "1");
+      // Always asked for: whether Pro is open at this moment is the server's to say.
+      if (isEarly(itemsRef.current.find((entry) => entry.id === id) ?? item)) await askForEarly(form, plate.previewBlob);
 
       // The server knows this upload by its original, so sending it twice adds it once.
       const result = await uploadOpsWallpaper({ data: form }).catch(async () => {
@@ -430,16 +432,10 @@ function OpsBulkUploadPage() {
         return false;
       }
 
-      if (early && !(await addEarly(plate.file, item.title, result.id).catch(() => false))) {
-        // Publishing again finds the saved wallpaper and only adds it for members.
-        updateItem(id, { status: "error", message: "Saved, but members can’t see it yet. Publish it again to finish.", retryable: true });
-        return false;
-      }
-
       updateItem(id, {
         status: "published",
         selected: false,
-        message: early ? "Members have it now" : "Published",
+        message: result.early ? "Members have it now" : "Published",
         slug: result.slug,
       });
       return true;
@@ -451,6 +447,8 @@ function OpsBulkUploadPage() {
 
   async function publishBatch(targets: BatchItem[]) {
     setWorking(true);
+    // Pro may have been opened or closed since this page was.
+    void getProPicks().then(setPicks, () => undefined);
     setMessage(`Checking ${targets.length} wallpaper${targets.length === 1 ? "" : "s"}…`);
     let cleared: BatchItem[];
     try {
@@ -559,6 +557,14 @@ function OpsBulkUploadPage() {
     }),
     [],
   );
+
+  const open = items.filter((item) => item.status !== "published" && item.contentType === "wallpaper");
+  const earlyCount = open.filter(isEarly).length;
+  const named = open.filter((item) => isEarly(item) && knownName(item.title, item.primaryKeyword, item.tags));
+  const setEarly = (which: BatchItem[], early: boolean) => {
+    const ids = new Set(which.map((item) => item.id));
+    setItems((current) => current.map((item) => (ids.has(item.id) ? { ...item, early } : item)));
+  };
 
   const selectedCount = items.filter((item) => item.selected).length;
   const publishedCount = items.filter((item) => item.status === "published").length;
@@ -674,9 +680,29 @@ function OpsBulkUploadPage() {
             </div>
 
             {picks ? (
-              <div className="mt-4 border-t border-border pt-4">
-                <AudienceChoice picks={picks} value={audience} onChange={setAudience} disabled={working} only={["everyone", "early"]} />
-                {audience === "early" ? <p className="mt-2 text-xs text-muted">For wallpapers. PFPs and banners still go to everyone.</p> : null}
+              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-border pt-4">
+                <div className="min-w-0 flex-1 basis-64">
+                  <p className="text-sm font-medium text-fg">Early access</p>
+                  <p className="mt-0.5 text-sm text-muted">
+                    {!picks.open
+                      ? "Pro is closed, so everything goes to everyone right away."
+                      : open.length === 0
+                        ? "For wallpapers. PFPs and banners go to everyone."
+                        : `${earlyCount} of ${open.length} ${open.length === 1 ? "wallpaper goes" : "wallpapers go"} to members first. Everyone gets them in ${picks.earlyDays} ${picks.earlyDays === 1 ? "day" : "days"}.`}
+                  </p>
+                </div>
+                {picks.open && open.length > 0 ? (
+                  <div className="flex flex-wrap gap-2">
+                    {named.length > 0 ? (
+                      <Button variant="secondary" disabled={working} onClick={() => setEarly(named, false)}>
+                        Turn off for {named.length} with a known name
+                      </Button>
+                    ) : null}
+                    <Button variant="secondary" disabled={working} onClick={() => setEarly(open, earlyCount === 0)}>
+                      {earlyCount === 0 ? "Turn on for all" : "Turn off for all"}
+                    </Button>
+                  </div>
+                ) : null}
               </div>
             ) : null}
 
@@ -745,6 +771,8 @@ function OpsBulkUploadPage() {
                 categories={categories}
                 working={working}
                 actions={actions}
+                early={picks?.open && item.contentType === "wallpaper" && item.status !== "published" ? isEarly(item) : null}
+                earlyDays={picks?.earlyDays ?? 3}
               />
             ))}
           </div>
@@ -772,12 +800,17 @@ const BatchCard = memo(function BatchCard({
   categories,
   working,
   actions,
+  early,
+  earlyDays,
 }: {
   item: BatchItem;
   index: number;
   categories: Category[];
   working: boolean;
   actions: CardActions;
+  /** Null where there is nothing to choose. */
+  early: boolean | null;
+  earlyDays: number;
 }) {
   const thumbBlob = item.encoded?.ok ? item.encoded.plate.thumbBlob : null;
   const [thumbUrl, setThumbUrl] = useState<string>();
@@ -886,6 +919,19 @@ const BatchCard = memo(function BatchCard({
               </button>
             </div>
           </div>
+
+          {early === null ? null : (
+            <div className="mt-3">
+              <EarlySwitch
+                on={early}
+                title={item.title}
+                words={[item.title, item.primaryKeyword, item.tags]}
+                earlyDays={earlyDays}
+                disabled={working}
+                onChange={(on) => actions.update(item.id, { early: on })}
+              />
+            </div>
+          )}
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <label className="text-sm text-muted sm:col-span-2">

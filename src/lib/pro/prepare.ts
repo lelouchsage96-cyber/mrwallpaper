@@ -66,6 +66,16 @@ export const markFrom = (address: string): Promise<Blob> => open(address, drawMa
 export const smallPicture = (address: string): Promise<string> =>
   open(address, async (picture) => (await drawJpeg(picture, Math.min(512, Math.max(picture.width, picture.height)), 0.8)).dataUrl);
 
+/** What everyone else may see of a new upload while members have it first. */
+export async function earlyPictures(preview: Blob): Promise<{ marked: Blob; blur: string }> {
+  const picture = await createImageBitmap(preview);
+  try {
+    return { marked: await drawMarked(picture), blur: blurred(picture, 20, "image/webp") };
+  } finally {
+    picture.close();
+  }
+}
+
 /** Sends a prepared design to a pack. With `wallpaperId` it is one from the free gallery that becomes Pro. */
 export async function addDesign(packId: string, design: PreparedDesign, wallpaperId?: string): Promise<boolean> {
   const form = new FormData();
@@ -87,7 +97,7 @@ export async function addDesign(packId: string, design: PreparedDesign, wallpape
  * The picture boiled down to about a dozen dots across and spread out again.
  * The detail is gone from the file, so no browser trick can bring it back.
  */
-export function blurred(picture: ImageBitmap): string {
+export function blurred(picture: ImageBitmap, across = 48, type = "image/jpeg"): string {
   const shape = picture.height / picture.width;
   const shrink = (source: CanvasImageSource, width: number): HTMLCanvasElement => {
     const canvas = document.createElement("canvas");
@@ -103,5 +113,7 @@ export function blurred(picture: ImageBitmap): string {
   // Down in steps, so every part of the picture counts.
   let small: CanvasImageSource = picture;
   for (const width of [640, 160, 40, 12]) small = shrink(small, width);
-  return shrink(small, 48).toDataURL("image/jpeg", 0.7);
+  const text = shrink(small, across).toDataURL(type, 0.7);
+  // A browser that can't write this kind answers with a PNG, which is bigger than a JPEG.
+  return text.startsWith(`data:${type}`) ? text : shrink(small, across).toDataURL("image/jpeg", 0.7);
 }

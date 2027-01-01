@@ -2,8 +2,8 @@ import { Sparkles } from "lucide-react";
 import { useState } from "react";
 import { OpensLine } from "@/components/pro-tile";
 import { Button } from "@/components/ui/button";
-import { EARLY_PACK } from "@/lib/pro/catalog";
-import { addDesign, prepareDesign, type PreparedDesign } from "@/lib/pro/prepare";
+import { knownName } from "@/lib/pro/known-names";
+import { addDesign, earlyPictures, prepareDesign, type PreparedDesign } from "@/lib/pro/prepare";
 import { getProCandidate, removeProItem, saveProPack, type ProPicks } from "@/lib/server/pro";
 import { cn } from "@/lib/utils";
 
@@ -46,7 +46,7 @@ export function PackChoice({ picks, value, onChange, disabled }: { picks: ProPic
   );
 }
 
-function ProToggle({ on, disabled, onClick, label }: { on: boolean; disabled?: boolean; onClick: () => void; label: string }) {
+function ProToggle({ on, disabled, onClick, label, children = "Pro" }: { on: boolean; disabled?: boolean; onClick: () => void; label: string; children?: string }) {
   return (
     <button
       type="button"
@@ -61,7 +61,7 @@ function ProToggle({ on, disabled, onClick, label }: { on: boolean; disabled?: b
       )}
     >
       <Sparkles className="size-4" aria-hidden="true" />
-      Pro
+      {children}
       <span className={cn("relative h-5 w-9 rounded-full transition-colors", on ? "bg-[#6d28d9]" : "bg-fg/25")} aria-hidden="true">
         <span className={cn("absolute left-0.5 top-0.5 size-4 rounded-full bg-white transition-transform", on && "translate-x-4")} />
       </span>
@@ -69,36 +69,59 @@ function ProToggle({ on, disabled, onClick, label }: { on: boolean; disabled?: b
   );
 }
 
-/** Members get a wallpaper that was just uploaded; everyone else gets it in a few days. */
-export async function addEarly(file: File, title: string, wallpaperId: string): Promise<boolean> {
-  const design = await prepareDesign(file);
-  return typeof design === "object" && addDesign(EARLY_PACK, { ...design, title: title.trim() || design.title }, wallpaperId);
+/** Asks for early access on an upload. The server gives it only while Pro is open; otherwise everyone gets it at once. */
+export async function askForEarly(form: FormData, preview: Blob): Promise<void> {
+  const { marked, blur } = await earlyPictures(preview);
+  form.set("early", "1");
+  form.set("marked", marked, "marked.jpg");
+  form.set("blur", blur);
+}
+
+const days = (count: number) => `${count} ${count === 1 ? "day" : "days"}`;
+
+/** Why a wallpaper may be better off free from the start. The choice stays with the admin. */
+export function NameHint({ words }: { words: string[] }) {
+  const name = knownName(...words);
+  return name ? (
+    <p className="text-xs leading-snug text-warn">Mentions “{name}”. Characters, brands and famous people are safer without early access.</p>
+  ) : null;
+}
+
+/** Early access for one picture of a batch. */
+export function EarlySwitch({ on, title, words, earlyDays, disabled, onChange }: { on: boolean; title: string; words: string[]; earlyDays: number; disabled?: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <ProToggle on={on} disabled={disabled} onClick={() => onChange(!on)} label={`${title || "This wallpaper"}: early access`}>
+        Early access
+      </ProToggle>
+      <div className="min-w-0 flex-1 basis-52">
+        {on ? <NameHint words={words} /> : null}
+        <p className="text-xs leading-snug text-muted">{on ? `Members now, everyone in ${days(earlyDays)}.` : "Everyone gets it right away."}</p>
+      </div>
+    </div>
+  );
 }
 
 export type Audience = "everyone" | "early" | "pro";
 
-/** Who gets a new upload. Everyone is the usual answer and the one it starts on. */
+/** Who gets a new upload. */
 export function AudienceChoice({
   picks,
   value,
   onChange,
   disabled,
-  only,
 }: {
   picks: ProPicks;
   value: Audience;
   onChange: (value: Audience) => void;
   disabled?: boolean;
-  /** Leaves Pro only out, where packs are filled another way. */
-  only?: readonly Audience[];
 }) {
-  const days = `${picks.earlyDays} ${picks.earlyDays === 1 ? "day" : "days"}`;
   const choices = [
     { value: "everyone", name: "Everyone", line: "Free in the gallery, like always." },
     {
       value: "early",
       name: "Early access",
-      line: picks.open ? `Members today, everyone else in ${days}.` : "Works once Pro is open.",
+      line: picks.open ? `Members now, everyone else in ${days(picks.earlyDays)}.` : "Works once Pro is open.",
     },
     { value: "pro", name: "Pro only", line: "Stays in a members’ pack." },
   ] as const;
@@ -106,9 +129,7 @@ export function AudienceChoice({
     <fieldset disabled={disabled} className="min-w-0">
       <legend className="text-sm text-muted">Who gets it?</legend>
       <div className="mt-2 grid gap-2 sm:auto-cols-fr sm:grid-flow-col">
-        {choices
-          .filter((choice) => only?.includes(choice.value) ?? true)
-          .map((choice) => {
+        {choices.map((choice) => {
             const closed = choice.value === "early" && !picks.open;
             return (
               <label

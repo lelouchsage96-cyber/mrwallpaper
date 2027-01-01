@@ -7,7 +7,10 @@ import {
   EARLY_DAYS,
   EARLY_PACK,
   findItem,
+  isShowing,
   ITEM_ID,
+  moreEarly,
+  onePeek,
   proPageData,
   proTeasers,
   safeJoinUrl,
@@ -16,6 +19,7 @@ import {
   type ProCatalog,
   type ProPack,
   type ProPageData,
+  type ProPeek,
   type ProTeasers,
 } from "@/lib/pro/catalog";
 import { PRIVATE_DOCUMENT_CACHE } from "@/lib/cache-headers";
@@ -50,6 +54,22 @@ export const getProPage = createServerFn({ method: "GET" }).handler(async (): Pr
   const { visitorCatalog } = await server();
   return proPageData(await visitorCatalog(), Date.now());
 });
+
+/** More early wallpapers for the Pro page, a few rows at a time. */
+export const getMoreEarly = createServerFn({ method: "GET" })
+  .validator(z.object({ from: z.number().int().min(0).max(10_000) }))
+  .handler(async ({ data }): Promise<ProPeek[]> => {
+    const { visitorCatalog } = await server();
+    return moreEarly(await visitorCatalog(), data.from);
+  });
+
+/** A design that a link leads to, when the page didn't come with it. */
+export const getProDesign = createServerFn({ method: "GET" })
+  .validator(z.object({ id: itemId }))
+  .handler(async ({ data }): Promise<{ item: ProPeek; pack: string } | null> => {
+    const { visitorCatalog } = await server();
+    return onePeek(await visitorCatalog(), data.id);
+  });
 
 export type MyPro = {
   signedIn: boolean;
@@ -243,6 +263,7 @@ export const saveProSettings = createServerFn({ method: "POST" })
       joinUrl: z.string().max(300).optional(),
       price: z.string().trim().min(2).max(40).optional(),
       earlyDays: z.number().int().min(1).max(30).optional(),
+      earlyAll: z.boolean().optional(),
       proTierIds: z.array(z.string().max(40)).max(20).optional(),
     }),
   )
@@ -256,6 +277,7 @@ export const saveProSettings = createServerFn({ method: "POST" })
       ...(data.joinUrl === undefined ? {} : { joinUrl: safeJoinUrl(data.joinUrl) }),
       ...(data.price === undefined ? {} : { price: data.price }),
       ...(data.earlyDays === undefined ? {} : { earlyDays: data.earlyDays }),
+      ...(data.earlyAll === undefined ? {} : { earlyAll: data.earlyAll }),
       ...(data.proTierIds === undefined
         ? {}
         : { proTierIds: data.proTierIds.filter((id) => catalog.tiers.some((tier) => tier.id === id)) }),
@@ -348,8 +370,11 @@ export const removeProItem = createServerFn({ method: "POST" })
 
 /** Which wallpapers are Pro and the packs to choose from, for the switch in the wallpaper list. */
 export type ProPicks = {
+  /** Visitors have the Pro page now, so members can have something first. */
   open: boolean;
   earlyDays: number;
+  /** New uploads start as early access. */
+  earlyAll: boolean;
   packs: Array<{ id: string; title: string; published: boolean }>;
   /** By wallpaper id. */
   picked: Record<string, { itemId: string; pack: string; moved: boolean; opensAt: number | null }>;
@@ -360,8 +385,9 @@ export const getProPicks = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<ProPicks> => {
     const catalog = await (await adminStore(context.userId)).catalog();
     return {
-      open: catalog.open,
+      open: isShowing(catalog),
       earlyDays: catalog.earlyDays ?? EARLY_DAYS,
+      earlyAll: catalog.earlyAll ?? true,
       packs: catalog.packs
         .filter((pack) => pack.id !== EARLY_PACK)
         .sort((a, b) => b.createdAt - a.createdAt)

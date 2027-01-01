@@ -1,4 +1,4 @@
-import { publishedPacks, type ProCatalog, type ProItem, type ProOrigin } from "./catalog.ts";
+import { EARLY_PACK, earlyUntil, emptyEarlyPack, isShowing, publishedPacks, type ProCatalog, type ProItem, type ProOrigin } from "./catalog.ts";
 import type { ProBucket, ProStore } from "./store.ts";
 
 /**
@@ -9,8 +9,8 @@ import type { ProBucket, ProStore } from "./store.ts";
  * public files are locked away, the gallery drops it, and its old page leads to
  * the design on the Pro page. Everything needed to undo that is kept.
  *
- * Early access is the same move with a way back: on its day the wallpaper goes
- * to the gallery by itself.
+ * Early access is the other way round: a new upload is saved whole but left out
+ * of the gallery, and on its day the gallery takes it in. No file is moved for it.
  */
 
 type FromGallery = ProItem & { from: ProOrigin };
@@ -50,7 +50,7 @@ export function dueForMove(catalog: ProCatalog): FromGallery[] {
   return publishedPacks(catalog)
     .flatMap((pack) => pack.items)
     .filter(fromGallery)
-    .filter((item) => !item.from.moved);
+    .filter((item) => !item.from.moved && item.opensAt === undefined);
 }
 
 /** Finishes the move of every pick that is due. Safe to run again after a failure. */
@@ -78,9 +78,43 @@ export async function settleGallery(store: ProStore, open: ProBucket, gallery: G
   }));
 }
 
-/** Early ones whose day has come. */
+/** Early ones whose day has come. All of them once Pro is closed, since nothing may stay locked behind a page that is gone. */
 export function dueToOpen(catalog: ProCatalog, now: number): ProItem[] {
-  return catalog.packs.flatMap((pack) => pack.items).filter((item) => item.opensAt !== undefined && item.opensAt <= now);
+  const closed = !isShowing(catalog);
+  return catalog.packs.flatMap((pack) => pack.items).filter((item) => item.opensAt !== undefined && (closed || item.opensAt <= now));
+}
+
+/**
+ * Gives a new upload to members first. Null when Pro is closed by now, and then
+ * it belongs to everyone. Sending the same one twice adds it once.
+ */
+export async function addEarly(store: ProStore, item: ProItem & { from: ProOrigin }, now: number): Promise<ProCatalog | null> {
+  let added = false;
+  const next = await store.changeCatalog((catalog) => {
+    added = isShowing(catalog);
+    if (!added || catalog.packs.some((pack) => pack.items.some((entry) => entry.from?.wallpaperId === item.from.wallpaperId))) return catalog;
+    const pack = catalog.packs.find((entry) => entry.id === EARLY_PACK) ?? emptyEarlyPack();
+    return {
+      ...catalog,
+      packs: [...catalog.packs.filter((entry) => entry !== pack), { ...pack, items: [...pack.items, { ...item, opensAt: earlyUntil(catalog, now) }] }],
+    };
+  });
+  return added ? next : null;
+}
+
+/** How long a page that just opened can lean on its early one. */
+const LEAN = 2 * 60 * 60_000;
+
+/** Takes opened ones off the early list, and returns those whose small marked picture nobody needs any more. */
+export async function noteOpened(store: ProStore, items: ProItem[], now: number): Promise<{ catalog: ProCatalog; spent: ProItem[] }> {
+  let spent: ProItem[] = [];
+  const ids = new Set(items.map((item) => item.id));
+  const catalog = await store.changeCatalog((current) => {
+    const before = (current.opened ?? []).filter((item) => !ids.has(item.id));
+    spent = before.filter((item) => now - item.openedAt > LEAN);
+    return { ...current, opened: [...before.filter((item) => now - item.openedAt <= LEAN), ...items.map((item) => ({ ...item, openedAt: now }))] };
+  });
+  return { catalog, spent };
 }
 
 /**
@@ -97,11 +131,11 @@ export async function returnToGallery(store: ProStore, open: ProBucket, gallery:
     }
     return true;
   });
-  // One that never left the gallery only comes off the list. An early one was never in it.
+  // One that never left the gallery only comes off the list. An early one isn't in it yet.
   const hidden = back.filter((item) => item.from.moved || item.opensAt !== undefined);
   if (hidden.length > 0) await gallery.show(hidden);
   if (back.length > 0) await dropItems(store, back.map((item) => item.id));
-  const copies = back.flatMap(({ from }) => from.files.map((_, index) => shelfKey(from.wallpaperId, index)));
+  const copies = back.filter((item) => item.opensAt === undefined).flatMap(({ from }) => from.files.map((_, index) => shelfKey(from.wallpaperId, index)));
   if (copies.length > 0) await shelf.delete(copies);
   return back;
 }

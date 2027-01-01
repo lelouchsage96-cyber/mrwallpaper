@@ -23,6 +23,8 @@ export type ProItem = {
   from?: ProOrigin;
   /** Early access: on this day it goes to the free gallery by itself. */
   opensAt?: number;
+  /** Early access: what its own page says until then. */
+  page?: { about: string; alt: string; seoTitle: string; keyword: string; device: string; category: { id: string; name: string; slug: string } };
 };
 
 export type ProOrigin = {
@@ -31,7 +33,11 @@ export type ProOrigin = {
   path: string;
   /** Its files in the public bucket. */
   files: string[];
-  /** False until Pro is open and the pack is on: it stays free in the gallery till then. */
+  /**
+   * False until Pro is open and the pack is on: it stays free in the gallery till then.
+   * Always false for early access, whose files wait in the public bucket under
+   * addresses nobody is given, so that opening it copies nothing.
+   */
   moved: boolean;
 };
 
@@ -64,11 +70,18 @@ export type ProCatalog = {
   packs: ProPack[];
   /** How many days members have a new early access wallpaper to themselves. */
   earlyDays?: number;
+  /** Every new upload starts as early access. On unless the admin says otherwise. */
+  earlyAll?: boolean;
+  /** Early ones that just opened. Their pages lean on this until every copy of the gallery has them. */
+  opened?: Array<ProItem & { openedAt: number }>;
 };
 
 /** The one pack the site keeps itself: wallpapers that open to everyone in a few days. */
 export const EARLY_PACK = "early";
 export const EARLY_DAYS = 3;
+/** Early designs on the Pro page before "Show more". With a few hundred uploads a week there are well over a hundred. */
+export const EARLY_SHOWN = 10;
+export const EARLY_MORE = 30;
 
 export function emptyEarlyPack(): ProPack {
   return {
@@ -115,6 +128,22 @@ export function publishedPacks(catalog: ProCatalog): ProPack[] {
     .filter((pack) => pack.published && pack.items.length > 0)
     // Early access leads: it is the part that changes every few days.
     .sort((a, b) => Number(b.id === EARLY_PACK) - Number(a.id === EARLY_PACK) || b.createdAt - a.createdAt);
+}
+
+/** True while visitors have a Pro page: it is open and there is something in it. */
+export function isShowing(catalog: ProCatalog): boolean {
+  return catalog.open && publishedPacks(catalog).some((pack) => pack.items.some((item) => item.opensAt === undefined));
+}
+
+/** When a wallpaper uploaded now opens to everyone. On the hour, so a batch opens in one go and wakes the database once. */
+export function earlyUntil(catalog: ProCatalog, now: number): number {
+  const hour = 60 * 60_000;
+  return Math.ceil((now + (catalog.earlyDays ?? EARLY_DAYS) * DAY) / hour) * hour;
+}
+
+/** The newest first. */
+export function earlyItems(catalog: ProCatalog): ProItem[] {
+  return [...(catalog.packs.find((pack) => pack.id === EARLY_PACK)?.items ?? [])].sort((a, b) => b.addedAt - a.addedAt);
 }
 
 export function findItem(catalog: ProCatalog, id: string): { pack: ProPack; item: ProItem } | null {
@@ -177,10 +206,17 @@ export function proTeasers(catalog: ProCatalog | null, now: number, limit = 3): 
   if (!catalog?.open) return null;
   const free = freeDesign(catalog, now);
   if (!free) return null;
-  const locked = publishedPacks(catalog)
+  // Tall ones only: the gallery's tiles are phone shaped.
+  const fits = (item: ProItem) => item.id !== free.id && item.height > item.width;
+  const early = earlyItems(catalog).filter(fits);
+  const packs = publishedPacks(catalog)
+    .filter((pack) => pack.id !== EARLY_PACK)
     .flatMap((pack) => pack.items)
-    // Tall ones only: the gallery's tiles are phone shaped.
-    .filter((item) => item.id !== free.id && item.height > item.width)
+    .filter(fits);
+  // In turns, so a day of uploads doesn't push the packs out of sight.
+  const locked = Array.from({ length: limit }, (_, index) => [early[index], packs[index]])
+    .flat()
+    .filter((item) => item !== undefined)
     .slice(0, limit)
     .map(peek);
   return { free, locked };
@@ -191,7 +227,8 @@ export type ProPageData = {
   joinUrl: string;
   free: ProFree;
   earlyDays: number;
-  packs: Array<{ id: string; title: string; about: string; items: ProPeek[] }>;
+  /** `total` counts the designs beyond the ones sent along. */
+  packs: Array<{ id: string; title: string; about: string; items: ProPeek[]; total: number }>;
 };
 
 export function proPageData(catalog: ProCatalog | null, now: number): ProPageData | null {
@@ -207,9 +244,47 @@ export function proPageData(catalog: ProCatalog | null, now: number): ProPageDat
       id: pack.id,
       title: pack.title,
       about: pack.about,
-      items: pack.items.map(peek),
+      items: (pack.id === EARLY_PACK ? earlyItems(catalog).slice(0, EARLY_SHOWN) : pack.items).map(peek),
+      total: pack.items.length,
     })),
   };
+}
+
+/** The next early ones after those a page already shows. */
+export function moreEarly(catalog: ProCatalog | null, from: number): ProPeek[] {
+  return catalog?.open ? earlyItems(catalog).slice(from, from + EARLY_MORE).map(peek) : [];
+}
+
+/** One design for a link that leads straight to it. */
+export function onePeek(catalog: ProCatalog | null, id: string): { item: ProPeek; pack: string } | null {
+  const found = catalog?.open ? findItem(catalog, id) : null;
+  return found?.pack.published ? { item: peek(found.item), pack: found.pack.title } : null;
+}
+
+/** A wallpaper's own page while only members have it: what Google and a shared link find. */
+export type EarlyPage = ProPeek & {
+  path: string;
+  about: string;
+  alt: string;
+  seoTitle: string;
+  keyword: string;
+  device: string;
+  category: { id: string; name: string; slug: string };
+  price: string;
+  addedAt: number;
+  /** Everyone has it by now, and the gallery will show it any moment. */
+  opening: boolean;
+};
+
+/** Early wallpapers that have a page. Just opened ones count, so no page is ever missing in between. */
+export function earlyPages(catalog: ProCatalog | null): EarlyPage[] {
+  if (!catalog) return [];
+  const waiting = isShowing(catalog) ? earlyItems(catalog) : [];
+  return [...waiting, ...(catalog.opened ?? [])].flatMap((item) =>
+    item.page && item.from && item.opensAt !== undefined
+      ? [{ ...peek(item), ...item.page, path: item.from.path, price: catalog.price, addedAt: item.addedAt, opening: "openedAt" in item }]
+      : [],
+  );
 }
 
 /** Only ever an https address on patreon.com, whatever was stored. */

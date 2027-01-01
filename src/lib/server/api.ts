@@ -1,3 +1,4 @@
+import { earlyPages, type EarlyPage } from "@/lib/pro/catalog";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getSql } from "@/lib/db";
@@ -696,6 +697,12 @@ export const getCategoryPage = createServerFn({ method: "GET" })
 
   });
 
+/** From the packs' own file, which each instance holds in memory. Never from the database. */
+async function earlyPageOf(path: string): Promise<EarlyPage | null> {
+  const { visitorCatalog } = await import("./pro.server");
+  return earlyPages(await visitorCatalog()).find((page) => page.path === path) ?? null;
+}
+
 export const getWallpaper = createServerFn({ method: "GET" })
   .middleware([optionalAuthMiddleware])
   .validator(z.object({ id: z.string() }))
@@ -764,8 +771,20 @@ export const getWallpaper = createServerFn({ method: "GET" })
       canonicalSlug: canonical,
     };
     };
-    return context.userId ? run() : cachedPublicRead(`wallpaper:${data.id}`, PUBLIC_READ_TTL_MS, run);
-
+    const key = `wallpaper:${data.id}`;
+    const [found, early] = await Promise.all([
+      context.userId ? run() : cachedPublicRead(key, PUBLIC_READ_TTL_MS, run),
+      earlyPageOf(`/wallpaper/${data.id}`),
+    ]);
+    if (found.wallpaper || !early) return found;
+    // Members have this one first. It opens soon, so "not found" isn't remembered.
+    publicReadCache.delete(key);
+    const related = await settle(
+      "detail:early",
+      fetchCardList(context.userId, { order: "trending", limit: 12, categoryId: early.category.id, device: early.device === "tablet" ? "tablet" : "phone" }),
+      [] as WallpaperCard[],
+    );
+    return { wallpaper: null, related, status: "early" as const, early };
   });
 
 type PfpSort = "trending" | "latest" | "downloads" | "favorites";

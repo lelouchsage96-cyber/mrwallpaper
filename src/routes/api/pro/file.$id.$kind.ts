@@ -3,6 +3,7 @@ import { downloadName, findItem, ITEM_ID, weeklyItem } from "@/lib/pro/catalog";
 import { fileSignatureOk } from "@/lib/pro/secrets";
 import { FILE_KINDS, type FileKind } from "@/lib/pro/store";
 import { proStore, siteSecret, visitorCatalog } from "@/lib/server/pro.server";
+import { earlyFile } from "@/lib/server/pro-gallery.server";
 
 const missing = () => new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
 
@@ -24,7 +25,8 @@ export const Route = createFileRoute("/api/pro/file/$id/$kind")({
           const query = new URL(request.url).searchParams;
           const free = catalog.open && weeklyItem(catalog, Date.now())?.id === params.id;
           if (!free && !fileSignatureOk(siteSecret(), `${params.id}/${kind}`, query, Date.now())) return missing();
-          const file = await store.file(params.id, kind);
+          const early = found.item.opensAt !== undefined && found.item.from;
+          const file = await (early ? earlyFile(early, kind) : store.file(params.id, kind));
           if (!file) return missing();
           const full = kind === "full";
           return new Response(file.body, {

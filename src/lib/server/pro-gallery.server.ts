@@ -1,8 +1,8 @@
 import { getSql } from "@/lib/db";
 import { findItem, sniffImage, type ProCatalog, type ProItem, type ProOrigin } from "@/lib/pro/catalog";
-import { dropItems, dueForMove, dueToOpen, returnToGallery, settleGallery, type Gallery } from "@/lib/pro/gallery";
-import type { ProBucket, ProStore } from "@/lib/pro/store";
-import { holdCatalog } from "./pro.server";
+import { addEarly, dropItems, dueForMove, dueToOpen, noteOpened, returnToGallery, settleGallery, type Gallery } from "@/lib/pro/gallery";
+import type { FileKind, ProBucket, ProStore } from "@/lib/pro/store";
+import { holdCatalog, proStore } from "./pro.server";
 import { invalidatePublicContent } from "./public-cache";
 
 /** The free gallery's side of Pro: its public bucket, its rows and its page addresses. */
@@ -69,13 +69,17 @@ const gallery: Gallery = {
   async show(designs) {
     const sql = await getSql();
     const early = designs.filter((item) => item.opensAt !== undefined).map(({ from }) => from.wallpaperId);
-    // The day an early one opens is the day it is new to everyone.
+    // The day an early one opens is the day it is new to everyone. Ones that
+    // open together keep the order they were uploaded in.
     await sql.query(
-      `update wallpapers set status = 'approved', access_type = 'free', updated_at = now(),
-              published_at = case when id = any($2::text[]) then now() else published_at end
-       where id = any($1::text[]) and access_type = 'premium'`,
+      `update wallpapers w set status = 'approved', access_type = 'free', updated_at = now(),
+              published_at = case when p.early then now() - p.place * interval '1 millisecond' else w.published_at end
+       from (select id, id = any($2::text[]) as early, row_number() over (order by published_at desc nulls last, id) as place
+             from wallpapers where id = any($1::text[])) p
+       where w.id = p.id and w.access_type = 'premium'`,
       [designs.map(({ from }) => from.wallpaperId), early],
     );
+    if (early.length === designs.length) return; // their pages never led anywhere else
     await sql.query(`delete from seo_redirects where from_path = any($1::text[]) and to_path = any($2::text[])`, [
       designs.flatMap(({ from }) => oldPages(from)),
       designs.map(({ id }) => designPath(id)),
@@ -85,6 +89,12 @@ const gallery: Gallery = {
 
 /** Moves what is due after any change to the packs. Costs nothing when nothing is. */
 export async function settle(store: ProStore, catalog: ProCatalog): Promise<ProCatalog> {
+  // Closing Pro, or switching its last pack off, opens the early ones to everyone.
+  const freed = dueToOpen(catalog, Date.now());
+  if (freed.length > 0) {
+    await openNow(store, freed);
+    catalog = await store.catalog();
+  }
   if (dueForMove(catalog).length === 0) return holdCatalog(catalog);
   const next = holdCatalog(await settleGallery(store, await publicBucket(), gallery, catalog));
   await invalidatePublicContent("pro: wallpapers moved");
@@ -102,9 +112,15 @@ export async function takeOut(store: ProStore, item: ProItem): Promise<void> {
 }
 
 async function makeFree(store: ProStore, items: ProItem[]): Promise<ProItem[]> {
-  const back = await returnToGallery(store, await publicBucket(), gallery, items);
+  const bucket = await publicBucket();
+  const early = items.filter((item) => item.opensAt !== undefined);
+  // First, so that their pages never go missing on the way.
+  const { spent } = early.length > 0 ? await noteOpened(store, early, Date.now()) : { spent: [] };
+  const back = await returnToGallery(store, bucket, gallery, items);
   holdCatalog(await store.catalog());
-  await Promise.all(back.flatMap((item) => [store.deleteFiles(item.id), removeMarked(item)]));
+  await Promise.all(back.filter((item) => item.opensAt === undefined).flatMap((item) => [store.deleteFiles(item.id), removeMarked(item)]));
+  const pictures = spent.flatMap(({ marked }) => (marked ? [keyOf(marked)] : []));
+  if (pictures.length > 0) await bucket.delete(pictures);
   if (back.some((item) => item.from?.moved || item.opensAt !== undefined)) await invalidatePublicContent("pro: free for everyone");
   return back;
 }
@@ -118,8 +134,49 @@ export async function openEarly(store: ProStore, catalog: ProCatalog): Promise<v
   const now = Date.now();
   const due = dueToOpen(catalog, now);
   if (due.length === 0 || !(await store.claim("opening", now, 2 * 60_000))) return;
-  const opened = await makeFree(store, due);
-  await tellFollowers(opened.flatMap((item) => (item.from ? [item.from.wallpaperId] : [])));
+  await openNow(store, due);
+}
+
+async function openNow(store: ProStore, items: ProItem[]): Promise<void> {
+  const opened = await makeFree(store, items);
+  await tellFollowers(opened.flatMap((item) => (item.from ? [item.from.wallpaperId] : []))).catch((error: unknown) =>
+    console.error("[push] opened wallpapers", error),
+  );
+}
+
+/**
+ * The last step of an early upload, once the wallpaper itself is saved. False
+ * when members can't have it first after all; everyone has it then, so no
+ * upload is ever left where nobody can see it.
+ */
+export async function giveMembersFirst(store: ProStore, item: Omit<ProItem, "marked" | "opensAt"> & { from: ProOrigin }, marked: ArrayBuffer): Promise<boolean> {
+  const added = await (async () => {
+    const design = { ...item, marked: await publishMarked(item.id, marked) };
+    const next = await addEarly(store, design, Date.now());
+    if (next) holdCatalog(next);
+    else await removeMarked(design);
+    return next !== null;
+  })().catch((error: unknown) => {
+    console.error("[pro] early upload", error);
+    return false;
+  });
+  if (!added) await gallery.show([{ ...item, opensAt: 0 }]);
+  return added;
+}
+
+/** Shows a wallpaper to everyone that was saved for members but is in no pack, which an upload that broke off leaves behind. */
+export async function showLeftOut(wallpaperId: string): Promise<boolean> {
+  const catalog = await (await proStore())?.catalog();
+  if (!catalog || catalog.packs.some((pack) => pack.items.some((item) => item.from?.wallpaperId === wallpaperId))) return false;
+  const sql = await getSql();
+  await sql.query(`update wallpapers set status = 'approved', access_type = 'free', published_at = now() where id = $1 and access_type = 'premium'`, [wallpaperId]);
+  return true;
+}
+
+/** The file of an early wallpaper, from the bucket it waits in. */
+export async function earlyFile(from: ProOrigin, kind: FileKind) {
+  const key = from.files[kind === "full" ? 0 : 1];
+  return key ? (await publicBucket()).get(key) : null;
 }
 
 /** What publishing does for any other wallpaper, now that everyone can see it. */

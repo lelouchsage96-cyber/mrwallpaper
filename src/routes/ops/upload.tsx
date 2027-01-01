@@ -3,7 +3,7 @@ import { AlertTriangle, Check, Cloud, RotateCcw, Sparkles, Upload } from "lucide
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { addEarly, addFileToPro, AudienceChoice, firstPack, PackChoice, type Audience } from "@/components/ops/pro-switch";
+import { addFileToPro, askForEarly, AudienceChoice, firstPack, NameHint, PackChoice, type Audience } from "@/components/ops/pro-switch";
 import { getProPicks, type ProPicks } from "@/lib/server/pro";
 import { encodePlate } from "@/lib/encode-plate";
 import { getBearerToken } from "@/lib/auth/client";
@@ -72,7 +72,8 @@ function OpsUploadPage() {
   const [confirmedConflicts, setConfirmedConflicts] = useState(false);
 
   const [picks, setPicks] = useState<ProPicks | null>(null);
-  const [audience, setAudience] = useState<Audience>("everyone");
+  const [chosen, setAudience] = useState<Audience | null>(null);
+  const audience: Audience = chosen ?? (picks?.open && picks.earlyAll ? "early" : "everyone");
   const [choice, setChoice] = useState<string | null>(null);
   // Pro only: the file goes straight into a pack and never into the free gallery.
   const pack = audience === "pro" && picks ? (choice ?? firstPack(picks)) : null;
@@ -224,15 +225,11 @@ function OpsUploadPage() {
       fd.set("format", plate.mime.includes("png") ? "png" : plate.mime.includes("webp") ? "webp" : "jpg");
       fd.set("fileSha256", await sha256Blob(plate.file));
       fd.set("sourceSha256", await sha256Blob(sourceFile));
-      if (audience === "early") fd.set("early", "1");
+      if (audience === "early") await askForEarly(fd, plate.previewBlob);
 
       const result = await uploadOpsWallpaper({ data: fd });
       if (!result.ok) {
         setMessage(result.error === "duplicate" ? "This wallpaper is already in the catalog." : "Upload failed. Please try again.");
-        return;
-      }
-      if (audience === "early" && !(await addEarly(plate.file, title, result.id).catch(() => false))) {
-        setMessage("It’s saved, but members can’t see it yet. In Wallpapers, switch its Pro on to finish.");
         return;
       }
       setMessage("Published successfully.");
@@ -251,7 +248,7 @@ function OpsUploadPage() {
         <div>
           <p className="text-xs font-medium tracking-widest text-subtle uppercase">Admin</p>
           <h1 className="mt-1 font-display text-4xl text-fg">Add wallpaper</h1>
-          <p className="mt-2 text-sm text-muted">Upload once. It’s published as free, unless you choose otherwise below.</p>
+          <p className="mt-2 text-sm text-muted">Upload once. Once Pro is open, members get it first and everyone else a few days later. You can change that below.</p>
         </div>
         <Link
           to="/ops/import-r2"
@@ -288,6 +285,7 @@ function OpsUploadPage() {
       {picks ? (
         <section className="grid gap-3 rounded-2xl bg-elevated p-4 shadow-[var(--shadow-border)] sm:p-5" aria-label="Who gets it">
           <AudienceChoice picks={picks} value={audience} onChange={setAudience} disabled={busy} />
+          {audience === "early" ? <NameHint words={[title, primaryKeyword, tags]} /> : null}
           {pack ? (
             <div className="flex flex-wrap items-center gap-3">
               <PackChoice picks={picks} value={pack} onChange={setChoice} disabled={busy} />
@@ -413,7 +411,7 @@ function OpsUploadPage() {
 
       <div className="flex flex-wrap gap-3">
         <Button disabled={busy || !encoded?.ok || title.trim().length < 2 || (!pack && !categoryId)} onClick={() => void submit()}>
-          {busy ? "Working…" : pack ? "Add to Pro" : audience === "early" ? "Publish for members first" : "Publish free wallpaper"}
+          {busy ? "Working…" : pack ? "Add to Pro" : audience === "early" ? "Publish with early access" : "Publish free wallpaper"}
         </Button>
         <Button variant="secondary" onClick={() => void navigate({ to: "/ops/wallpapers" })}>
           Cancel

@@ -51,7 +51,7 @@ export type OwnerKeys = {
   connectedAt: number;
 };
 
-const ATTEMPTS = 6;
+const ATTEMPTS = 10;
 
 const SAFE_ID = /^[\w-]{1,128}$/;
 const safe = (id: string): string => {
@@ -116,7 +116,8 @@ export class ProStore {
           return null;
         });
       if (saved) return next;
-      await new Promise((resolve) => setTimeout(resolve, this.pause * (attempt + 1)));
+      // Not all at the same moment again: a bulk upload saves four at once.
+      await new Promise((resolve) => setTimeout(resolve, this.pause * (attempt + 1) * (0.6 + Math.random() * 0.8)));
     }
     throw new Error("pro: the catalogue is busy");
   }

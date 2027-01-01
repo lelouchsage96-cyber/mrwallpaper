@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { assertSameSiteRequest } from "@/lib/auth/isolation.server";
 import { requireUserId } from "@/lib/auth/verify.server";
-import { EARLY_DAYS, EARLY_PACK, emptyEarlyPack, sniffImage, validBlur, type ProItem } from "@/lib/pro/catalog";
+import { EARLY_PACK, sniffImage, validBlur, type ProItem } from "@/lib/pro/catalog";
 import { holdCatalog, isAdmin, proStore } from "@/lib/server/pro.server";
 import { candidate, publishMarked, removeMarked, settle } from "@/lib/server/pro-gallery.server";
 import { MAX_ORIGINAL_BYTES } from "@/lib/upload-limit";
@@ -19,8 +19,7 @@ async function picture(form: FormData, name: string, max: number) {
 
 /**
  * Adds one design to a pack: the full file plus the smaller ones the admin's browser made.
- * With `wallpaper`, the design is one from the free gallery that becomes Pro, or
- * in the early pack one that goes there in a few days.
+ * With `wallpaper`, the design is one from the free gallery that becomes Pro.
  */
 export const Route = createFileRoute("/api/pro/add")({
   server: {
@@ -56,9 +55,8 @@ export const Route = createFileRoute("/api/pro/add")({
           if (!(width >= 8 && width <= 20_000 && height >= 8 && height <= 20_000)) return no("type", 400);
 
           const wallpaperId = text("wallpaper");
-          const early = packId === EARLY_PACK;
-          // Without the gallery's side there is nothing that could open later.
-          if (early && !wallpaperId) return no("type", 400);
+          // Early access is filled by uploading, never from here.
+          if (packId === EARLY_PACK) return no("pack", 400);
           const source = wallpaperId ? await candidate(wallpaperId, userId) : null;
           if (typeof source === "string") return no(source, 409);
 
@@ -81,14 +79,12 @@ export const Route = createFileRoute("/api/pro/add")({
             const twice = catalog.packs.some((pack) => pack.items.some((entry) => wallpaperId && entry.from?.wallpaperId === wallpaperId));
             added = false;
             if (twice) return catalog;
-            const packs = early && !catalog.packs.some((pack) => pack.id === EARLY_PACK) ? [...catalog.packs, emptyEarlyPack()] : catalog.packs;
-            const opensAt = Date.now() + (catalog.earlyDays ?? EARLY_DAYS) * 24 * 60 * 60_000;
             return {
               ...catalog,
-              packs: packs.map((pack) => {
+              packs: catalog.packs.map((pack) => {
                 if (pack.id !== packId) return pack;
                 added = true;
-                return { ...pack, items: [...pack.items, early ? { ...item, opensAt } : item] };
+                return { ...pack, items: [...pack.items, item] };
               }),
             };
           });

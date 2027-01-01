@@ -97,7 +97,7 @@ export function ProAdminView({
               disabled={!catalog.open && (!ready || left > 0)}
               onClick={() => {
                 const question = catalog.open
-                  ? "Close Pro? The Pro page disappears for everyone, members included, until you open it again."
+                  ? `Close Pro? The Pro page disappears for everyone, members included, until you open it again.${early?.items.length ? ` The ${early.items.length} early access ${early.items.length === 1 ? "wallpaper opens" : "wallpapers open"} to everyone now.` : ""}`
                   : "Open Pro to everyone? Visitors see it within a minute.";
                 if (!window.confirm(question)) return;
                 void run(() => saveProSettings({ data: { open: !catalog.open } }), catalog.open ? "Pro is closed." : "Pro is open.");
@@ -177,7 +177,7 @@ export function ProAdminView({
         />
       </section>
 
-      <EarlyAccess key={catalog.earlyDays} items={early?.items ?? []} days={catalog.earlyDays ?? EARLY_DAYS} open={catalog.open} data={data} run={run} />
+      <EarlyAccess key={catalog.earlyDays} items={early?.items ?? []} days={catalog.earlyDays ?? EARLY_DAYS} all={catalog.earlyAll ?? true} open={catalog.open} data={data} run={run} />
 
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -222,19 +222,34 @@ function Step({ done, children }: { done: boolean; children: ReactNode }) {
 }
 
 /** The wallpapers members have to themselves for now, and for how long. */
-function EarlyAccess({ items, days, open, data, run }: { items: ProItem[]; days: number; open: boolean; data: ProAdmin; run: Run }) {
+function EarlyAccess({ items, days, all, open, data, run }: { items: ProItem[]; days: number; all: boolean; open: boolean; data: ProAdmin; run: Run }) {
   const [value, setValue] = useState(String(days));
   const next = Number(value);
   const valid = Number.isInteger(next) && next >= 1 && next <= 30;
+  const [every, setEvery] = useState(false);
+  const newest = [...items].sort((a, b) => b.addedAt - a.addedAt);
+  const shown = every ? newest : newest.slice(0, 12);
   return (
     <section className={card} aria-label="Early access">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0 max-w-xl">
           <h2 className="font-sans text-base font-medium tracking-normal text-fg">Early access</h2>
           <p className="mt-0.5 text-sm text-muted">
-            Members get a new wallpaper first, and it opens to everyone by itself after these days. Choose it under “Who gets it?” when you upload
-            {open ? "." : ", once Pro is open."}
+            Members get your new wallpapers first, and each one opens to everyone by itself after these days. Any upload can be left out.
+            {open ? "" : " It starts when you open Pro; until then everyone gets them right away."}
           </p>
+          <label className="mt-3 flex w-fit min-h-11 items-center gap-2 rounded-md bg-surface px-3 text-sm text-fg">
+            <input
+              type="checkbox"
+              className="size-4"
+              checked={all}
+              onChange={(event) => {
+                const on = event.target.checked;
+                void run(() => saveProSettings({ data: { earlyAll: on } }), on ? "New uploads go to members first." : "New uploads go to everyone, unless you choose early access for one.");
+              }}
+            />
+            Every new upload
+          </label>
         </div>
         <form
           className="flex items-end gap-2"
@@ -254,10 +269,15 @@ function EarlyAccess({ items, days, open, data, run }: { items: ProItem[]; days:
       </div>
       {items.length > 0 ? (
         <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-          {items.map((item) => (
+          {shown.map((item) => (
             <DesignTile key={item.id} item={item} picture={data.pictures[item.id]} free={false} published={false} run={run} />
           ))}
         </ul>
+      ) : null}
+      {shown.length < items.length ? (
+        <Button type="button" variant="secondary" className="mt-4" onClick={() => setEvery(true)}>
+          Show all {items.length}
+        </Button>
       ) : null}
     </section>
   );
@@ -383,6 +403,8 @@ function PackEditor({
         <label className="flex h-11 items-center gap-2 rounded-md bg-surface px-3 text-sm text-fg">
           <input type="checkbox" className="size-4" checked={wanted ?? pack.published} onChange={(event) => {
               const on = event.target.checked;
+              const others = data.catalog.packs.some((other) => other.id !== pack.id && other.id !== EARLY_PACK && other.published && other.items.length > 0);
+              if (!on && data.catalog.open && !others && !window.confirm("This is your only pack that’s on. Without it the Pro page disappears, and early access wallpapers open to everyone now. Switch it off?")) return;
               const name = `“${title.trim() || pack.title}”`;
               setWanted(on);
               void save({ published: on }, !on ? `${name} is switched off.` : pack.items.length > 0 ? `${name} is switched on.` : undefined).then(() => setWanted(null));
