@@ -5,6 +5,7 @@ import { ProStore } from "./store.ts";
 import {
   downloadName,
   EMPTY_CATALOG,
+  moreEarly,
   proPageData,
   proTeasers,
   safeJoinUrl,
@@ -124,4 +125,13 @@ test("saves that come too fast for storage are tried again, and each keeps its o
   await Promise.all([edit({ title: "Night Shapes" }), edit({ published: true })]);
   const [pack] = (await store.catalog()).packs;
   assert.deepEqual([pack!.title, pack!.published], ["Night Shapes", true]);
+});
+
+test("an early wallpaper with a swear word comes after the others, and none is left out", () => {
+  const early = [item("new", 0, { title: "FUCK THEM", opensAt: NOW + DAY }), item("mid", 1, { opensAt: NOW + DAY }), item("old", 2, { opensAt: NOW + DAY })];
+  const now = catalog();
+  now.packs.push({ id: "early", title: "Early access", about: "", published: true, createdAt: 4, items: early });
+  assert.deepEqual(proPageData(now, NOW)!.packs[0]!.items.map(({ id }) => id), ["mid", "old", "new"]);
+  assert.deepEqual(moreEarly(now, 1).map(({ id }) => id), ["old", "new"]);
+  assert.equal(proTeasers(now, NOW)!.locked[0]!.id, "mid");
 });

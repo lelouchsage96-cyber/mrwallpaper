@@ -6,6 +6,7 @@
  */
 
 import { inferDeviceType } from "../device.ts";
+import { strongWords } from "./strong-words.ts";
 
 export type ProItem = {
   id: string;
@@ -152,6 +153,12 @@ export function earlyItems(catalog: ProCatalog): ProItem[] {
   return [...(catalog.packs.find((pack) => pack.id === EARLY_PACK)?.items ?? [])].sort((a, b) => b.addedAt - a.addedAt);
 }
 
+/** As visitors meet them: the newest first, and ones with a swear word after all the others. */
+export function earlyForVisitors(catalog: ProCatalog): ProItem[] {
+  const strong = (item: ProItem) => Number(strongWords(item.title, item.page?.alt ?? "", item.page?.keyword ?? ""));
+  return earlyItems(catalog).sort((a, b) => strong(a) - strong(b));
+}
+
 export function findItem(catalog: ProCatalog, id: string): { pack: ProPack; item: ProItem } | null {
   for (const pack of catalog.packs) {
     const item = pack.items.find((entry) => entry.id === id);
@@ -220,7 +227,7 @@ export function proTeasers(catalog: ProCatalog | null, now: number, limit = 3): 
   const packName = (id: string) => findItem(catalog, id)!.pack.title;
   // Tall ones only: the gallery's tiles are phone shaped.
   const fits = (item: ProItem) => item.id !== free.id && item.height > item.width;
-  const early = earlyItems(catalog).filter(fits);
+  const early = earlyForVisitors(catalog).filter(fits);
   const packs = publishedPacks(catalog)
     .filter((pack) => pack.id !== EARLY_PACK)
     .flatMap((pack) => pack.items)
@@ -254,7 +261,7 @@ export function proPageData(catalog: ProCatalog | null, now: number): ProPageDat
       id: pack.id,
       title: pack.title,
       about: pack.about,
-      items: (pack.id === EARLY_PACK ? earlyItems(catalog).slice(0, EARLY_SHOWN) : pack.items).map(peek),
+      items: (pack.id === EARLY_PACK ? earlyForVisitors(catalog).slice(0, EARLY_SHOWN) : pack.items).map(peek),
       total: pack.items.length,
     })),
   };
@@ -262,7 +269,7 @@ export function proPageData(catalog: ProCatalog | null, now: number): ProPageDat
 
 /** The next early ones after those a page already shows. */
 export function moreEarly(catalog: ProCatalog | null, from: number): ProPeek[] {
-  return catalog?.open ? earlyItems(catalog).slice(from, from + EARLY_MORE).map(peek) : [];
+  return catalog?.open ? earlyForVisitors(catalog).slice(from, from + EARLY_MORE).map(peek) : [];
 }
 
 /** One design for a link that leads straight to it. `free`: it has opened to everyone, and this is its page. */
