@@ -2,48 +2,10 @@ import { ArrowRight, Clock3, Gift, Lock, Sparkles } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { isPlainClick, SoftLink } from "@/components/soft-link";
 import type { ProFree, ProOffer, ProPeek, ProTeasers } from "@/lib/pro/catalog";
-import { getMyPro, type MyPro } from "@/lib/server/pro";
+import { useMemberPictures } from "@/lib/pro/use-my-pro";
 import { openSheet } from "@/lib/sheet-history";
 import { useSheet } from "@/lib/use-sheet";
 import { cn } from "@/lib/utils";
-
-/** Set in this browser once Pro was seen here, so only members ever ask for their clear pictures. */
-const HINT = "mrwallpaper.pro.v1";
-
-export function rememberPro(pro: boolean): void {
-  try {
-    if (pro) localStorage.setItem(HINT, "1");
-    else localStorage.removeItem(HINT);
-  } catch {
-    // Private mode: the gallery simply shows the locked pictures.
-  }
-}
-
-let mine: Promise<MyPro | null> | null = null;
-
-/** A member's clear pictures for the gallery. Null for everyone else, without asking the server. */
-function useMemberPictures(): MyPro["pictures"] | null {
-  const [pictures, setPictures] = useState<MyPro["pictures"] | null>(null);
-  useEffect(() => {
-    let member = false;
-    try {
-      member = localStorage.getItem(HINT) === "1";
-    } catch {
-      return;
-    }
-    if (!member) return;
-    let gone = false;
-    const asked = (mine ??= getMyPro().catch(() => null));
-    void asked.then((answer) => {
-      if (answer) rememberPro(answer.pro);
-      if (!gone && answer?.pro) setPictures(answer.pictures);
-    });
-    return () => {
-      gone = true;
-    };
-  }, []);
-  return pictures;
-}
 
 export function LockBadge({ className }: { className?: string }) {
   return (
@@ -155,6 +117,7 @@ export function ProPicture({ item, picture, line }: { item: ProPeek; picture?: s
 }
 
 const loadSheet = () => import("@/components/pro-sheet");
+const ready = () => void loadSheet().catch(() => undefined);
 const ProSheet = lazy(() => loadSheet().then((code) => ({ default: code.ProSheet })));
 
 /**
@@ -165,6 +128,7 @@ export function DesignLink({
   item,
   free = null,
   offer,
+  picture,
   className,
   children,
   "aria-label": label,
@@ -172,13 +136,18 @@ export function DesignLink({
   item: ProPeek & { pack: string };
   free?: ProFree | null;
   offer: ProOffer;
+  /** The clear small picture, for someone who may have it. */
+  picture?: string;
   className: string;
   children: ReactNode;
   "aria-label"?: string;
 }) {
   const open = useSheet() === item.id;
-  // The sheet's code comes with the first touch, not with the page.
-  const ready = () => void loadSheet().catch(() => undefined);
+  // The sheet's few lines of code come once the page has gone quiet, or with the first touch.
+  useEffect(() => {
+    const quiet = window.setTimeout(ready, 4_000);
+    return () => window.clearTimeout(quiet);
+  }, []);
   return (
     <>
       <SoftLink
@@ -198,7 +167,7 @@ export function DesignLink({
       </SoftLink>
       {open ? (
         <Suspense fallback={null}>
-          <ProSheet item={item} free={free} offer={offer} />
+          <ProSheet item={item} free={free} offer={offer} picture={picture} />
         </Suspense>
       ) : null}
     </>
@@ -211,6 +180,7 @@ function GalleryLocked({ item, offer }: { item: ProTeasers["locked"][number]; of
     <DesignLink
       item={item}
       offer={offer}
+      picture={picture}
       aria-label={picture ? `${item.title}, a Pro design` : `${item.title}, a locked Pro design. See MrWallpaper Pro`}
       className={cn(TILE, "ring-brand/45 lg:hover:shadow-[0_16px_40px_-12px_rgb(139_92_246_/_0.6)]")}
     >
@@ -235,6 +205,7 @@ function GalleryFree({ item, offer }: { item: ProTeasers["free"]; offer: ProOffe
       item={item}
       free={item}
       offer={offer}
+      picture={freePicture(item, "card")}
       aria-label={`${item.title}, a Pro design that is free this week`}
       className={cn(TILE, "ring-amber-400/60 lg:hover:shadow-[0_16px_40px_-12px_rgb(251_191_36_/_0.45)]")}
     >

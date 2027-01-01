@@ -1,8 +1,9 @@
 import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { NotFoundPage } from "@/components/not-found-page";
-import { openFile, useMyPro } from "@/components/pro-sheet";
+import { openFile } from "@/components/pro-sheet";
 import { ProView } from "@/components/pro-view";
 import type { ProPageData } from "@/lib/pro/catalog";
+import { useMyPro } from "@/lib/pro/use-my-pro";
 import { pageHead } from "@/lib/seo";
 import { getProPage } from "@/lib/server/pro";
 import { closeSheet, openSheet } from "@/lib/sheet-history";
@@ -46,7 +47,7 @@ function ProPage() {
   const page = Route.useLoaderData();
   const { design, patreon } = Route.useSearch();
   const navigate = useNavigate();
-  const { me, refresh, waiting, onJoin } = useMyPro();
+  const { me, standing, refresh, waiting, onJoin } = useMyPro();
   const sheet = useSheet();
 
   function onDesign(id: string | undefined) {
@@ -60,6 +61,7 @@ function ProPage() {
     <ProView
       page={page}
       me={me}
+      standing={standing}
       design={sheet ?? design}
       onDesign={onDesign}
       message={patreon ? ANSWERS[patreon] : undefined}

@@ -37,6 +37,7 @@ export function ProPreviewView({ preview }: { preview: ProPreview }) {
       <ProView
         page={page}
         me={me}
+        standing={member ? "member" : "visitor"}
         design={design}
         onDesign={setDesign}
         onJoin={() => undefined}

@@ -1,14 +1,15 @@
 import { ArrowDownToLine, ExternalLink, Link2, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { showActionToast } from "@/components/action-toast";
-import { freePicture, LocalDay, LockBadge, MarkedPicture, rememberPro } from "@/components/pro-tile";
+import { BlurredPicture, freePicture, LocalDay, LockBadge, MarkedPicture } from "@/components/pro-tile";
 import { SoftLink } from "@/components/soft-link";
-import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { qualityLabel } from "@/lib/download-sizes";
 import type { ProFree, ProOffer, ProPeek } from "@/lib/pro/catalog";
 import { savePicture } from "@/lib/save-picture";
-import { getMyPro, openProDesign, type MyPro, type ProDownload } from "@/lib/server/pro";
+import { useMyPro } from "@/lib/pro/use-my-pro";
+import type { Standing } from "@/lib/pro/standing";
+import { openProDesign, type MyPro, type ProDownload } from "@/lib/server/pro";
 import { closeSheet } from "@/lib/sheet-history";
 import { cn } from "@/lib/utils";
 
@@ -27,49 +28,22 @@ const CONNECT = "/auth/patreon/start";
 export const PRIMARY = "mw-chrome-btn inline-flex min-h-12 items-center justify-center gap-2 rounded-[14px] px-6 text-[15px] font-semibold outline-none active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60";
 export const SECONDARY = "mw-glass-button inline-flex min-h-12 items-center justify-center gap-2 rounded-[14px] px-5 text-[15px] font-medium text-fg outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-/** What the person looking has of Pro. Null until it is known, and for someone who isn't signed in. */
-export function useMyPro() {
-  const { user, isPending } = useCurrentUserState();
-  const [me, setMe] = useState<MyPro | null>(null);
-  const [wentToJoin, setWentToJoin] = useState(false);
-  const userId = user?.id ?? null;
+/** What the sheet offers: `checking` while it isn't known whether this person has Pro, `unsure` when that couldn't be found out. */
+export type ViewerMode = "locked" | "member" | "free" | "checking" | "unsure";
 
-  const refresh = useCallback(() => {
-    void getMyPro()
-      .then((answer) => {
-        setMe(answer);
-        rememberPro(answer.pro);
-      })
-      .catch(() => undefined);
-  }, []);
-
-  useEffect(() => {
-    // A visitor who isn't signed in has nothing to ask the server about.
-    if (!isPending && userId) refresh();
-  }, [isPending, userId, refresh]);
-
-  // Coming back from Patreon's tab: Pro may have been switched on meanwhile.
-  useEffect(() => {
-    if (!wentToJoin || !userId || me?.pro) return;
-    const look = () => {
-      if (document.visibilityState === "visible") refresh();
-    };
-    document.addEventListener("visibilitychange", look);
-    return () => document.removeEventListener("visibilitychange", look);
-  }, [wentToJoin, userId, me?.pro, refresh]);
-
-  return { me, refresh, waiting: wentToJoin, onJoin: useCallback(() => setWentToJoin(true), []) };
-}
+export const modeOf = (standing: Standing): ViewerMode => (standing === "visitor" ? "locked" : standing);
 
 /** The sheet over whichever page its tile is on. */
-export function ProSheet({ item, free, offer }: { item: ProPeek & { pack: string }; free: ProFree | null; offer: ProOffer }) {
-  const { me, waiting, onJoin } = useMyPro();
+export function ProSheet({ item, free, offer, picture }: { item: ProPeek & { pack: string }; free: ProFree | null; offer: ProOffer; picture?: string }) {
+  const { me, standing, refresh, waiting, onJoin } = useMyPro();
   return createPortal(
     <Viewer
       item={item}
       pack={item.pack}
-      mode={free ? "free" : me?.pro ? "member" : "locked"}
+      mode={free ? "free" : modeOf(standing)}
       free={free}
+      picture={picture}
+      onCheck={refresh}
       price={offer.price}
       join={<JoinButtons offer={offer} me={me} waiting={waiting} onJoin={onJoin} />}
       openFile={openFile}
@@ -135,34 +109,47 @@ export function useSave() {
   return { save, busy: state === "busy", label: state === "busy" ? "Getting the file…" : state === "tap" ? "Tap to save it" : null };
 }
 
+type File = { url: string; preview: string; filename: string };
+
 /** One design, large, with what this person can do with it. */
 export function Viewer({
   item,
   pack,
   mode,
   free,
+  picture,
   price,
   join,
   openFile,
+  onCheck,
   onClose,
   more,
 }: {
   item: ProPeek;
   pack: string;
-  mode: "locked" | "member" | "free";
+  mode: ViewerMode;
   /** The week's free design, when this is the one. */
   free: ProFree | null;
+  /** The clear small picture its tile already shows, for someone who may have it. */
+  picture?: string;
   price: string;
   join: ReactNode;
   openFile: OpenFile;
+  /** Asks again whether this person has Pro. */
+  onCheck: () => void;
   onClose: () => void;
   /** Sits under the buttons. */
   more?: ReactNode;
 }) {
-  const [file, setFile] = useState<{ url: string; preview: string; filename: string } | null>(null);
+  const yours = mode === "member" || mode === "free";
+  const [file, setFile] = useState<File | null>(null);
   const [failed, setFailed] = useState(false);
+  const asked = useRef<Promise<File | null>>(Promise.resolve(null));
+  const [tries, setTries] = useState(0);
   const { save, busy, label } = useSave();
   const closeRef = useRef<HTMLButtonElement>(null);
+  // Opened before it was known who is looking: it keeps the height it opened with.
+  const [keepHeight] = useState(mode === "checking");
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -186,15 +173,73 @@ export function Viewer({
   }, []);
 
   useEffect(() => {
-    if (mode === "locked") return;
+    if (!yours) return;
     if (free) {
-      setFile({ url: freePicture(free, "full"), preview: freePicture(free, "preview"), filename: free.filename });
+      const open = { url: freePicture(free, "full"), preview: freePicture(free, "preview"), filename: free.filename };
+      asked.current = Promise.resolve(open);
+      setFile(open);
       return;
     }
-    void openFile(item.id)
-      .then((answer) => (answer.ok ? setFile(answer) : setFailed(true)))
-      .catch(() => setFailed(true));
-  }, [item, mode, free, openFile]);
+    let gone = false;
+    setFailed(false);
+    asked.current = openFile(item.id).then(
+      (answer) => (answer.ok ? answer : null),
+      () => null,
+    );
+    void asked.current.then((open) => {
+      if (gone) return;
+      if (open) setFile(open);
+      else setFailed(true);
+    });
+    return () => {
+      gone = true;
+    };
+  }, [item.id, yours, free, openFile, tries]);
+
+  const again = (text: string, act: () => void) => (
+    <>
+      <p className="mt-4 text-[15px] leading-relaxed text-fg">{text}</p>
+      <button type="button" onClick={act} className={cn(SECONDARY, "mt-5 w-full sm:w-fit")}>
+        Try again
+      </button>
+    </>
+  );
+  const locked = (
+    <>
+      <p className="mt-4 text-[15px] leading-relaxed text-fg">
+        {item.opensAt ? (
+          <>
+            Members have this one now. It opens to everyone on <LocalDay at={item.opensAt} weekday="long" month="long" day="numeric" />. Join Pro to
+            save it today, together with every pack. It’s {price}.
+          </>
+        ) : (
+          <>This is a small preview with our mark. Join Pro for the clean, full-size file, together with every other pack. It’s {price}.</>
+        )}
+      </p>
+      <div className="mt-5">{join}</div>
+    </>
+  );
+  const part = {
+    locked,
+    checking: <Checking />,
+    unsure: again("We couldn’t check whether you have Pro just now.", onCheck),
+    member: null,
+    free: null,
+  }[mode] ?? (failed ? (
+    again("This design didn’t open.", () => setTries((count) => count + 1))
+  ) : (
+    <>
+      {item.opensAt && mode === "member" ? (
+        <p className="mt-4 text-[15px] leading-relaxed text-fg">
+          Yours now. It opens to everyone on <LocalDay at={item.opensAt} weekday="long" month="long" day="numeric" />.
+        </p>
+      ) : null}
+      <button type="button" disabled={busy} onClick={() => void save(() => asked.current)} className={cn(PRIMARY, "mt-5 w-full")}>
+        <ArrowDownToLine className="size-4" aria-hidden="true" />
+        {label ?? "Save full size"}
+      </button>
+    </>
+  ));
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
@@ -206,8 +251,15 @@ export function Viewer({
         className="mw-sheet relative flex max-h-[94dvh] w-full max-w-md flex-col overflow-y-auto rounded-t-[26px] bg-surface shadow-[var(--shadow-border)] sm:max-w-3xl sm:flex-row sm:overflow-hidden sm:rounded-[26px]"
       >
         <div className="relative mx-auto mt-5 h-[48dvh] shrink-0 overflow-hidden rounded-[20px] sm:m-0 sm:h-[min(78dvh,620px)] sm:rounded-none" style={{ aspectRatio: item.width > item.height ? "16 / 10" : "9 / 16" }}>
-          <MarkedPicture item={item} eager />
-          {file ? <img src={file.preview} alt={item.title} className="absolute inset-0 size-full object-cover" /> : null}
+          {yours && picture ? (
+            <>
+              <BlurredPicture blur={item.blur} />
+              <img src={picture} alt={item.title} className="absolute inset-0 size-full object-cover" />
+            </>
+          ) : (
+            <MarkedPicture item={item} eager />
+          )}
+          {yours && file ? <SharpPicture key={file.preview} src={file.preview} alt={item.title} /> : null}
           {mode === "locked" ? <LockBadge className="absolute left-3 top-3" /> : null}
         </div>
         <div className="flex min-w-0 flex-1 flex-col justify-center p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-8">
@@ -216,32 +268,13 @@ export function Viewer({
           <p className="mt-1.5 text-sm text-muted">
             {qualityLabel(item.width, item.height)} · {item.width} × {item.height}
           </p>
-          {mode === "locked" ? (
-            <>
-              <p className="mt-4 text-[15px] leading-relaxed text-fg">
-                {item.opensAt ? (
-                  <>
-                    Members have this one now. It opens to everyone on <LocalDay at={item.opensAt} weekday="long" month="long" day="numeric" />. Join Pro
-                    to save it today, together with every pack. It’s {price}.
-                  </>
-                ) : (
-                  <>This is a small preview with our mark. Join Pro for the clean, full-size file, together with every other pack. It’s {price}.</>
-                )}
-              </p>
-              <div className="mt-5">{join}</div>
-            </>
-          ) : failed ? (
-            <p className="mt-4 text-[15px] leading-relaxed text-fg">This design didn’t open. Close it and try once more.</p>
+          {keepHeight && mode !== "locked" ? (
+            <div className="grid [&>*]:[grid-area:1/1]">
+              <div className="invisible" aria-hidden="true">{locked}</div>
+              <div>{part}</div>
+            </div>
           ) : (
-            <button
-              type="button"
-              disabled={!file || busy}
-              onClick={() => void save(async () => file)}
-              className={cn(PRIMARY, "mt-6")}
-            >
-              <ArrowDownToLine className="size-4" aria-hidden="true" />
-              {label ?? "Save full size"}
-            </button>
+            part
           )}
           {more}
         </div>
@@ -255,6 +288,31 @@ export function Viewer({
           <X className="size-5" aria-hidden="true" />
         </button>
       </div>
+    </div>
+  );
+}
+
+/** Comes in over the small picture once it is there, so nothing blinks. */
+function SharpPicture({ src, alt }: { src: string; alt: string }) {
+  const [here, setHere] = useState(false);
+  return (
+    <img
+      src={src}
+      alt={alt}
+      onLoad={() => setHere(true)}
+      className={cn("absolute inset-0 size-full object-cover transition-opacity duration-200", here ? "opacity-100" : "opacity-0")}
+    />
+  );
+}
+
+/** Neither "join" nor "save" until it is known which of the two is right. */
+function Checking() {
+  return (
+    <div className="animate-pulse" role="status">
+      <span className="sr-only">Checking your membership</span>
+      <span className="mt-5 block h-4 w-full rounded-full bg-elevated" />
+      <span className="mt-2.5 block h-4 w-3/5 rounded-full bg-elevated" />
+      <span className="mt-6 block h-12 w-full rounded-[14px] bg-elevated" />
     </div>
   );
 }

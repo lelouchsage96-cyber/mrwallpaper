@@ -378,6 +378,11 @@ img.wallpaper-img {
   animation: mw-fade 180ms ease both;
 }
 
+/* A member's Pro page is drawn for a visitor first. Nothing about joining shows until the page knows better. */
+html[data-pro] .mw-for-visitors {
+  visibility: hidden;
+}
+
 .mw-sheet {
   animation: mw-sheet-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }

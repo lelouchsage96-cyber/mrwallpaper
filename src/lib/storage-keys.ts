@@ -2,3 +2,6 @@ export const ONBOARDING_KEY = "mrwallpapers.onboarding.v1";
 export const THEME_KEY = "mrwallpapers.theme";
 export const SPLASH_KEY = "mrwallpapers.splash.session";
 export const TASTE_KEY = "mrwallpapers.taste.v1";
+
+/** Set in this browser once Pro was seen here, so only members ever ask for their clear pictures. */
+export const PRO_SEEN_KEY = "mrwallpaper.pro.v1";

@@ -3,12 +3,13 @@ import { useEffect, useState, type ReactNode } from "react";
 import { showActionToast } from "@/components/action-toast";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
 import { Breadcrumbs } from "@/components/breadcrumbs";
-import { JoinButtons, PRIMARY, SECONDARY, useSave, Viewer, type OpenFile } from "@/components/pro-sheet";
+import { JoinButtons, modeOf, PRIMARY, SECONDARY, useSave, Viewer, type OpenFile } from "@/components/pro-sheet";
 import { BlurredPicture, freePicture, LocalDay, LockBadge, MarkedPicture, OpensLine, ProPicture, ProTag } from "@/components/pro-tile";
 import { SiteFooter } from "@/components/site-footer";
 import { HOME_PATH } from "@/lib/brand";
 import { qualityLabel } from "@/lib/download-sizes";
 import { EARLY_PACK, FREE_A_DAY, type ProFree, type ProPageData, type ProPeek } from "@/lib/pro/catalog";
+import type { Standing } from "@/lib/pro/standing";
 import { disconnectPatreon, getMoreEarly, getProDesign, type MyPro } from "@/lib/server/pro";
 import { cn, formatBytes } from "@/lib/utils";
 
@@ -19,6 +20,7 @@ const day = (time: number, options: Intl.DateTimeFormatOptions = { month: "long"
 export function ProView({
   page,
   me,
+  standing,
   design,
   onDesign,
   message,
@@ -29,6 +31,7 @@ export function ProView({
 }: {
   page: ProPageData;
   me: MyPro | null;
+  standing: Standing;
   /** The design that is open. */
   design?: string;
   onDesign: (id: string | undefined) => void;
@@ -39,7 +42,7 @@ export function ProView({
   onRefresh: () => void;
   openFile: OpenFile;
 }) {
-  const pro = me?.pro ?? false;
+  const pro = standing === "member";
   const [more, setMore] = useState<ProPeek[]>([]);
   const [loading, setLoading] = useState(false);
   const packs = page.packs.map((pack) => {
@@ -86,7 +89,7 @@ export function ProView({
           </p>
         ) : null}
 
-        {pro ? <MemberCard me={me!} /> : <Hero page={page} join={join} me={me} />}
+        {pro ? <MemberCard until={me?.until ?? null} /> : <Hero page={page} join={join} me={me} />}
 
         <FreeDesign item={page.free} />
 
@@ -141,8 +144,10 @@ export function ProView({
           key={opened.item.id}
           item={opened.item}
           pack={opened.pack}
-          mode={opened.item.id === page.free.id ? "free" : pro ? "member" : "locked"}
+          mode={opened.item.id === page.free.id ? "free" : modeOf(standing)}
           free={opened.item.id === page.free.id ? page.free : null}
+          picture={pictureOf(opened.item)}
+          onCheck={onRefresh}
           price={page.price}
           join={join}
           openFile={openFile}
@@ -157,7 +162,7 @@ function Hero({ page, join, me }: { page: ProPageData; join: ReactNode; me: MyPr
   const locked = page.packs.flatMap((pack) => pack.items).filter((item) => item.id !== page.free.id && item.height > item.width);
   const [left, right] = [locked[0], locked[1] ?? locked[0]];
   return (
-    <section className="mt-6 grid items-center gap-8 lg:mt-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-12" aria-busy={me === null}>
+    <section className="mw-for-visitors mt-6 grid items-center gap-8 lg:mt-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-12" aria-busy={me === null}>
       <div>
         <p className="inline-flex items-center gap-1.5 rounded-full bg-brand/12 px-3 py-1.5 text-xs font-semibold text-accent ring-1 ring-brand/30">
           <Sparkles className="size-3.5" aria-hidden="true" />
@@ -209,7 +214,7 @@ function Point({ children }: { children: ReactNode }) {
   );
 }
 
-function MemberCard({ me }: { me: MyPro }) {
+function MemberCard({ until }: { until: number | null }) {
   return (
     <section className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-4 rounded-[22px] bg-elevated p-5 ring-1 ring-brand/40 sm:p-6">
       <span className="mw-chrome-btn grid size-13 shrink-0 place-items-center rounded-full" aria-hidden="true">
@@ -218,8 +223,8 @@ function MemberCard({ me }: { me: MyPro }) {
       <div className="min-w-0 flex-1 basis-56">
         <h1 className="font-display text-3xl leading-tight text-fg">You have Pro</h1>
         <p className="mt-1 text-sm leading-relaxed text-muted">
-          {me.until
-            ? `You cancelled, and everything stays open until ${day(me.until, { month: "long", day: "numeric", year: "numeric" })}.`
+          {until
+            ? `You cancelled, and everything stays open until ${day(until, { month: "long", day: "numeric", year: "numeric" })}.`
             : "Tap any design to see it clearly and save the full-size file."}
         </p>
       </div>
@@ -277,7 +282,7 @@ function HowItWorks({ price, join }: { price: string; join: ReactNode }) {
     ["Connect once", "Tap Connect Patreon and your packs open right away."],
   ];
   return (
-    <section className="mt-16 rounded-[24px] bg-surface p-5 ring-1 ring-border sm:p-8" aria-labelledby="how-title">
+    <section className="mw-for-visitors mt-16 rounded-[24px] bg-surface p-5 ring-1 ring-border sm:p-8" aria-labelledby="how-title">
       <h2 id="how-title" className="font-display text-3xl text-fg">How to join</h2>
       <ol className="mt-5 grid gap-5 sm:grid-cols-3 sm:gap-8">
         {steps.map(([title, text], index) => (
