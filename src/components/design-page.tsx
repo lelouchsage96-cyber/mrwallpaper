@@ -250,7 +250,7 @@ export function DesignNote({ design: { page, yours, free, standing, refresh } }:
       <p className="mt-1 text-sm leading-relaxed text-muted">
         {page.opensAt
           ? `Pro members have it now, with every pack and unlimited downloads. It’s ${page.price}.`
-          : `Members get the clean, full-size file, with every other pack, each new wallpaper early and unlimited downloads. It’s ${page.price}.`}
+          : `Members get the clean, full-size file, with every other pack, new wallpapers early and unlimited downloads. It’s ${page.price}.`}
       </p>
       <DesignLink item={page} offer={page} className={`${JOIN} mt-4 hidden w-fit lg:inline-flex`}>
         <Sparkles className="size-4" aria-hidden="true" />
