@@ -1,11 +1,11 @@
 import { createFileRoute, redirect, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { PRIVATE_DOCUMENT_CACHE, publicDocumentHeaders } from "@/lib/cache-headers";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
-import { nextPageTile, proInserts } from "@/components/pro-tile";
+import { nextPageTile, proInserts, teased } from "@/components/pro-tile";
 import { SiteFooter } from "@/components/site-footer";
 import { WallpaperGrid } from "@/components/wallpaper-grid";
 import { brand, HOME_PATH } from "@/lib/brand";
@@ -21,6 +21,8 @@ import {
 import { getBannerIndex, getExploreMeta, getPfpIndex, searchWallpapers } from "@/lib/server/api";
 import { KindResults } from "@/components/other-kinds";
 import { kindQueryHref, parseKindQuery } from "@/lib/search-kind";
+import { SHELF_PLACES, shareOf } from "@/lib/pro/shelf";
+import { mixCards, useShelf } from "@/lib/pro/use-my-pro";
 import { getProTeasers } from "@/lib/server/pro";
 import { searchWallpapersV2 } from "@/lib/server/search-v2";
 import { CatalogSearchBox } from "@/components/catalog-search-box";
@@ -250,7 +252,15 @@ function WallpapersIndex() {
 
   const prev = page > 1 ? page - 1 : null;
   const next = hasMore ? page + 1 : null;
-  const inserts = proInserts(data.pro, { free: 4, locked: [9, 16] });
+  const shelf = useShelf();
+  const inserts = shelf.member ? [] : proInserts(data.pro, { free: 4, locked: [9, 16] });
+  // Six more on each page for a member, which fills whole rows with the 24 free ones.
+  const shown = useMemo(() => {
+    if (!shelf.member || sort === "popular") return items;
+    const mine = shelf.find({ q: data.correctedQuery ?? q, category, device }, teased(data.pro, ["free", 0, 1]));
+    const places = data.pro ? [4, 10, 18, 22, 26, 29] : SHELF_PLACES;
+    return mixCards(items, shareOf(mine, page, !hasMore), { places, rest: !hasMore });
+  }, [shelf, items, sort, q, category, device, page, hasMore, data.pro, data.correctedQuery]);
   if (inserts.length === 3 && items.length === 24 && next) inserts.push({ at: 24, id: "next-page", node: nextPageTile(next) });
   const sortOptions = catalogSortOptions(Boolean(filters.q));
   const sortLabel = sortOptions.find((option) => option.id === sort)?.label ?? "Trending";
@@ -490,8 +500,8 @@ function WallpapersIndex() {
             </p>
           ) : null}
         </div>
-        {items.length > 0 ? (
-          <WallpaperGrid items={items} eager={4} inserts={inserts} />
+        {shown.length > 0 ? (
+          <WallpaperGrid items={shown} eager={4} inserts={inserts} />
         ) : (
           <div className="rounded-[20px] bg-elevated px-5 py-8 text-center">
             <p className="text-sm text-fg">

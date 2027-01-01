@@ -5,6 +5,8 @@
  * file runs in the browser, on the server and under `node --test`.
  */
 
+import { inferDeviceType } from "../device.ts";
+
 export type ProItem = {
   id: string;
   title: string;
@@ -273,6 +275,8 @@ export function onePeek(catalog: ProCatalog | null, id: string): OneDesign {
 
 /** A wallpaper's own page while only members have it: what Google and a shared link find. */
 export type EarlyPage = ProPeek & ProOffer & {
+  /** "pro": a design of a pack, which never opens to everyone. Search engines are kept out of those. */
+  kind: "early" | "pro";
   pack: string;
   path: string;
   about: string;
@@ -280,10 +284,18 @@ export type EarlyPage = ProPeek & ProOffer & {
   seoTitle: string;
   keyword: string;
   device: string;
-  category: { id: string; name: string; slug: string };
+  category: { id: string; name: string; slug: string } | null;
+  bytes: number;
+  mime: string;
   addedAt: number;
   /** Everyone has it by now, and the gallery will show it any moment. */
   opening: boolean;
+  /** This is the free design of the week. */
+  free: ProFree | null;
+  /** One of the others is. */
+  freeOther: ProFree | null;
+  /** The rest of its pack. */
+  others: Array<ProPeek & { pack: string }>;
 };
 
 /** Early wallpapers that have a page. Just opened ones count, so no page is ever missing in between. */
@@ -293,9 +305,39 @@ export function earlyPages(catalog: ProCatalog | null): EarlyPage[] {
   const offer = { price: catalog.price, joinUrl: safeJoinUrl(catalog.joinUrl), pack: emptyEarlyPack().title };
   return [...waiting, ...(catalog.opened ?? [])].flatMap((item) =>
     item.page && item.from && item.opensAt !== undefined
-      ? [{ ...peek(item), ...item.page, ...offer, path: item.from.path, addedAt: item.addedAt, opening: "openedAt" in item }]
+      ? [{ ...peek(item), ...item.page, ...offer, kind: "early" as const, path: item.from.path, bytes: item.bytes, mime: item.mime, addedAt: item.addedAt, opening: "openedAt" in item, free: null, freeOther: null, others: [] }]
       : [],
   );
+}
+
+/** The page of a design in a pack, by its id. */
+export function packPage(catalog: ProCatalog | null, id: string, now: number): EarlyPage | null {
+  if (!catalog?.open) return null;
+  const pack = publishedPacks(catalog).find((entry) => entry.id !== EARLY_PACK && entry.items.some((item) => item.id === id));
+  const item = pack?.items.find((entry) => entry.id === id);
+  if (!pack || !item) return null;
+  const free = freeDesign(catalog, now);
+  return {
+    ...peek(item),
+    kind: "pro",
+    price: catalog.price,
+    joinUrl: safeJoinUrl(catalog.joinUrl),
+    pack: pack.title,
+    path: `/wallpaper/${id}`,
+    about: pack.about,
+    alt: item.title,
+    seoTitle: "",
+    keyword: "",
+    device: inferDeviceType(item.width, item.height),
+    category: null,
+    bytes: item.bytes,
+    mime: item.mime,
+    addedAt: item.addedAt,
+    opening: false,
+    free: free?.id === id ? free : null,
+    freeOther: free && free.id !== id && pack.items.some((entry) => entry.id === free.id) ? free : null,
+    others: pack.items.filter((entry) => entry !== item).map((entry) => ({ ...peek(entry), pack: pack.title })),
+  };
 }
 
 /** Only ever an https address on patreon.com, whatever was stored. */

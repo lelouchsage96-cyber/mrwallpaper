@@ -2,7 +2,7 @@ import { createFileRoute, notFound, redirect, useRouter } from "@tanstack/react-
 import { HOME_PATH } from "@/lib/brand";
 import { browsePath } from "@/lib/browse-names";
 import { publicDocumentHeaders } from "@/lib/cache-headers";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
@@ -14,10 +14,13 @@ import {
   categoryMeta,
   categoryPath,
   collectionPageJsonLd,
+  DEVICE_HUBS,
   itemListJsonLd,
   pageHead,
   wallpaperPath,
 } from "@/lib/seo";
+import { SHELF_PLACES, shareOf } from "@/lib/pro/shelf";
+import { mixCards, useShelf } from "@/lib/pro/use-my-pro";
 import { getCategoryPage, getSeoRedirect } from "@/lib/server/api";
 import { isThinCategoryPage } from "@/lib/seo-discovery";
 import { CatalogNav } from "@/components/catalog-nav";
@@ -133,6 +136,13 @@ function HubPage() {
   const editorial = data.editorial;
   const heading = categoryHeading(slug, name);
   const intro = data.category?.intro || editorial?.intro || data.category?.description || data.hub?.intro || "";
+  const shelf = useShelf();
+  // A member's early access and Pro wallpapers of this collection, among the free ones.
+  const shown = useMemo(() => {
+    if (!shelf.member || sort === "popular") return data.items;
+    const mine = shelf.find(data.hub ? { device: DEVICE_HUBS[data.hub.slug]?.device } : { category: data.category?.slug, device: "phone" });
+    return mixCards(data.items, shareOf(mine, page, !data.hasMore), { places: SHELF_PLACES, rest: !data.hasMore });
+  }, [shelf, data, sort, page]);
   const next = data.hasMore ? page + 1 : null;
   const prev = page > 1 ? page - 1 : null;
 
@@ -161,11 +171,11 @@ function HubPage() {
         colourCategory={page === 1 ? slug : undefined}
       />
 
-      {data.items.length === 0 ? (
+      {shown.length === 0 ? (
         <p className="mt-10 text-sm text-muted">{t.errors.empty}</p>
       ) : (
         <div className="mt-6">
-          <WallpaperGrid items={data.items} eager={2} />
+          <WallpaperGrid items={shown} eager={2} />
         </div>
       )}
 

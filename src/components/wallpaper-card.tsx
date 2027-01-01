@@ -61,6 +61,10 @@ export function WallpaperCard({ wallpaper, priority, featureLabel, tag, classNam
         </span>
       ) : tag ? (
         <span className="pointer-events-none absolute left-2.5 top-2.5 rounded-full bg-brand px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white shadow-sm">{tag}</span>
+      ) : wallpaper.mine ? (
+        <span className="pointer-events-none absolute left-2.5 top-2.5 rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-medium tracking-wide text-white ring-1 ring-white/20">
+          {wallpaper.mine === "early" ? "Early" : "Pro"}
+        </span>
       ) : badge ? (
         <span className="pointer-events-none absolute left-2.5 top-2.5 rounded-full bg-bg/70 px-2.5 py-1 text-[11px] font-medium tracking-wide text-fg backdrop-blur-sm">{badge}</span>
       ) : null}

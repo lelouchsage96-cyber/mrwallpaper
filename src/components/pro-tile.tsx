@@ -1,5 +1,5 @@
 import { ArrowRight, Clock3, Gift, Lock, Sparkles } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import { showActionToast } from "@/components/action-toast";
 import { isPlainClick, SoftLink } from "@/components/soft-link";
@@ -9,11 +9,22 @@ import { closeSheet, openSheet } from "@/lib/sheet-history";
 import { useSheet } from "@/lib/use-sheet";
 import { cn } from "@/lib/utils";
 
+/**
+ * For whatever holds a locked picture. It keeps the browser's own ways of
+ * saving a picture away from it: right click, drag and a long press. That only
+ * makes it harder. The picture itself is small and marked.
+ */
+export const lockedSpot = {
+  "data-locked": "",
+  onContextMenu: (event: SyntheticEvent) => event.preventDefault(),
+  onDragStart: (event: SyntheticEvent) => event.preventDefault(),
+};
+
 export function LockBadge({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "grid size-11 place-items-center rounded-full bg-black/45 text-white shadow-[0_6px_20px_rgb(0_0_0_/_0.35)] ring-1 ring-white/30",
+        "mw-lock grid size-11 place-items-center rounded-full bg-black/45 text-white shadow-[0_6px_20px_rgb(0_0_0_/_0.35)] ring-1 ring-white/30",
         className,
       )}
       aria-hidden="true"
@@ -96,7 +107,7 @@ export function MarkedPicture({ item, eager, className }: { item: Pick<ProPeek, 
 export function ProPicture({ item, picture, line }: { item: ProPeek; picture?: string; line: ReactNode }) {
   const [failed, setFailed] = useState(false);
   return (
-    <span className={cn("relative block overflow-hidden", item.width > item.height ? "aspect-[16/10]" : "aspect-[9/16]")}>
+    <span {...(picture ? null : lockedSpot)} className={cn("relative block overflow-hidden", item.width > item.height ? "aspect-[16/10]" : "aspect-[9/16]")}>
       {picture && !failed ? (
         <>
           <BlurredPicture blur={item.blur} />
@@ -286,6 +297,17 @@ export function nextPageTile(page: number): ReactNode {
     </SoftLink>
   );
 }
+
+/** Which designs the tiles show, in the order of `proInserts`' places, so a member finds the same ones there. */
+export const teased = (pro: ProTeasers | null | undefined, order: Array<"free" | number>): string[] =>
+  pro ? order.flatMap((place) => (place === "free" ? pro.free.id : (pro.locked[place]?.id ?? []))) : [];
+
+/** A design that this person can't open, such as one of a pack, before the wallpaper at `at`. */
+export const lockedInsert = (item: ProTeasers["locked"][number], offer: ProOffer, at = 0, free: ProFree | null = null): GridInsert => ({
+  at,
+  id: `pro-${item.id}`,
+  node: free?.id === item.id ? <GalleryFree item={{ ...free, pack: item.pack }} offer={offer} /> : <GalleryLocked item={item} offer={offer} />,
+});
 
 /**
  * Where Pro designs sit in a grid of free ones: `free` is the place of the

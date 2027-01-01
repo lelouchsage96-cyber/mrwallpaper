@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Clock3, LoaderCircle, Search, TrendingUp, X } fr
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getBannerIndex, getPfpIndex } from "@/lib/server/api";
+import { mixCards, useShelf } from "@/lib/pro/use-my-pro";
 import { getSearchMetaV2, searchWallpapersV2 } from "@/lib/server/search-v2";
 import type { Category, WallpaperCard } from "@/lib/types";
 import { kindQueryHref, parseKindQuery } from "@/lib/search-kind";
@@ -125,7 +126,10 @@ function useDiscovery(active: boolean, query: string, mode: SearchMode = "wallpa
     };
   }, [active, query, mode]);
 
-  return { categories, popular, results, loading };
+  const shelf = useShelf();
+  const named = parseKindQuery(query.trim())?.kind ?? mode;
+  const mine = active && named === "wallpaper" && query.trim().length >= 2 ? shelf.find({ q: query }).slice(0, 3) : [];
+  return { categories, popular, results: mixCards(results, mine, { places: [1, 3, 5], rest: true }).slice(0, 8), loading };
 }
 
 function ResultRow({

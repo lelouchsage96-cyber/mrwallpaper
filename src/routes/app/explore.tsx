@@ -5,7 +5,7 @@ import { EmptyState, ErrorState } from "@/components/empty-state";
 import { Input } from "@/components/ui/input";
 import { TabletShapeGrid, WallpaperGrid, WallpaperGridSkeleton, type TabletShape } from "@/components/wallpaper-grid";
 import { InfiniteSentinel } from "@/components/lazy";
-import { proInserts } from "@/components/pro-tile";
+import { proInserts, teased } from "@/components/pro-tile";
 import { KindResults } from "@/components/other-kinds";
 import { type KindQuery, parseKindQuery } from "@/lib/search-kind";
 import { trackEvent } from "@/lib/analytics";
@@ -14,6 +14,7 @@ import { resolveExploreCategory } from "@/lib/explore-links";
 import { t } from "@/lib/i18n/en";
 import { getAppConfig, getBannerIndex, getPfpIndex } from "@/lib/server/api";
 import type { ProTeasers } from "@/lib/pro/catalog";
+import { mixCards, useShelf } from "@/lib/pro/use-my-pro";
 import { getProTeasers } from "@/lib/server/pro";
 import { getSearchMetaV2, searchWallpapersV2 } from "@/lib/server/search-v2";
 import type { Category, WallpaperCard } from "@/lib/types";
@@ -206,8 +207,9 @@ function ExplorePage() {
   // them, so no tile moves once it is on screen; without an answer it goes on.
   const [pro, setPro] = useState(savedPro);
   const plain = !hasCustomFilters && !shape;
-  const waitingForPro = plain && pro === undefined && !restored;
-  const inserts = plain ? proInserts(pro, { free: 5, locked: [11, 20] }) : [];
+  const shelf = useShelf();
+  const waitingForPro = !restored && ((plain && pro === undefined) || shelf.waiting);
+  const inserts = plain && !shelf.member ? proInserts(pro, { free: 5, locked: [11, 20] }) : [];
   useEffect(() => {
     if (savedPro !== undefined) return;
     const late = window.setTimeout(() => setPro((now) => (now === undefined ? null : now)), 700);
@@ -219,6 +221,18 @@ function ExplorePage() {
       });
     return () => window.clearTimeout(late);
   }, []);
+
+  // A member's early access and Pro wallpapers sit among the others, in every list but the two that count downloads and saves.
+  const ended = !hasMore || showingSuggestions;
+  const shown = useMemo(() => {
+    if (!shelf.member || loading || kindOnly || access || sort === "downloads" || sort === "favorites" || categoryPending) return items;
+    const mine = shelf.find({ q: correctedQuery ?? debounced, category: categorySlug, device, shape }, plain ? teased(pro, ["free", 0, 1]) : []);
+    // Only loosely like the search: what matches every word comes first.
+    if (debounced && showingSuggestions) return mixCards(items, mine, { places: mine.map((_, at) => at), rest: true });
+    if (debounced) return mixCards(items, mine, { places: [1, 4, 7], every: 2, rest: ended });
+    if (sort === "latest") return mixCards(items, mine, { places: [1], every: 1, rest: ended });
+    return mixCards(items, mine, { places: [5, 12, 22], every: 3, rest: ended });
+  }, [shelf, items, loading, kindOnly, access, sort, categoryPending, correctedQuery, debounced, categorySlug, device, shape, plain, pro, ended, showingSuggestions]);
 
   // Search results are ordered by how well they match, so they carry no rank.
   const trendingFeatures =
@@ -581,7 +595,7 @@ function ExplorePage() {
               <KindResults key={entry.query.kind} query={entry.query} items={entry.items} limit={kindResults.length > 1 ? 6 : undefined} eager={index === 0 ? 3 : 0} />
             ))}
           </div>
-        ) : items.length === 0 ? (
+        ) : shown.length === 0 ? (
           <div>
             <EmptyState title={debounced ? `No wallpapers found for “${debounced}”` : t.explore.empty} />
             {debounced && popular.length > 0 ? (
@@ -641,7 +655,7 @@ function ExplorePage() {
                 <p className="mt-1 text-xs text-muted">We loosened one part of your search so you still get useful results.</p>
               </div>
             ) : null}
-            {shape ? <TabletShapeGrid items={items} shape={shape} eager={4} /> : <WallpaperGrid items={items} eager={4} features={trendingFeatures} inserts={inserts} />}
+            {shape ? <TabletShapeGrid items={shown} shape={shape} eager={4} /> : <WallpaperGrid items={shown} eager={4} features={trendingFeatures} inserts={inserts} />}
             <InfiniteSentinel disabled={!hasMore || loading || refreshing || showingSuggestions || moreFailed} onLoad={() => load(false)} />
             {moreFailed ? (
               <div className="mt-6 flex flex-col items-center gap-3 text-center" role="status">

@@ -5,13 +5,14 @@ import { showActionToast } from "@/components/action-toast";
 import { EmptyState, ErrorState } from "@/components/empty-state";
 import { InfiniteSentinel } from "@/components/lazy";
 import { PfpGrid } from "@/components/pfp-grid";
+import { lockedInsert, lockedSpot } from "@/components/pro-tile";
 import { WallpaperGrid, WallpaperGridSkeleton } from "@/components/wallpaper-grid";
 import { trackEvent } from "@/lib/analytics";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { BOARD_LIMITS, boardIdIsValid, boardPath, pendingDeletedBoards } from "@/lib/boards";
-import { deleteBoard, getBoard, toggleBoardItem, updateBoard, type BoardPage } from "@/lib/server/boards";
+import { deleteBoard, getBoard, toggleBoardItem, updateBoard, type BoardItem, type BoardPage } from "@/lib/server/boards";
 import { t } from "@/lib/i18n/en";
-import type { FavoriteItem } from "@/lib/types";
+import { proDesignId } from "@/lib/pro/shelf";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/app/boards/$id")({ component: BoardView });
@@ -23,7 +24,7 @@ function BoardView() {
   const { user, isPending } = useCurrentUserState();
   const navigate = useNavigate();
   const [meta, setMeta] = useState<BoardMeta | null>(null);
-  const [items, setItems] = useState<FavoriteItem[]>([]);
+  const [items, setItems] = useState<BoardItem[]>([]);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -143,7 +144,7 @@ function BoardView() {
       });
   }
 
-  async function removeItem(item: FavoriteItem) {
+  async function removeItem(item: BoardItem) {
     if (!meta) return;
     const boardId = meta.id;
     const index = items.findIndex((i) => i.id === item.id);
@@ -153,7 +154,7 @@ function BoardView() {
       const res = await toggleBoardItem({ data: { boardId, wallpaperId: item.id } });
       if (!res.ok || res.saved) throw new Error("not removed");
       // The next page is counted from the start, which is now one shorter.
-      setOffset((value) => Math.max(0, value - 1));
+      if (!proDesignId(item.id)) setOffset((value) => Math.max(0, value - 1));
       showActionToast("Removed from this board", { label: "Undo", onClick: () => void restoreItem(item, index) });
     } catch {
       showActionToast("Couldn’t remove that one");
@@ -161,7 +162,7 @@ function BoardView() {
     }
   }
 
-  async function restoreItem(item: FavoriteItem, index: number) {
+  async function restoreItem(item: BoardItem, index: number) {
     if (!meta) return;
     setItems((list) => {
       if (list.some((i) => i.id === item.id)) return list;
@@ -173,7 +174,7 @@ function BoardView() {
     try {
       const res = await toggleBoardItem({ data: { boardId: meta.id, wallpaperId: item.id } });
       if (!res.ok || !res.saved) throw new Error("not restored");
-      setOffset((value) => value + 1);
+      if (!proDesignId(item.id)) setOffset((value) => value + 1);
     } catch {
       showActionToast("Couldn’t put that one back");
       load(true);
@@ -209,7 +210,11 @@ function BoardView() {
     );
   }
 
-  const wallpapers = items.filter((item) => item.contentType === "wallpaper");
+  const wallpapers = items.filter((item) => item.contentType === "wallpaper" && !item.locked);
+  // Saved with Pro, which has ended: still on the board, and locked again.
+  const locked = items
+    .filter((item) => item.contentType === "wallpaper")
+    .flatMap((item, index, all) => (item.locked ? [lockedInsert(item.locked, item.locked, index - all.slice(0, index).filter((one) => one.locked).length)] : []));
   const pfps = items.filter((item) => item.contentType === "pfp");
   const iconButton = "inline-flex min-h-10 items-center gap-1.5 rounded-full bg-elevated px-3.5 text-sm text-fg transition-colors hover:bg-surface";
 
@@ -295,7 +300,7 @@ function BoardView() {
         ) : editing ? (
           <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
             {items.map((item) => (
-              <li key={item.id} className="relative">
+              <li key={item.id} className="relative" {...(item.locked ? lockedSpot : null)}>
                 <img
                   src={item.thumbnailUrl}
                   alt={item.title}
@@ -315,10 +320,10 @@ function BoardView() {
           </ul>
         ) : (
           <div className="space-y-10">
-            {wallpapers.length > 0 ? (
+            {wallpapers.length + locked.length > 0 ? (
               <section aria-label="Wallpapers">
                 {pfps.length > 0 ? <h2 className="mb-4 font-display text-2xl text-fg">Wallpapers</h2> : null}
-                <WallpaperGrid items={wallpapers} eager={4} />
+                <WallpaperGrid items={wallpapers} eager={4} inserts={locked} />
               </section>
             ) : null}
             {pfps.length > 0 ? (

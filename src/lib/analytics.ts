@@ -208,7 +208,9 @@ export function trackEvent(eventName: ClientAnalyticsEvent, data: EventData = {}
   // GA4 handles high-volume navigation. Postgres stores only sparse, high-signal
   // actions so routine browsing does not keep Neon awake.
   const countsVisit = eventName === "page_view" && firstPageOfSession();
-  if (FIRST_PARTY_DB_EVENTS.has(eventName) || countsVisit) {
+  // A Pro design has no row in the gallery to count for.
+  const counted = FIRST_PARTY_DB_EVENTS.has(eventName) && !data.wallpaperId?.startsWith("pro-");
+  if (counted || countsVisit) {
     try {
       const body = JSON.stringify(payload);
       if (typeof navigator.sendBeacon === "function") {

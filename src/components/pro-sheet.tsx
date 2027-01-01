@@ -2,7 +2,7 @@ import { ArrowDownToLine, ExternalLink, Link2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { showActionToast } from "@/components/action-toast";
-import { BlurredPicture, freePicture, LocalDay, LockBadge, MarkedPicture } from "@/components/pro-tile";
+import { BlurredPicture, freePicture, LocalDay, LockBadge, lockedSpot, MarkedPicture } from "@/components/pro-tile";
 import { SoftLink } from "@/components/soft-link";
 import { qualityLabel } from "@/lib/download-sizes";
 import type { ProFree, ProOffer, ProPeek } from "@/lib/pro/catalog";
@@ -12,6 +12,7 @@ import { useMyPro } from "@/lib/pro/use-my-pro";
 import type { Standing } from "@/lib/pro/standing";
 import { openProDesign, type MyPro, type ProDownload } from "@/lib/server/pro";
 import { closeSheet } from "@/lib/sheet-history";
+import { useNowAt } from "@/lib/use-now-at";
 import { cn } from "@/lib/utils";
 
 /**
@@ -113,19 +114,6 @@ export function useSave() {
     return saved;
   }
   return { save, busy: state === "busy", label: state === "busy" ? "Getting the file…" : state === "tap" ? "Tap to save it" : null };
-}
-
-/** The time, looked at again once `next` has come. */
-export function useNowAt(next: number | null): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const left = next === null ? 0 : next - Date.now();
-    // A longer wait than a browser's timer can count is nobody's visit.
-    if (left <= 0 || left > 2 ** 31 - 1) return;
-    const timer = window.setTimeout(() => setNow(Date.now()), left + 50);
-    return () => window.clearTimeout(timer);
-  }, [next]);
-  return now;
 }
 
 type File = { url: string; preview: string; filename: string };
@@ -315,7 +303,7 @@ export function Viewer({
         aria-labelledby="pro-viewer-title"
         className="mw-sheet relative flex max-h-[94dvh] w-full max-w-md flex-col overflow-y-auto rounded-t-[26px] bg-surface shadow-[var(--shadow-border)] sm:max-w-3xl sm:flex-row sm:overflow-hidden sm:rounded-[26px]"
       >
-        <div className="relative mx-auto mt-5 h-[48dvh] shrink-0 overflow-hidden rounded-[20px] sm:m-0 sm:h-[min(78dvh,620px)] sm:rounded-none" style={{ aspectRatio: item.width > item.height ? "16 / 10" : "9 / 16" }}>
+        <div {...(yours ? null : lockedSpot)} className="relative mx-auto mt-5 h-[48dvh] shrink-0 overflow-hidden rounded-[20px] sm:m-0 sm:h-[min(78dvh,620px)] sm:rounded-none" style={{ aspectRatio: item.width > item.height ? "16 / 10" : "9 / 16" }}>
           {yours && picture ? (
             <>
               <BlurredPicture blur={item.blur} />

@@ -284,6 +284,7 @@ export function DownloadSheet({
   previewedScreen = null,
   kind,
   phoneWidth = null,
+  counted = true,
 }: {
   open: boolean;
   onClose: () => void;
@@ -306,6 +307,8 @@ export function DownloadSheet({
    * Falls back to the full file, resized in the browser.
    */
   phoneWidth?: number | null;
+  /** False for early access and Pro files: members have no limit, and nothing is written down. */
+  counted?: boolean;
 }) {
   const navigate = useNavigate();
   const [phase, setPhase] = useState<"idle" | "saving" | "ready" | "done" | "guide" | "auth" | "limit" | "error">("idle");
@@ -328,6 +331,7 @@ export function DownloadSheet({
 
   function recordDownload(delivery: "ios" | "mobile" | "browser", live = false, pack = false) {
     allowedRef.current = null;
+    if (!counted) return;
     trackEvent("download", {
       wallpaperId,
       downloadKind,

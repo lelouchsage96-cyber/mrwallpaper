@@ -1,11 +1,12 @@
 import { ChevronRight, CircleUserRound, Image as ImageIcon, PanelTop, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { LazyImage } from "@/components/lazy";
-import { proInserts } from "@/components/pro-tile";
+import { proInserts, teased } from "@/components/pro-tile";
 import { SoftLink } from "@/components/soft-link";
 import { WallpaperGrid, WallpaperGridSkeleton } from "@/components/wallpaper-grid";
 import { getPhoneShelves, searchWallpapers } from "@/lib/server/api";
 import type { ProTeasers } from "@/lib/pro/catalog";
+import { mixCards, useShelf } from "@/lib/pro/use-my-pro";
 import { bannerPath, pfpPath, wallpaperPath } from "@/lib/seo";
 import type { MatchingSet, PhoneShelves, WallpaperCard as Card } from "@/lib/types";
 import { cardSource, fallBackToThumbnail, gridImage } from "@/lib/wallpaper-card-media";
@@ -146,7 +147,15 @@ export function FilterChipGrid({
 
   // One locked design and the week's free one take two places of the first list,
   // so the grid keeps its whole rows.
-  const inserts = active === "for-you" ? proInserts(pro, { locked: [2], free: 5 }) : [];
+  // A member finds the clear ones right there, as wallpapers like any other.
+  const shelf = useShelf();
+  const inserts = active === "for-you" && !shelf.member ? proInserts(pro, { locked: [2], free: 5 }) : [];
+  if (shelf.member) {
+    const tall = { device: "phone", shape: "portrait" } as const;
+    if (active === "for-you") items = mixCards(items, shelf.find(tall, teased(pro, [0, "free"])).slice(0, 2), { places: [2, 6] }).slice(0, 12);
+    else if (active === "new") items = mixCards(items, shelf.find(tall), { places: [1], every: 1 }).slice(0, 12);
+    else if (chip.category && loaded) items = mixCards(items, shelf.find({ ...tall, category: chip.category }).slice(0, 4), { places: [1, 4, 7, 10], rest: true }).slice(0, 12);
+  }
 
   const showsOnlyNew = active === "new" || (active === "for-you" && showsFreshByDefault);
 

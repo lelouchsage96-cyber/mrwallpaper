@@ -52,5 +52,7 @@ export async function cleanupAccountData(userId: string): Promise<void> {
   }
 
   // Pro and the link to a Patreon account. The membership itself is at Patreon.
-  await (await proStore())?.forget(userId);
+  const pro = await proStore();
+  await pro?.forget(userId);
+  await pro?.changeSaved(userId, () => ({}));
 }

@@ -10,7 +10,7 @@ import { CompleteTheLook } from "@/components/complete-the-look";
 import { DevicePreview, type PreviewMode } from "@/components/device-preview";
 import { MakerPromoCard } from "@/components/maker-promo";
 import { makerModeFor } from "@/lib/wallpaper-maker";
-import { EarlyWallpaper, earlyHead } from "@/components/early-wallpaper";
+import { DesignNote, designHead, useDesign, type DesignView } from "@/components/design-page";
 import { DownloadSheet } from "@/components/download-sheet";
 import { DownloadSizeList, DownloadSizePicker } from "@/components/download-sizes";
 import { useHolidayLook } from "@/components/holiday";
@@ -18,6 +18,8 @@ import { EmptyState } from "@/components/empty-state";
 import { SaveToBoardButton } from "@/components/save-to-board";
 import { Button } from "@/components/ui/button";
 import { WallpaperGrid } from "@/components/wallpaper-grid";
+import { LockBadge, lockedSpot, type GridInsert } from "@/components/pro-tile";
+import type { EarlyPage } from "@/lib/pro/catalog";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { designedFor, isLandscape, orientationOf } from "@/lib/device";
 import {
@@ -81,7 +83,7 @@ export const Route = createFileRoute("/wallpaper/$id")({
   staleTime: 30_000,
   head: ({ loaderData }) => {
     const early = loaderData && "early" in loaderData ? loaderData.early : null;
-    if (early) return earlyHead(early);
+    if (early) return designHead(early);
     const w = loaderData?.wallpaper;
     if (!w) return pageHead({ title: brand.name, description: brand.positioning, path: "/", noindex: true });
     const meta = wallpaperMeta({
@@ -123,7 +125,13 @@ export const Route = createFileRoute("/wallpaper/$id")({
 
 function WallpaperPage() {
   const data = Route.useLoaderData();
-  return "early" in data ? <EarlyWallpaper page={data.early} related={data.related} /> : <DetailsPage />;
+  return "early" in data ? <DesignDetails key={data.early.id} page={data.early} related={data.related} /> : <DetailsPage initial={data} />;
+}
+
+/** Early access and Pro designs have the same page as any wallpaper. Without Pro, the picture is the locked one and the download is the way in. */
+function DesignDetails({ page, related }: { page: EarlyPage; related: WallpaperCard[] }) {
+  const design = useDesign(page, related);
+  return <DetailsPage initial={design.payload} design={design} />;
 }
 
 type DetailPayload = {
@@ -177,12 +185,13 @@ function detectScreenFit(wallpaper: WallpaperDetail): DownloadSize | null {
   });
 }
 
-function DetailsPage() {
+function DetailsPage({ initial, design }: { initial: DetailPayload; design?: DesignView }) {
   const { id } = Route.useParams();
-  const initial: DetailPayload = Route.useLoaderData();
   const navigate = useNavigate();
   const { user } = useCurrentUserState();
-  const [wallpaper, setWallpaper] = useState(initial.wallpaper);
+  const [loaded, setWallpaper] = useState(initial.wallpaper);
+  const wallpaper = design ? initial.wallpaper : loaded;
+  const locked = design ? !design.yours : false;
   const [sections, setSections] = useState<Sections>(() => sectionsFrom(initial));
   const [downloadOpen, setDownloadOpen] = useState(false);
   const [downloadSize, setDownloadSize] = useState<DownloadSize | null>(null);
@@ -223,6 +232,7 @@ function DetailsPage() {
   });
 
   useEffect(() => {
+    if (design) return;
     // Load the neighbours' data ahead of time so a swipe feels instant.
     const cards = [neighbors.next, neighbors.previous].filter((card): card is WallpaperCard => Boolean(card));
     if (!cards.length) return;
@@ -257,7 +267,8 @@ function DetailsPage() {
     setMode("lock");
     setFrame("auto");
     setDownloadSize(null);
-  }, [id, initial]);
+    // A design's picture gets sharper while the page is open, which starts nothing over.
+  }, [id, design ? null : initial]);
 
   useEffect(() => {
     // Screen size is only known in the browser, so the shared HTML never
@@ -268,7 +279,7 @@ function DetailsPage() {
   useEffect(() => {
     // The cached document contains no user-specific favorites. Restore them
     // after hydration, without making shared HTML depend on session cookies.
-    if (!user?.id) return;
+    if (!user?.id || design) return;
     let cancelled = false;
     void getWallpaper({ data: { id } }).then((next: DetailPayload) => {
       if (cancelled || !next.wallpaper) return;
@@ -279,7 +290,8 @@ function DetailsPage() {
   }, [id, user?.id]);
 
   useEffect(() => {
-    if (!initial.wallpaper) return;
+    // A design's picture has an address of its own for each member, which soon runs out.
+    if (!initial.wallpaper || design) return;
     rememberRecentlyViewed(initial.wallpaper);
     trackEvent("wallpaper_view", {
       wallpaperId: initial.wallpaper.id,
@@ -322,7 +334,7 @@ function DetailsPage() {
     try {
       if (navigator.share) {
         await navigator.share({ title: wallpaper?.title ?? brand.name, url });
-        trackEvent("share", {
+        if (!design) trackEvent("share", {
           wallpaperId: wallpaper?.id,
           categorySlug: wallpaper?.categorySlug,
           metadata: { method: "native" },
@@ -331,7 +343,7 @@ function DetailsPage() {
         return;
       }
       await navigator.clipboard.writeText(url);
-      trackEvent("share", {
+      if (!design) trackEvent("share", {
         wallpaperId: wallpaper?.id,
         categorySlug: wallpaper?.categorySlug,
         metadata: { method: "clipboard" },
@@ -343,7 +355,7 @@ function DetailsPage() {
   }
 
   if (!wallpaper) return <EmptyState title={t.errors.notFound} />;
-  const browseName = christmas ? "Christmas wallpapers" : wallpaper.categoryName;
+  const browseName = design ? "Pro wallpapers" : christmas ? "Christmas wallpapers" : wallpaper.categoryName;
 
   const sizes = downloadSizes({ width: wallpaper.width, height: wallpaper.height, deviceType: wallpaper.deviceType });
   const originalSize = sizes[0]!;
@@ -357,7 +369,7 @@ function DetailsPage() {
   const makerMode = makerModeRaw === "verse" || makerModeRaw === "quote" ? makerModeRaw : null;
   const look = initial.look;
 
-  const exploreCategoryHref = getExploreCategoryUrl(wallpaper);
+  const exploreCategoryHref = wallpaper.categorySlug ? getExploreCategoryUrl(wallpaper) : "/pro";
   // The sheets are local overlays with no history
   // entry of their own; close them so nothing lingers (body scroll lock
   // included) while the router moves to Explore.
@@ -379,15 +391,19 @@ function DetailsPage() {
     { label: "Format", value: (wallpaper.format || "jpg").toUpperCase() },
     { label: "Made for", value: designedFor(wallpaper.deviceType).replace(/^(Designed for|Available for) /, "") },
     {
-      label: "Category",
+      label: wallpaper.categorySlug ? "Category" : "Pack",
       value: (
         <SoftLink href={exploreCategoryHref} onClick={leaveForExplore} className="underline-offset-2 hover:text-fg hover:underline">
           {wallpaper.categoryName}
         </SoftLink>
       ),
     },
-    { label: "Downloads", value: formatCount(wallpaper.downloadCount) },
-    { label: "Saves", value: formatCount(wallpaper.favoriteCount) },
+    ...(design
+      ? []
+      : [
+          { label: "Downloads", value: formatCount(wallpaper.downloadCount) },
+          { label: "Saves", value: formatCount(wallpaper.favoriteCount) },
+        ]),
     ...(wallpaper.publishedAt ? [{ label: "Added", value: formatDate(wallpaper.publishedAt) }] : []),
   ];
 
@@ -415,7 +431,9 @@ function DetailsPage() {
             >
               <Share2 className="size-5" strokeWidth={1.75} />
             </button>
-            <SaveToBoardButton wallpaperId={wallpaper.id} category={wallpaper.categoryName} loginNext={`/wallpaper/${wallpaper.slug || wallpaper.id}`} />
+            {design && !design.member ? null : (
+              <SaveToBoardButton wallpaperId={wallpaper.id} category={wallpaper.categoryName} loginNext={`/wallpaper/${wallpaper.slug || wallpaper.id}`} />
+            )}
           </div>
         </div>
         <div className="mt-3 hidden lg:block">
@@ -435,7 +453,9 @@ function DetailsPage() {
           onTouchStart={onPreviewTouchStart}
           onTouchEnd={onPreviewTouchEnd}
           onTouchCancel={() => (swipeStart.current = null)}
+          {...(locked ? lockedSpot : null)}
         >
+          {locked ? <LockBadge className="pointer-events-none absolute left-1/2 top-1/2 z-10 size-14 -translate-x-1/2 -translate-y-1/2 [&>svg]:size-6" /> : null}
           <NeighborArrow card={neighbors.previous} direction="previous" categoryName={browseName} />
           <NeighborArrow card={neighbors.next} direction="next" categoryName={browseName} />
           {isLandscape(wallpaper.width, wallpaper.height) ? (
@@ -500,7 +520,7 @@ function DetailsPage() {
               onModeChange={setMode}
               variant={wallpaper.deviceType === "tablet" ? "tablet" : "phone"}
               depthMask={depthMaskFor(wallpaper.slug)}
-              contrastSrc={readableCopy(wallpaper.thumbnailUrl)}
+              contrastSrc={design ? wallpaper.thumbnailUrl : readableCopy(wallpaper.thumbnailUrl)}
             />
           )}
           {neighbors.previous || neighbors.next ? (
@@ -521,7 +541,7 @@ function DetailsPage() {
               <span className="min-w-0 truncate">
                 Swipe for more{" "}
                 {initial.christmasNeighbors ? <span className="mw-holiday-christmas">Christmas wallpapers</span> : null}
-                <span className={initial.christmasNeighbors ? "mw-not-christmas" : undefined}>{wallpaper.categoryName}</span>
+                <span className={initial.christmasNeighbors ? "mw-not-christmas" : undefined}>{design ? browseName : wallpaper.categoryName}</span>
               </span>
               <button
                 type="button"
@@ -537,6 +557,7 @@ function DetailsPage() {
         </div>
 
         <div className="pt-6 lg:pt-4">
+          {design?.label}
           <h1 className="font-display text-3xl text-fg lg:text-4xl">{wallpaper.title}</h1>
           {wallpaper.description ? (
             <p className="mt-2.5 max-w-[60ch] text-pretty text-[15px] leading-relaxed text-fg/80 lg:mt-3 lg:text-base">
@@ -564,6 +585,9 @@ function DetailsPage() {
             ) : null}
           </p>
 
+          {design ? <DesignNote design={design} /> : null}
+
+          {locked ? null : (
           <section className="mt-3 lg:mt-6" aria-labelledby="download-heading">
             {/* Phones and tablets download from the sticky bar at the bottom. */}
             <div className="hidden items-center gap-2 lg:flex">
@@ -623,8 +647,9 @@ function DetailsPage() {
               <h2 id="download-heading" className="sr-only">Download</h2>
             )}
           </section>
+          )}
 
-          {makerMode ? <MakerPromoCard mode={makerMode} /> : null}
+          {makerMode && !design ? <MakerPromoCard mode={makerMode} /> : null}
 
           <section className="mt-4 border-t border-border pt-3 lg:mt-8 lg:pt-6" aria-labelledby="info-heading">
             <h2 id="info-heading" className="mw-ui-heading text-[15px] text-fg">
@@ -673,6 +698,7 @@ function DetailsPage() {
               </div>
             ) : null}
 
+            {design ? null : (
             <button
               type="button"
               className="mt-4 inline-flex min-h-11 items-center gap-2 text-xs text-subtle hover:text-fg"
@@ -687,6 +713,7 @@ function DetailsPage() {
               <Flag className="size-4" />
               {t.wallpaper.report}
             </button>
+            )}
 
             {reportOpen ? (
               <div className="mt-2 rounded-[16px] bg-elevated p-4">
@@ -729,11 +756,18 @@ function DetailsPage() {
         </div>
       </div>
 
-      <CompleteTheLook
-        wallpaper={wallpaper}
-        pfps={look?.pfps ?? []}
-        banners={look?.banners ?? []}
-      />
+      {locked ? null : <CompleteTheLook wallpaper={wallpaper} pfps={look?.pfps ?? []} banners={look?.banners ?? []} />}
+
+      {design && design.more.items.length + (design.more.inserts?.length ?? 0) > 0 ? (
+        <BrowseSection
+          id="more-title"
+          title={design.more.title}
+          subtitle={design.more.subtitle}
+          items={design.more.items}
+          inserts={design.more.inserts}
+          link={design.more.link}
+        />
+      ) : null}
 
       {sections.similar.length > 0 ? (
         <BrowseSection
@@ -810,14 +844,17 @@ function DetailsPage() {
         ))}
       </footer>
 
+      {locked ? design!.bar : (
       <div className="mw-glass mw-glass-nav fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 lg:hidden">
         <div className="mx-auto flex max-w-md items-center gap-2">
-          <SaveToBoardButton
-            wallpaperId={wallpaper.id}
-            category={wallpaper.categoryName}
-            loginNext={`/wallpaper/${wallpaper.slug || wallpaper.id}`}
-            className="size-12 shrink-0"
-          />
+          {design && !design.member ? null : (
+            <SaveToBoardButton
+              wallpaperId={wallpaper.id}
+              category={wallpaper.categoryName}
+              loginNext={`/wallpaper/${wallpaper.slug || wallpaper.id}`}
+              className="size-12 shrink-0"
+            />
+          )}
           <a
             href={brand.support.kofi}
             target="_blank"
@@ -858,6 +895,8 @@ function DetailsPage() {
         </div>
       </div>
 
+      )}
+
       <DownloadSizePicker
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
@@ -873,6 +912,7 @@ function DetailsPage() {
         deviceType={wallpaper.deviceType}
         size={downloadSize}
         previewedScreen={mode}
+        counted={!design}
       />
     </div>
   );
@@ -915,6 +955,7 @@ function BrowseSection({
   subtitle,
   items,
   eager,
+  inserts,
   link,
   children,
 }: {
@@ -923,6 +964,7 @@ function BrowseSection({
   subtitle: string;
   items: WallpaperCard[];
   eager?: number;
+  inserts?: GridInsert[];
   link?: { href: string; label: string };
   children?: ReactNode;
 }) {
@@ -941,7 +983,7 @@ function BrowseSection({
         ) : null}
       </div>
       {children}
-      <WallpaperGrid items={items} eager={eager} />
+      <WallpaperGrid items={items} eager={eager} inserts={inserts} />
     </section>
   );
 }

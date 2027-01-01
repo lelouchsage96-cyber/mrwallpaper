@@ -22,6 +22,8 @@ export type WallpaperCard = {
   width: number;
   height: number;
   altText: string;
+  /** Only ever set in a Pro member's own browser: early access, or a design of a pack. */
+  mine?: "early" | "pro";
 };
 
 export type WallpaperDetail = WallpaperCard & {

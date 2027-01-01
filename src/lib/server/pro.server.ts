@@ -1,6 +1,8 @@
 import { getSql } from "@/lib/db";
 import { brand } from "@/lib/brand";
-import type { ProCatalog } from "@/lib/pro/catalog";
+import { downloadName, earlyItems, publishedPacks, weeklyItem, type ProCatalog } from "@/lib/pro/catalog";
+import { proDesignId } from "@/lib/pro/shelf";
+import type { DownloadRequestResult } from "@/lib/types";
 import { dueToOpen } from "@/lib/pro/gallery";
 import { oldForNo, type Held } from "@/lib/pro/held";
 import { CHECK_EVERY, proAccess, staffRole, type ProAccess, type ProMember } from "@/lib/pro/member";
@@ -112,10 +114,38 @@ export async function viewerAccess(userId: string | null): Promise<Viewer> {
   return { ...proAccess(member, now), member };
 }
 
+/**
+ * The download of an early access or Pro wallpaper, for the gallery's own
+ * download button. Null for any other wallpaper. Nothing is written down: the
+ * membership is checked and the answer is a link that works for a while.
+ */
+export async function proFile(wallpaperId: string, userId: string | null): Promise<DownloadRequestResult | null> {
+  const catalog = await visitorCatalog();
+  const design = proDesignId(wallpaperId);
+  const found = catalog?.open
+    ? design
+      ? publishedPacks(catalog).flatMap((pack) => pack.items).find((item) => item.id === design && item.opensAt === undefined)
+      : earlyItems(catalog).find((item) => item.from?.wallpaperId === wallpaperId)
+    : undefined;
+  if (!found) return design ? { status: "error", message: "This design isn’t in Pro any more." } : null;
+  const free = weeklyItem(catalog!, Date.now())?.id === found.id;
+  if (!free && !(await viewerAccess(userId)).pro) return { status: "error", message: "This one is for Pro members. Your Pro may have ended." };
+  return {
+    status: "ok",
+    url: free ? `/api/pro/file/${found.id}/full` : fileLink(found.id, "full", 30),
+    cdnUrl: null,
+    filename: downloadName(found),
+    mime: found.mime,
+    isLive: false,
+    stillUrl: null,
+    stillFilename: null,
+  };
+}
+
 /** A link to one file for someone who has Pro. Works for a while, for that file only. */
-export function fileLink(itemId: string, kind: FileKind, minutes: number): string {
-  // Whole ten minutes, so a page opened twice asks for the same address and the browser's copy is used.
-  const step = 10 * 60_000;
+export function fileLink(itemId: string, kind: FileKind, minutes: number, stepMinutes = 10): string {
+  // In whole steps, so a page opened twice asks for the same address and the browser's copy is used.
+  const step = stepMinutes * 60_000;
   const expires = Math.ceil((Date.now() + minutes * 60_000) / step) * step;
   return `/api/pro/file/${itemId}/${kind}?${signFile(siteSecret(), `${itemId}/${kind}`, expires)}`;
 }

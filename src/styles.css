@@ -382,6 +382,21 @@ img.wallpaper-img {
 html[data-pro] .mw-for-visitors {
   visibility: hidden;
 }
+/* Nor the mark and the lock, for the moment before their own picture comes. */
+html[data-pro="1"] [data-locked] img:not([aria-hidden]),
+html[data-pro="1"] .mw-lock {
+  visibility: hidden;
+}
+
+/* A locked picture: no "save image" under a long press, and nothing to drag away. */
+[data-locked],
+[data-locked] *,
+a:has([data-locked]) {
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
 
 .mw-sheet {
   animation: mw-sheet-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;

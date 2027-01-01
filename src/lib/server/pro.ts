@@ -25,6 +25,7 @@ import {
 } from "@/lib/pro/catalog";
 import { PRIVATE_DOCUMENT_CACHE } from "@/lib/cache-headers";
 import { newMember, paidAccess, proAccess, type ProMember, type StaffRole } from "@/lib/pro/member";
+import { shelfOf, type ShelfCard } from "@/lib/pro/shelf";
 import { inOwnWords, toShow, typed, withNames, withOwnWords } from "@/lib/pro/naming";
 import { optionalAuthMiddleware } from "@/lib/server/optional-auth";
 
@@ -84,9 +85,11 @@ export type MyPro = {
   role: StaffRole | null;
   /** Clear pictures of the locked designs, for someone who has Pro. */
   pictures: Record<string, string>;
+  /** Early access and Pro wallpapers as ordinary ones, to mix into the gallery. */
+  shelf: ShelfCard[];
 };
 
-const NOBODY: MyPro = { signedIn: false, connected: false, pro: false, until: null, status: "none", gift: false, role: null, pictures: {} };
+const NOBODY: MyPro = { signedIn: false, connected: false, pro: false, until: null, status: "none", gift: false, role: null, pictures: {}, shelf: [] };
 
 export const getMyPro = createServerFn({ method: "GET" })
   .middleware([optionalAuthMiddleware])
@@ -95,10 +98,10 @@ export const getMyPro = createServerFn({ method: "GET" })
     const { fileLink, viewerAccess, visitorCatalog } = await server();
     const { member, pro, until } = await viewerAccess(context.userId);
     const pictures: MyPro["pictures"] = {};
-    if (pro) {
-      for (const pack of (await visitorCatalog())?.packs ?? []) {
-        if (pack.published) for (const item of pack.items) pictures[item.id] = fileLink(item.id, "card", 60);
-      }
+    const catalog = pro ? await visitorCatalog() : null;
+    for (const pack of catalog?.packs ?? []) {
+      // The same address for an hour, so moving around the gallery loads each picture once.
+      if (pack.published) for (const item of pack.items) pictures[item.id] = fileLink(item.id, "card", 60, 60);
     }
     return {
       signedIn: true,
@@ -109,6 +112,7 @@ export const getMyPro = createServerFn({ method: "GET" })
       gift: member?.gift ?? false,
       role: member?.role ?? null,
       pictures,
+      shelf: shelfOf(catalog),
     };
   });
 

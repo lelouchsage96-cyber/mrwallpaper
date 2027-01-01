@@ -37,7 +37,7 @@ export function SiteFooter({ faqHref = "/faq" }: { faqHref?: string }) {
     <footer className="mt-16 border-t border-border pt-7 text-sm text-muted">
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
         <p className="shrink-0 pt-0.5 text-sm text-muted">
-          © 2026{" "}
+          © {new Date().getUTCFullYear()}{" "}
           <a href="/" className="transition-colors hover:text-fg">{brand.name}</a>. All Rights Reserved.
         </p>
 

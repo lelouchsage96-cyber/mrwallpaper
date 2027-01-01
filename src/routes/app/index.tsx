@@ -14,6 +14,7 @@ import { buildHomeDisplay } from "@/lib/home-display";
 import { getHomeFeed, saveTaste } from "@/lib/server/api";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { readLocalTaste } from "@/lib/taste";
+import { mixCards, useShelf } from "@/lib/pro/use-my-pro";
 import { getProTeasers } from "@/lib/server/pro";
 import type { HomePayload, WallpaperCard as Card } from "@/lib/types";
 import { categoryPreview, categoryPreviewFallback } from "@/lib/media";
@@ -102,6 +103,12 @@ function HomePage() {
 
   const homeDisplay = useMemo(() => data ? buildHomeDisplay(data) : { forYou: [], fresh: [], tablet: [] }, [data]);
   const newTags = useNewTags(data?.fresh ?? []);
+  // The newest wallpapers of all are in early access, so a member's list has them too.
+  const shelf = useShelf();
+  const fresh = useMemo(
+    () => mixCards(homeDisplay.fresh, shelf.find({ device: "phone", shape: "portrait" }).slice(2), { places: [1], every: 1 }).slice(0, Math.max(12, homeDisplay.fresh.length)),
+    [homeDisplay, shelf],
+  );
 
 
 
@@ -185,7 +192,7 @@ function HomePage() {
           {homeDisplay.forYou.length > 0 ? (
             <section>
               <SectionHeader title={t.home.fresh} to="/app/explore" search={{ sort: "latest" }} />
-              <WallpaperGrid items={homeDisplay.fresh} eager={0} mobileLimit={8} feature={data.wotd ? { id: data.wotd.id, label: "Wallpaper of the Day" } : undefined} tags={newTags} />
+              <WallpaperGrid items={fresh} eager={0} mobileLimit={8} feature={data.wotd ? { id: data.wotd.id, label: "Wallpaper of the Day" } : undefined} tags={newTags} />
             </section>
           ) : null}
 

@@ -190,3 +190,18 @@ test("a bulk upload saves four at a time and loses none", async () => {
   const { locked } = proTeasers({ ...catalog, packs: catalog.packs.map((pack) => (pack.id === "one" ? { ...pack, items: ["p1", "p2"].map((id) => ({ ...pack.items[0]!, id })) } : pack)) }, now)!;
   assert.deepEqual(locked.map(({ id }) => id.startsWith("early")), [true, false, true]);
 });
+
+test("designs on someone's boards are kept beside their membership, and an emptied list leaves nothing behind", async () => {
+  const bucket = new MemoryBucket();
+  const store = new ProStore(bucket, "pro");
+  assert.deepEqual(await store.saved("me"), {});
+  await store.changeSaved("me", (now) => ({ ...now, board: ["b", ...(now.board ?? [])] }));
+  await store.changeSaved("me", (now) => ({ ...now, board: ["a", ...(now.board ?? [])], other: ["c"] }));
+  assert.deepEqual(await store.saved("me"), { board: ["a", "b"], other: ["c"] });
+  assert.deepEqual(await store.saved("you"), {});
+  // Their own record going doesn't touch it, and deleting the account does.
+  await store.forget("me");
+  assert.deepEqual(Object.keys(await store.saved("me")), ["board", "other"]);
+  await store.changeSaved("me", () => ({}));
+  assert.equal(bucket.files.size, 0);
+});

@@ -6,7 +6,7 @@ import { ProView } from "@/components/pro-view";
 import type { MyPro, ProPreview } from "@/lib/server/pro";
 import { cn } from "@/lib/utils";
 
-const VISITOR: MyPro = { signedIn: false, connected: false, pro: false, until: null, status: "none", gift: false, role: null, pictures: {} };
+const VISITOR: MyPro = { signedIn: false, connected: false, pro: false, until: null, status: "none", gift: false, role: null, pictures: {}, shelf: [] };
 
 /** The Pro page as a visitor and as a member will see it, with a bar to switch between the two. */
 export function ProPreviewView({ preview }: { preview: ProPreview }) {

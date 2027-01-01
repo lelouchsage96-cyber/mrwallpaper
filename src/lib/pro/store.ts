@@ -12,6 +12,7 @@ import { seal, unseal } from "./secrets.ts";
  *   members/<site user>.json  who has Pro
  *   patreon/<patreon user>    which site account that person connected
  *   opening                   when early wallpapers last started to open
+ *   saved/<site user>.json    designs they put on their boards
  *   owner                     the site's own Patreon keys, locked
  */
 
@@ -50,6 +51,9 @@ export type OwnerKeys = {
   webhookSecret: string | null;
   connectedAt: number;
 };
+
+/** By board id, the newest first. */
+export type SavedDesigns = Record<string, string[]>;
 
 const ATTEMPTS = 10;
 
@@ -212,6 +216,23 @@ export class ProStore {
       keys.push(this.key(`patreon/${safe(member.patreonId)}`));
     }
     await this.bucket.delete(keys);
+  }
+
+  /**
+   * Designs of a pack that someone put on their boards, by board. A pack's
+   * design has no row in the gallery, so the database can't hold these.
+   */
+  async saved(userId: string): Promise<SavedDesigns> {
+    const file = await this.get(this.key(`saved/${safe(userId)}.json`));
+    return file ? (JSON.parse(await file.text()) as SavedDesigns) : {};
+  }
+
+  async changeSaved(userId: string, change: (saved: SavedDesigns) => SavedDesigns): Promise<SavedDesigns> {
+    const next = Object.fromEntries(Object.entries(change(await this.saved(userId))).filter(([, designs]) => designs.length > 0));
+    const key = this.key(`saved/${safe(userId)}.json`);
+    if (Object.keys(next).length === 0) await this.bucket.delete(key);
+    else await this.bucket.put(key, JSON.stringify(next));
+    return next;
   }
 
   async owner(): Promise<OwnerKeys | null> {

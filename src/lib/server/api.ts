@@ -1,4 +1,4 @@
-import { earlyPages, type EarlyPage } from "@/lib/pro/catalog";
+import { earlyPages, ITEM_ID, packPage, type EarlyPage } from "@/lib/pro/catalog";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getSql } from "@/lib/db";
@@ -771,6 +771,12 @@ export const getWallpaper = createServerFn({ method: "GET" })
       canonicalSlug: canonical,
     };
     };
+    // A design of a pack is no row of the gallery. It is found in memory, without waking the database.
+    if (ITEM_ID.test(data.id)) {
+      const { checkedCatalog } = await import("./pro.server");
+      const design = await checkedCatalog((catalog) => packPage(catalog, data.id, Date.now()));
+      if (design) return { wallpaper: null, related: [] as WallpaperCard[], status: "early" as const, early: design };
+    }
     const key = `wallpaper:${data.id}`;
     const [found, early] = await Promise.all([
       context.userId ? run() : cachedPublicRead(key, PUBLIC_READ_TTL_MS, run),
@@ -781,7 +787,7 @@ export const getWallpaper = createServerFn({ method: "GET" })
     publicReadCache.delete(key);
     const related = await settle(
       "detail:early",
-      fetchCardList(context.userId, { order: "trending", limit: 12, categoryId: early.category.id, device: early.device === "tablet" ? "tablet" : "phone" }),
+      fetchCardList(context.userId, { order: "trending", limit: 12, categoryId: early.category?.id, device: early.device === "tablet" ? "tablet" : "phone" }),
       [] as WallpaperCard[],
     );
     return { wallpaper: null, related, status: "early" as const, early };
@@ -1082,7 +1088,15 @@ export const getBrowseList = createServerFn({ method: "GET" })
 export const getSeoRedirect = createServerFn({ method: "GET" })
   .middleware([publicServerFnCache(PUBLIC_EDGE_CACHE)])
   .validator(z.object({ path: z.string() }))
-  .handler(async ({ data }) => cachedPublicRead(`seo-redirect:${data.path}`, PUBLIC_READ_TTL_MS, () => fetchSeoRedirect(data.path)));
+  .handler(async ({ data }) => {
+    // The page of a pack's design never moves, so nobody has to look that up.
+    const design = data.path.replace(/^\/wallpaper\//, "");
+    if (ITEM_ID.test(design)) {
+      const { visitorCatalog } = await import("./pro.server");
+      if (packPage(await visitorCatalog(), design, Date.now())) return null;
+    }
+    return cachedPublicRead(`seo-redirect:${data.path}`, PUBLIC_READ_TTL_MS, () => fetchSeoRedirect(data.path));
+  });
 
 export const requestDownload = createServerFn({ method: "POST" })
   .middleware([optionalAuthMiddleware])
@@ -1095,6 +1109,9 @@ export const requestDownload = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }): Promise<DownloadRequestResult> => {
     const userId = context.userId;
+    const { proFile } = await import("./pro.server");
+    const first = await proFile(data.wallpaperId, userId);
+    if (first) return first;
     // Wallpapers, PFPs and banners share the download flow; each lookup only
     // matches its own kind, so try all three.
     const detail =
