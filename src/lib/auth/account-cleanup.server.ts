@@ -40,6 +40,7 @@ export async function cleanupAccountData(userId: string): Promise<void> {
     "wallpaper_views",
     "reports",
     "subscriptions",
+    "mockup_access",
     "creator_profiles",
     "search_events",
     "ad_impressions",
