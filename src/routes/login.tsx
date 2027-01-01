@@ -16,6 +16,7 @@ import { setFirstPassword } from "@/lib/auth/first-password";
 import { brand } from "@/lib/brand";
 import { t } from "@/lib/i18n/en";
 import { safeNextPath } from "@/lib/next-path";
+import { CONNECT_PATH } from "@/lib/pro/join";
 import { noindexHead } from "@/lib/seo";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 
@@ -251,6 +252,11 @@ function Login() {
       <h1 className="mt-6 font-display text-4xl text-fg">
         {HEADINGS[mode]}
       </h1>
+      {next?.startsWith(CONNECT_PATH) ? (
+        <p className="mt-3 rounded-[16px] bg-brand/12 px-4 py-3 text-sm leading-relaxed text-fg ring-1 ring-brand/35">
+          Sign in first, and Patreon opens next to connect your membership. No account here yet? It’s free.
+        </p>
+      ) : null}
       <p className="mt-2 text-sm text-muted">
         {mode === "reset" ? (
           t.auth.resetHint

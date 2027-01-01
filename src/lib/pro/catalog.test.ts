@@ -80,7 +80,7 @@ test("the gallery gets a few locked designs, never the free one or a wide one", 
 test("a visitor's page holds no way to a locked file, only its small marked one", () => {
   const page = proPageData(catalog(), NOW)!;
   assert.deepEqual(page.packs.map((pack) => pack.id), ["two", "one"]);
-  assert.deepEqual(Object.keys(page.packs[0]!.items[0]!).sort(), ["blur", "height", "id", "marked", "opensAt", "title", "width"]);
+  assert.deepEqual(Object.keys(page.packs[0]!.items[0]!).sort(), ["blur", "height", "id", "marked", "opensAt", "path", "title", "width"]);
   assert.ok(!JSON.stringify(page).includes('"z"'));
 });
 

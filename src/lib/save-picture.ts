@@ -6,7 +6,13 @@
  * opens straight from a tap: when the file took too long to arrive the answer is
  * "tap", and the next tap on the button opens it.
  */
-export type Saved = "saved" | "tap" | "cancelled" | "failed";
+export type Saved =
+  | "saved"
+  | "tap"
+  | "cancelled"
+  | "failed"
+  /** The address no longer leads to a file: its time ran out. */
+  | "gone";
 
 let ready: { url: string; file: File } | null = null;
 
@@ -29,7 +35,7 @@ export async function savePicture(url: string, filename: string): Promise<Saved>
     let file = ready?.url === url ? ready.file : null;
     if (!file) {
       const response = await fetch(url);
-      if (!response.ok) return "failed";
+      if (!response.ok) return response.status === 404 || response.status === 403 ? "gone" : "failed";
       const blob = await response.blob();
       file = new File([blob], filename, { type: blob.type || "image/jpeg" });
     }

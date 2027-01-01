@@ -38,8 +38,9 @@ export const Route = createFileRoute("/auth/patreon/callback")({
             holdCatalog(await app.store.catalog());
             return back(`/ops/pro?patreon=${messages ? "ok" : "daily"}`);
           }
-          const member = await connectMember(app, user.id, code);
-          return back(`/pro?patreon=${proAccess(member, Date.now()).pro ? "ok" : "join"}`);
+          const { member, moved } = await connectMember(app, user.id, code);
+          const pro = proAccess(member, Date.now()).pro;
+          return back(`/pro?patreon=${pro ? (moved ? "moved" : "ok") : "join"}`);
         } catch (error) {
           console.error("[pro] connect", error);
           return back(`${page}?patreon=error`);

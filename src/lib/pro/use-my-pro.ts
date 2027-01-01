@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { LOOK_AGAIN, stillJoining } from "@/lib/pro/join";
 import { standingOf, type Standing } from "@/lib/pro/standing";
 import { getMyPro, type MyPro } from "@/lib/server/pro";
-import { PRO_SEEN_KEY } from "@/lib/storage-keys";
+import { JOINING_KEY, PRO_SEEN_KEY } from "@/lib/storage-keys";
 
 /**
  * What the person looking has of Pro, asked for once and shared by every tile,
@@ -12,6 +13,8 @@ import { PRO_SEEN_KEY } from "@/lib/storage-keys";
 const OLD_AFTER = 60_000;
 
 function hinted(): boolean {
+  // Just back from Patreon with a yes, before this browser has ever seen Pro.
+  if (document.documentElement.dataset.pro) return true;
   try {
     return localStorage.getItem(PRO_SEEN_KEY) === "1";
   } catch {
@@ -29,6 +32,31 @@ function remember(pro: boolean): void {
     // Nothing to keep it in.
   }
 }
+
+/* The trip to Patreon opens another tab, and signing in reloads this one. */
+const joinListeners = new Set<() => void>();
+function joining(): boolean {
+  try {
+    return stillJoining(Number(sessionStorage.getItem(JOINING_KEY) ?? Number.NaN), Date.now());
+  } catch {
+    return false;
+  }
+}
+function setJoining(on: boolean): void {
+  try {
+    if (on) sessionStorage.setItem(JOINING_KEY, String(Date.now()));
+    else sessionStorage.removeItem(JOINING_KEY);
+  } catch {
+    // Nothing to keep it in.
+  }
+  joinListeners.forEach((listener) => listener());
+}
+const subscribeJoining = (listener: () => void) => {
+  joinListeners.add(listener);
+  return () => {
+    joinListeners.delete(listener);
+  };
+};
 
 type Known = { me: MyPro | null; failed: boolean };
 const NOTHING: Known = { me: null, failed: false };
@@ -48,6 +76,7 @@ function ask(): Promise<void> {
     .then((me) => {
       askedAt = Date.now();
       remember(me.pro);
+      if (me.pro) setJoining(false);
       set({ me, failed: false });
     })
     // An answer from a moment ago is better than none.
@@ -92,7 +121,7 @@ export function useMyPro(): Mine {
   const { user, isPending } = useCurrentUserState();
   const { me, failed } = useKnown();
   const hint = useHint();
-  const [waiting, setWaiting] = useState(false);
+  const waiting = useSyncExternalStore(subscribeJoining, joining, () => false);
   const signedIn = Boolean(user);
   const refresh = useCallback(() => void ask(), []);
 
@@ -108,14 +137,22 @@ export function useMyPro(): Mine {
   }, [isPending, signedIn, refresh]);
 
   // Coming back from Patreon's tab: Pro may have been switched on meanwhile.
+  // Patreon tells the site about it by itself once they are connected, which can take a moment.
+  const connected = Boolean(me?.connected);
+  const pro = Boolean(me?.pro);
   useEffect(() => {
-    if (!waiting || !signedIn || me?.pro) return;
+    if (!waiting || !signedIn || pro) return;
+    let timers: number[] = [];
     const look = () => {
-      if (document.visibilityState === "visible") refresh();
+      timers.forEach((timer) => window.clearTimeout(timer));
+      timers = document.visibilityState === "visible" ? (connected ? LOOK_AGAIN : [0]).map((after) => window.setTimeout(refresh, after)) : [];
     };
     document.addEventListener("visibilitychange", look);
-    return () => document.removeEventListener("visibilitychange", look);
-  }, [waiting, signedIn, me?.pro, refresh]);
+    return () => {
+      document.removeEventListener("visibilitychange", look);
+      timers.forEach((timer) => window.clearTimeout(timer));
+    };
+  }, [waiting, signedIn, connected, pro, refresh]);
 
   const mine = signedIn || isPending ? me : null;
   return {
@@ -123,6 +160,6 @@ export function useMyPro(): Mine {
     standing: standingOf({ signingIn: isPending, signedIn, pro: mine ? mine.pro : null, failed, hinted: hint }),
     refresh,
     waiting,
-    onJoin: useCallback(() => setWaiting(true), []),
+    onJoin: useCallback(() => setJoining(true), []),
   };
 }

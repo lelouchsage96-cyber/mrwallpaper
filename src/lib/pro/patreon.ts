@@ -189,8 +189,8 @@ async function* allMembers(app: PatreonApp, keys: OwnerKeys): AsyncGenerator<Pat
   throw new Error("patreon: the member list never ended");
 }
 
-/** The visitor said yes on Patreon: remember who they are and whether they pay. */
-export async function connectMember(app: PatreonApp, userId: string, code: string): Promise<ProMember> {
+/** The visitor said yes on Patreon: remember who they are and whether they pay. `moved`: another account here had it until now. */
+export async function connectMember(app: PatreonApp, userId: string, code: string): Promise<{ member: ProMember; moved: boolean }> {
   const keys = await ownerKeys(app);
   if (!keys) throw new Error("patreon: the site's own page is not connected yet");
   const { accessToken } = await withCode(app, code);
@@ -220,9 +220,11 @@ export async function connectMember(app: PatreonApp, userId: string, code: strin
   const before = (await app.store.member(userId)) ?? newMember(userId, now);
   // One Patreon account, one site account: connecting it here ends it elsewhere.
   const elsewhere = await app.store.accountFor(person.id);
+  let moved = false;
   if (elsewhere && elsewhere !== userId) {
     const other = await app.store.member(elsewhere);
     if (other) {
+      moved = true;
       await app.store.saveMember({ ...other, patreonId: null, memberId: null, active: false, paidUntil: null, status: "none" });
       // Paid time follows the person to their new account.
       if (!before.active && before.patreonId !== person.id) Object.assign(before, { active: other.active, paidUntil: other.paidUntil });
@@ -235,7 +237,7 @@ export async function connectMember(app: PatreonApp, userId: string, code: strin
   };
   await app.store.saveMember(member);
   await app.store.linkAccount(person.id, userId);
-  return member;
+  return { member, moved };
 }
 
 /** The owner said yes: find their page and its tiers, and ask Patreon to send messages here. */

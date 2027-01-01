@@ -5,3 +5,5 @@ export const TASTE_KEY = "mrwallpapers.taste.v1";
 
 /** Set in this browser once Pro was seen here, so only members ever ask for their clear pictures. */
 export const PRO_SEEN_KEY = "mrwallpaper.pro.v1";
+/** In this tab: when someone went to Patreon to join. */
+export const JOINING_KEY = "mrwallpaper.joining.v1";

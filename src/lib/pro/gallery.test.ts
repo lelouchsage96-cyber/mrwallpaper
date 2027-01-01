@@ -166,6 +166,9 @@ test("the small marked picture of an opened one goes a few hours later", async (
   const { catalog, spent } = await noteOpened(store, [two], now + 3 * HOUR);
   assert.deepEqual(spent.map(({ id }) => id), ["earlyn1"]);
   assert.deepEqual(catalog.opened!.map(({ id }) => id), ["earlyn2"]);
+  // An old link says where it went, and a design that is nowhere is simply gone.
+  assert.deepEqual(onePeek(catalog, "earlyn2"), { free: { title: two.title, path: two.from!.path } });
+  assert.equal(onePeek(catalog, "earlyn1"), null);
 });
 
 test("a bulk upload saves four at a time and loses none", async () => {
@@ -181,7 +184,8 @@ test("a bulk upload saves four at a time and loses none", async () => {
   const page = proPageData(catalog, now)!.packs[0]!;
   assert.deepEqual([page.items.length, page.total, page.items[0]!.title], [10, 24, "b23"]);
   assert.equal(moreEarly(catalog, 10).length, 14);
-  assert.equal(onePeek(catalog, "earlyb0")!.pack, "Early access");
+  const old = onePeek(catalog, "earlyb0");
+  assert.ok(old && "item" in old && old.pack === "Early access");
   // Three tiles in the gallery at most, and the packs keep their share of them.
   const { locked } = proTeasers({ ...catalog, packs: catalog.packs.map((pack) => (pack.id === "one" ? { ...pack, items: ["p1", "p2"].map((id) => ({ ...pack.items[0]!, id })) } : pack)) }, now)!;
   assert.deepEqual(locked.map(({ id }) => id.startsWith("early")), [true, false, true]);

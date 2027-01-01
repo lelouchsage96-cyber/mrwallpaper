@@ -88,6 +88,8 @@ const PWA_BOOT_SCRIPT = `
     window.addEventListener('beforeinstallprompt', function(event) { window.__mrWallpapersInstallPrompt = event; });
     window.addEventListener('appinstalled', function() { window.__mrWallpapersInstallPrompt = null; });
     window.addEventListener('vite:preloadError', function(event) {
+      // Something loaded ahead of time. Nobody is waiting for it, so the page stays as it is.
+      if (window.__mwQuiet) return;
       try {
         var key = 'mrwallpapers.preload-reload';
         var now = Date.now();

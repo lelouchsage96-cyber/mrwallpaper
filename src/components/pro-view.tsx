@@ -6,9 +6,10 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { JoinButtons, modeOf, PRIMARY, SECONDARY, useSave, Viewer, type OpenFile } from "@/components/pro-sheet";
 import { BlurredPicture, freePicture, LocalDay, LockBadge, MarkedPicture, OpensLine, ProPicture, ProTag } from "@/components/pro-tile";
 import { SiteFooter } from "@/components/site-footer";
+import { SoftLink } from "@/components/soft-link";
 import { HOME_PATH } from "@/lib/brand";
 import { qualityLabel } from "@/lib/download-sizes";
-import { EARLY_PACK, FREE_A_DAY, type ProFree, type ProPageData, type ProPeek } from "@/lib/pro/catalog";
+import { EARLY_PACK, FREE_A_DAY, type OneDesign, type ProFree, type ProPageData, type ProPeek } from "@/lib/pro/catalog";
 import type { Standing } from "@/lib/pro/standing";
 import { disconnectPatreon, getMoreEarly, getProDesign, type MyPro } from "@/lib/server/pro";
 import { cn, formatBytes } from "@/lib/utils";
@@ -58,7 +59,7 @@ export function ProView({
     setLoading(false);
   }
   // A link can lead to a design that isn't among the ones sent along.
-  const [linked, setLinked] = useState<{ item: ProPeek; pack: string } | null>(null);
+  const [linked, setLinked] = useState<{ id: string; found: OneDesign } | null>(null);
   const all = packs.flatMap((pack) => pack.items.map((item) => ({ item, pack: pack.title })));
   const shown = design ? all.find((entry) => entry.item.id === design) : undefined;
   const missing = design && !shown ? design : null;
@@ -66,13 +67,16 @@ export function ProView({
     if (!missing) return;
     let gone = false;
     void getProDesign({ data: { id: missing } })
-      .then((found) => !gone && setLinked(found))
+      .then((found) => !gone && setLinked({ id: missing, found }))
       .catch(() => undefined);
     return () => {
       gone = true;
     };
   }, [missing]);
-  const opened = shown ?? (linked && linked.item.id === design ? linked : undefined);
+  const answer = linked && linked.id === design ? linked.found : undefined;
+  const opened = shown ?? (answer && "item" in answer ? answer : undefined);
+  /** An old link to a design that has left Pro. */
+  const left = answer === null || (answer && "free" in answer) ? { free: answer?.free ?? null } : null;
   const open = onDesign;
   const pictureOf = (item: ProPeek) => (item.id === page.free.id ? freePicture(page.free, "card") : me?.pictures[item.id]);
   const join = <JoinButtons offer={page} me={me} waiting={waiting} onJoin={onJoin} />;
@@ -86,6 +90,15 @@ export function ProView({
         {message ? (
           <p role="status" className="mt-5 rounded-[16px] bg-brand/12 px-4 py-3 text-sm text-fg ring-1 ring-brand/35">
             {message}
+          </p>
+        ) : null}
+
+        {left ? (
+          <p role="status" className="mt-5 rounded-[16px] bg-elevated px-4 py-3 text-sm text-fg ring-1 ring-border">
+            {left.free ? `${left.free.title} is free for everyone now. ` : "The design this link leads to isn’t in Pro any more. "}
+            <SoftLink href={left.free?.path ?? "/wallpapers"} className="font-medium underline underline-offset-4">
+              {left.free ? "Open its page" : "See the free gallery"}
+            </SoftLink>
           </p>
         ) : null}
 

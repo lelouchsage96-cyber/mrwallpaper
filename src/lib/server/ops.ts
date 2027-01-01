@@ -166,8 +166,8 @@ async function proBadge(userId: string): Promise<Pick<OpsSession, "pro">> {
     const { viewerAccess, visitorCatalog } = await import("./pro.server");
     const catalog = await visitorCatalog();
     if (!catalog?.open) return {};
-    const { pro, until } = await viewerAccess(userId);
-    return { pro: { active: pro, until, price: catalog.price } };
+    const { member, pro, until } = await viewerAccess(userId);
+    return { pro: { active: pro, until, price: catalog.price, status: member?.status ?? "none" } };
   } catch (error) {
     console.error("[pro] profile", error);
     return {};

@@ -196,8 +196,12 @@ function ProfilePage() {
             <span className="text-xs text-muted">
               {pro.until
                 ? `Open until ${new Date(pro.until).toLocaleDateString("en-US", { month: "long", day: "numeric" })}`
-                : pro.active
+                : pro.status === "declined"
+                  ? "Your last payment didn’t go through"
+                  : pro.active
                   ? "Every pack, ready to save"
+                  : pro.status === "cancelled"
+                    ? "Your Pro has ended. Everything you saved is still yours"
                   : `Members-only packs, ${pro.price}`}
             </span>
           </span>

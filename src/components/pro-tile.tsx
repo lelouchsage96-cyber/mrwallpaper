@@ -1,9 +1,11 @@
 import { ArrowRight, Clock3, Gift, Lock, Sparkles } from "lucide-react";
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { showActionToast } from "@/components/action-toast";
 import { isPlainClick, SoftLink } from "@/components/soft-link";
 import type { ProFree, ProOffer, ProPeek, ProTeasers } from "@/lib/pro/catalog";
 import { useMemberPictures } from "@/lib/pro/use-my-pro";
-import { openSheet } from "@/lib/sheet-history";
+import { closeSheet, openSheet } from "@/lib/sheet-history";
 import { useSheet } from "@/lib/use-sheet";
 import { cn } from "@/lib/utils";
 
@@ -116,9 +118,50 @@ export function ProPicture({ item, picture, line }: { item: ProPeek; picture?: s
   );
 }
 
-const loadSheet = () => import("@/components/pro-sheet");
-const ready = () => void loadSheet().catch(() => undefined);
-const ProSheet = lazy(() => loadSheet().then((code) => ({ default: code.ProSheet })));
+type SheetCode = typeof import("@/components/pro-sheet");
+let sheetCode: SheetCode | null = null;
+
+const loadSheet = () => import("@/components/pro-sheet").then((code) => (sheetCode = code));
+
+/**
+ * Loads it without anyone waiting for it, so nothing may come of it when that
+ * fails: a page repairs itself by loading again (see __root), and this mustn't.
+ */
+function loadQuietly(): Promise<unknown> {
+  const page = window as Window & { __mwQuiet?: number };
+  page.__mwQuiet = (page.__mwQuiet ?? 0) + 1;
+  return loadSheet()
+    .catch(() => undefined)
+    .finally(() => (page.__mwQuiet! -= 1));
+}
+
+function ready(): void {
+  if (!sheetCode && navigator.onLine) void loadQuietly();
+}
+
+/** The sheet, or the dimmed page until its code is here. */
+function Sheet(props: Parameters<SheetCode["ProSheet"]>[0]) {
+  const [code, setCode] = useState(sheetCode);
+  useEffect(() => {
+    if (sheetCode) return setCode(sheetCode);
+    let gone = false;
+    void loadQuietly()
+      // Asked for again out loud, now that someone is waiting: after an update of the site, the page loads itself anew.
+      .then(() => sheetCode ?? (navigator.onLine ? loadSheet() : null))
+      .catch(() => null)
+      .then((here) => {
+        if (gone) return;
+        if (here) return setCode(here);
+        closeSheet();
+        showActionToast(navigator.onLine ? "That didn’t open. Please try again." : "You’re offline. Connect and try again.");
+      });
+    return () => {
+      gone = true;
+    };
+  }, []);
+  if (code) return <code.ProSheet {...props} />;
+  return createPortal(<button type="button" aria-label="Close" onClick={closeSheet} className="mw-backdrop fixed inset-0 z-50 bg-bg/80" />, document.body);
+}
 
 /**
  * Leads to a Pro design. A tap opens it over the page you are on, and closing
@@ -165,11 +208,7 @@ export function DesignLink({
       >
         {children}
       </SoftLink>
-      {open ? (
-        <Suspense fallback={null}>
-          <ProSheet item={item} free={free} offer={offer} picture={picture} />
-        </Suspense>
-      ) : null}
+      {open ? <Sheet item={item} free={free} offer={offer} picture={picture} /> : null}
     </>
   );
 }

@@ -185,7 +185,7 @@ export type OpsSession = {
   /** Private pages this account may open. The page only learns of them here, so others never see a trace. */
   tools?: { href: string; label: string; hint: string }[];
   /** Only while Pro is open. `until` is set when someone has cancelled. */
-  pro?: { active: boolean; until: number | null; price: string };
+  pro?: { active: boolean; until: number | null; price: string; status: "active" | "declined" | "cancelled" | "none" };
 };
 
 export type OpsOverview = {

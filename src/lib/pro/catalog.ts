@@ -177,7 +177,7 @@ export function weeklyItem(catalog: ProCatalog, now: number): ProItem | null {
 }
 
 /** What a page may show about a design to someone without Pro. */
-export type ProPeek = { id: string; title: string; width: number; height: number; blur: string; marked: string | null; opensAt: number | null };
+export type ProPeek = { id: string; title: string; width: number; height: number; blur: string; marked: string | null; opensAt: number | null; /** Its own page, for early access. Everyone finds it there from that day. */ path: string | null };
 export type ProFree = ProPeek & {
   bytes: number;
   filename: string;
@@ -194,6 +194,7 @@ const peek = (item: ProItem): ProPeek => ({
   blur: item.blur,
   marked: item.marked ?? null,
   opensAt: item.opensAt ?? null,
+  path: (item.opensAt !== undefined && item.page && item.from?.path) || null,
 });
 
 /** What the sheet over a locked design says about joining. */
@@ -260,10 +261,14 @@ export function moreEarly(catalog: ProCatalog | null, from: number): ProPeek[] {
   return catalog?.open ? earlyItems(catalog).slice(from, from + EARLY_MORE).map(peek) : [];
 }
 
-/** One design for a link that leads straight to it. */
-export function onePeek(catalog: ProCatalog | null, id: string): { item: ProPeek; pack: string } | null {
+/** One design for a link that leads straight to it. `free`: it has opened to everyone, and this is its page. */
+export type OneDesign = { item: ProPeek; pack: string } | { free: { title: string; path: string } } | null;
+
+export function onePeek(catalog: ProCatalog | null, id: string): OneDesign {
   const found = catalog?.open ? findItem(catalog, id) : null;
-  return found?.pack.published ? { item: peek(found.item), pack: found.pack.title } : null;
+  if (found?.pack.published) return { item: peek(found.item), pack: found.pack.title };
+  const opened = catalog?.opened?.find((item) => item.id === id);
+  return opened?.from ? { free: { title: opened.title, path: opened.from.path } } : null;
 }
 
 /** A wallpaper's own page while only members have it: what Google and a shared link find. */

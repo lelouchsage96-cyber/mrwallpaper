@@ -16,6 +16,7 @@ import {
   safeJoinUrl,
   weekNumber,
   weeklyItem,
+  type OneDesign,
   type ProCatalog,
   type ProPack,
   type ProPageData,
@@ -23,7 +24,7 @@ import {
   type ProTeasers,
 } from "@/lib/pro/catalog";
 import { PRIVATE_DOCUMENT_CACHE } from "@/lib/cache-headers";
-import { newMember, proAccess } from "@/lib/pro/member";
+import { newMember, proAccess, type ProMember } from "@/lib/pro/member";
 import { inOwnWords, toShow, typed, withNames, withOwnWords } from "@/lib/pro/naming";
 import { optionalAuthMiddleware } from "@/lib/server/optional-auth";
 
@@ -66,7 +67,7 @@ export const getMoreEarly = createServerFn({ method: "GET" })
 /** A design that a link leads to, when the page didn't come with it. */
 export const getProDesign = createServerFn({ method: "GET" })
   .validator(z.object({ id: itemId }))
-  .handler(async ({ data }): Promise<{ item: ProPeek; pack: string } | null> => {
+  .handler(async ({ data }): Promise<OneDesign> => {
     const { checkedCatalog } = await server();
     return checkedCatalog((catalog) => onePeek(catalog, data.id));
   });
@@ -77,13 +78,15 @@ export type MyPro = {
   pro: boolean;
   /** Cancelled, and Pro stays until then. */
   until: number | null;
-  declined: boolean;
+  status: ProMember["status"];
   gift: boolean;
+  /** The role here that Pro comes with. */
+  role: "admin" | "moderator" | null;
   /** Clear pictures of the locked designs, for someone who has Pro. */
   pictures: Record<string, string>;
 };
 
-const NOBODY: MyPro = { signedIn: false, connected: false, pro: false, until: null, declined: false, gift: false, pictures: {} };
+const NOBODY: MyPro = { signedIn: false, connected: false, pro: false, until: null, status: "none", gift: false, role: null, pictures: {} };
 
 export const getMyPro = createServerFn({ method: "GET" })
   .middleware([optionalAuthMiddleware])
@@ -102,23 +105,30 @@ export const getMyPro = createServerFn({ method: "GET" })
       connected: Boolean(member?.patreonId),
       pro,
       until,
-      declined: !pro && member?.status === "declined",
+      status: member?.status ?? "none",
       gift: member?.gift ?? false,
+      role: null,
       pictures,
     };
   });
 
-export type ProDownload = { ok: true; url: string; preview: string; filename: string } | { ok: false };
+export type ProDownload =
+  | { ok: true; url: string; preview: string; filename: string }
+  /** `gone`: it isn't in Pro any more. `locked`: this person doesn't have Pro. */
+  | { ok: false; why: "gone" | "locked" };
 
 /** The clear picture and the full file of one design, for someone who has Pro. */
 export const openProDesign = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(z.object({ id: itemId }))
   .handler(async ({ context, data }): Promise<ProDownload> => {
-    const { fileLink, viewerAccess, visitorCatalog } = await server();
-    const catalog = await visitorCatalog();
-    const found = catalog && findItem(catalog, data.id);
-    if (!found?.pack.published || !(await viewerAccess(context.userId)).pro) return { ok: false };
+    const { checkedCatalog, fileLink, viewerAccess } = await server();
+    const found = await checkedCatalog((catalog) => {
+      const match = catalog && findItem(catalog, data.id);
+      return match?.pack.published ? match : null;
+    });
+    if (!found) return { ok: false, why: "gone" };
+    if (!(await viewerAccess(context.userId)).pro) return { ok: false, why: "locked" };
     return {
       ok: true,
       url: fileLink(data.id, "full", 30),

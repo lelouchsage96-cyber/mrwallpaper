@@ -184,8 +184,9 @@ test("a membership nobody can confirm for five weeks stops counting", async () =
 test("one Patreon account unlocks one site account", async () => {
   const { app, patreon, pro } = await setUp();
   patreon.join("ana", START);
-  await connectMember(app, "user-one", "code-ana");
-  await connectMember(app, "user-two", "code-ana");
+  assert.equal((await connectMember(app, "user-one", "code-ana")).moved, false);
+  assert.equal((await connectMember(app, "user-one", "code-ana")).moved, false, "the same account again");
+  assert.equal((await connectMember(app, "user-two", "code-ana")).moved, true);
   assert.equal((await pro("user-one")).pro, false);
   assert.equal((await pro("user-two")).pro, true);
   await app.store.forget("user-one");
@@ -197,7 +198,7 @@ test("one Patreon account unlocks one site account", async () => {
 test("a gift stays on whatever Patreon says", async () => {
   const { app, patreon, pro, tell } = await setUp();
   patreon.join("ana", START);
-  const member = await connectMember(app, "user-ana", "code-ana");
+  const { member } = await connectMember(app, "user-ana", "code-ana");
   await app.store.saveMember({ ...member, gift: true });
   patreon.change("ana", { patron_status: "former_patron", last_charge_status: "Refunded" });
   await tell("ana");

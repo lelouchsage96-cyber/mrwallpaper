@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getSessionUser } from "@/lib/auth/verify.server";
+import { CONNECT_PATH } from "@/lib/pro/join";
 import { authorizeUrl, keyFault, keysRefused } from "@/lib/pro/patreon";
 import { packStep } from "@/lib/pro/secrets";
 import { isAdmin, patreonApp, siteSecret } from "@/lib/server/pro.server";
@@ -17,9 +18,14 @@ export const Route = createFileRoute("/auth/patreon/start")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const as = new URL(request.url).searchParams.get("as") === "owner" ? "owner" : "member";
+        const query = new URL(request.url).searchParams;
+        const as = query.get("as") === "owner" ? "owner" : "member";
         const user = await getSessionUser();
-        if (!user) return go(`/login?next=${encodeURIComponent(as === "owner" ? "/ops/pro" : "/pro")}`);
+        if (!user) {
+          // Came straight from signing in and still nobody: sending them back would go round in circles.
+          if (query.get("from") === "login") return go("/pro?patreon=again");
+          return go(`/login?next=${encodeURIComponent(as === "owner" ? "/ops/pro" : `${CONNECT_PATH}?from=login`)}`);
+        }
         if (as === "owner" && !(await isAdmin(user.id))) return go("/pro");
         const app = await patreonApp();
         if (!app) return go(as === "owner" ? "/ops/pro?patreon=keys" : "/pro?patreon=error");

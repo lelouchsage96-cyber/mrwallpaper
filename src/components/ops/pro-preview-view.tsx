@@ -6,7 +6,7 @@ import { ProView } from "@/components/pro-view";
 import type { MyPro, ProPreview } from "@/lib/server/pro";
 import { cn } from "@/lib/utils";
 
-const VISITOR: MyPro = { signedIn: false, connected: false, pro: false, until: null, declined: false, gift: false, pictures: {} };
+const VISITOR: MyPro = { signedIn: false, connected: false, pro: false, until: null, status: "none", gift: false, role: null, pictures: {} };
 
 /** The Pro page as a visitor and as a member will see it, with a bar to switch between the two. */
 export function ProPreviewView({ preview }: { preview: ProPreview }) {
@@ -21,7 +21,7 @@ export function ProPreviewView({ preview }: { preview: ProPreview }) {
     [member, files],
   );
 
-  const openFile = useCallback(async (id: string) => files[id] ?? ({ ok: false } as const), [files]);
+  const openFile = useCallback(async (id: string) => files[id] ?? ({ ok: false, why: "gone" } as const), [files]);
 
   /** The buttons that lead to Patreon look as they will, and lead nowhere. */
   function hold(event: MouseEvent) {
