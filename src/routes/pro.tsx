@@ -5,12 +5,12 @@ import { showActionToast } from "@/components/action-toast";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { NotFoundPage } from "@/components/not-found-page";
-import { BlurredPicture, freePicture, LockBadge, ProPicture, ProTag, rememberPro } from "@/components/pro-tile";
+import { BlurredPicture, freePicture, LockBadge, MarkedPicture, ProPicture, ProTag, rememberPro } from "@/components/pro-tile";
 import { SiteFooter } from "@/components/site-footer";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { HOME_PATH } from "@/lib/brand";
 import { qualityLabel } from "@/lib/download-sizes";
-import type { ProFree, ProPageData, ProPeek } from "@/lib/pro/catalog";
+import { FREE_A_DAY, type ProFree, type ProPageData, type ProPeek } from "@/lib/pro/catalog";
 import { savePicture } from "@/lib/save-picture";
 import { pageHead } from "@/lib/seo";
 import { disconnectPatreon, getMyPro, getProPage, openProDesign, type MyPro } from "@/lib/server/pro";
@@ -215,18 +215,19 @@ function Hero({ page, join, me }: { page: ProPageData; join: ReactNode; me: MyPr
         </p>
         <h1 className="mt-4 font-display text-[2.7rem] leading-[1.02] text-fg text-balance sm:text-6xl">New packs, made only for members</h1>
         <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-muted sm:text-base">
-          Our own original designs, in packs you won’t find in the free gallery. Everything that’s free today stays free.
+          Our own original designs, clean and full size. The free gallery stays, with new free wallpapers coming in all the time.
         </p>
         <ul className="mt-5 grid gap-2 text-[15px] text-fg">
           <Point>Every pack, old and new, while you’re a member</Point>
-          <Point>The full-size file of each design, up to 4K</Point>
+          <Point>The clean, full-size file of each design, up to 4K</Point>
+          <Point>No daily limit on free wallpapers. A free account gets {FREE_A_DAY} a day</Point>
           <Point>Opens on any phone or computer you sign in to</Point>
         </ul>
         <div className="mt-7">{join}</div>
       </div>
       <div className="relative mx-auto h-[330px] w-full max-w-[400px] sm:h-[430px] sm:max-w-[480px]" aria-hidden="true">
-        {left ? <FanCard className="left-[2%] top-[9%] -rotate-[8deg]" blur={left.blur} /> : null}
-        {right ? <FanCard className="right-[2%] top-[9%] rotate-[8deg]" blur={right.blur} /> : null}
+        {left ? <FanCard className="left-[2%] top-[9%] -rotate-[8deg]" item={left} /> : null}
+        {right ? <FanCard className="right-[2%] top-[9%] rotate-[8deg]" item={right} /> : null}
         <span className="absolute inset-y-0 left-1/2 block aspect-[9/17.5] -translate-x-1/2 overflow-hidden rounded-[30px] bg-elevated shadow-[0_30px_70px_-20px_rgb(0_0_0_/_0.75)] ring-[5px] ring-[#1a1a1d] outline outline-1 outline-white/25">
           <BlurredPicture blur={page.free.blur} />
           <img src={freePicture(page.free, "card")} alt="" fetchPriority="high" className="absolute inset-0 size-full object-cover" />
@@ -236,11 +237,11 @@ function Hero({ page, join, me }: { page: ProPageData; join: ReactNode; me: MyPr
   );
 }
 
-function FanCard({ blur, className }: { blur: string; className: string }) {
+function FanCard({ item, className }: { item: ProPeek; className: string }) {
   return (
     <span className={cn("absolute block h-[82%] aspect-[9/17.5] overflow-hidden rounded-[24px] ring-1 ring-white/20 shadow-[0_20px_50px_-20px_rgb(0_0_0_/_0.7)]", className)}>
-      <BlurredPicture blur={blur} />
-      <LockBadge className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
+      <MarkedPicture item={item} eager />
+      <LockBadge className={cn("absolute top-3 size-9", className.startsWith("left") ? "left-3" : "right-3")} />
     </span>
   );
 }
@@ -359,7 +360,7 @@ function HowItWorks({ price, join }: { price: string; join: ReactNode }) {
 
 const QUESTIONS = [
   ["What happens if I cancel?", "Your packs stay open until the end of the time you paid for, then they lock again. Anything you saved is still on your device."],
-  ["Is the free gallery changing?", "No. The wallpapers, PFPs and banners that are free today stay free to download."],
+  ["Is the free gallery staying?", `Yes, and new free wallpapers keep coming. A free account can download ${FREE_A_DAY} a day. Now and then one of our own designs may move to Pro, and anything you’ve saved stays yours.`],
   ["What do you see from my Patreon?", "Only who you are on Patreon and whether you’re a member of our page. We don’t ask for your email or your other memberships."],
   ["What may I do with the designs?", "They’re for your own devices and profiles. Please don’t resell them or post the packs anywhere else."],
 ] as const;
@@ -466,9 +467,9 @@ function Viewer({
         className="mw-sheet relative flex max-h-[94dvh] w-full max-w-md flex-col overflow-y-auto rounded-t-[26px] bg-surface shadow-[var(--shadow-border)] sm:max-w-3xl sm:flex-row sm:overflow-hidden sm:rounded-[26px]"
       >
         <div className="relative mx-auto mt-5 h-[48dvh] shrink-0 overflow-hidden rounded-[20px] sm:m-0 sm:h-[min(78dvh,620px)] sm:rounded-none" style={{ aspectRatio: item.width > item.height ? "16 / 10" : "9 / 16" }}>
-          <BlurredPicture blur={item.blur} />
+          <MarkedPicture item={item} eager />
           {file ? <img src={file.preview} alt={item.title} className="absolute inset-0 size-full object-cover" /> : null}
-          {mode === "locked" ? <LockBadge className="absolute left-1/2 top-1/2 size-14 -translate-x-1/2 -translate-y-1/2" /> : null}
+          {mode === "locked" ? <LockBadge className="absolute left-3 top-3" /> : null}
         </div>
         <div className="flex min-w-0 flex-1 flex-col justify-center p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-8">
           <p className="text-sm text-muted">{pack}</p>
@@ -479,7 +480,7 @@ function Viewer({
           {mode === "locked" ? (
             <>
               <p className="mt-4 text-[15px] leading-relaxed text-fg">
-                Join Pro to see it clearly and save it, together with every other pack. It’s {price}.
+                This is a small preview with our mark. Join Pro for the clean, full-size file, together with every other pack. It’s {price}.
               </p>
               <div className="mt-5">{join}</div>
             </>

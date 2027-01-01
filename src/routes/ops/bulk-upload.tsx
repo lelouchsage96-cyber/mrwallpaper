@@ -555,7 +555,11 @@ function OpsBulkUploadPage() {
           <h1 className="mt-1 font-display text-4xl text-fg">Bulk upload</h1>
           <p className="mt-2 max-w-2xl text-sm text-muted">
             Prepare, review and publish up to {MAX_BATCH} wallpapers, PFPs or TikTok banners in one batch. Nothing publishes
-            until you choose Publish selected.
+            until you choose Publish selected. For a batch of Pro ones, add them to a pack under{" "}
+            <Link to="/ops/pro" className="text-fg underline underline-offset-4">
+              Pro
+            </Link>
+            .
           </p>
         </div>
         <Link

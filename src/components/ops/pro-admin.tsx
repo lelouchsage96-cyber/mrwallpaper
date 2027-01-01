@@ -1,10 +1,11 @@
-import { Check, CircleAlert, Gift, ImagePlus, Link2, Plus, Trash2 } from "lucide-react";
+import { Check, CircleAlert, Gift, ImagePlus, Link2, Plus, Trash2, Undo2 } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { qualityLabel } from "@/lib/download-sizes";
 import { priceLabel, weekNumber, weekStart, type ProItem, type ProPack } from "@/lib/pro/catalog";
-import { prepareDesign } from "@/lib/pro/prepare";
+import { addDesign, prepareDesign } from "@/lib/pro/prepare";
 import { removeProItem, renameProItem, saveProPack, saveProSettings, setWeeklyFree, type ProAdmin } from "@/lib/server/pro";
 import { cn } from "@/lib/utils";
 
@@ -137,7 +138,12 @@ export function ProAdminView({
         <div>
           <h2 className="font-display text-2xl text-fg">Packs</h2>
           <p className="mt-1 max-w-xl text-sm text-muted">
-            Only your own designs: no brands, characters or famous people. The week’s free design changes every Monday, by itself or by your pick.
+            Only your own designs: no brands, characters or famous people. The week’s free design changes every Monday, by itself or by your pick. To
+            use a wallpaper that’s already on the site, flip its Pro switch under{" "}
+            <Link to="/ops/wallpapers" className="text-fg underline underline-offset-4">
+              Wallpapers
+            </Link>
+            .
           </p>
         </div>
         <Button
@@ -231,17 +237,7 @@ function PackEditor({
         failed.push(design === "size" ? `${file.name} is over 15 MB` : `${file.name} isn’t a picture this browser can open`);
         continue;
       }
-      const form = new FormData();
-      form.set("pack", pack.id);
-      form.set("title", design.title);
-      form.set("width", String(design.width));
-      form.set("height", String(design.height));
-      form.set("blur", design.blur);
-      form.set("full", design.file);
-      form.set("preview", design.preview);
-      form.set("card", design.card);
-      const response = await fetch("/api/pro/add", { method: "POST", body: form }).catch(() => null);
-      if (!response?.ok) failed.push(`${file.name} didn’t upload`);
+      if (!(await addDesign(pack.id, design))) failed.push(`${file.name} didn’t upload`);
     }
     setAdding(null);
     onNote(failed.length > 0 ? `${files.length - failed.length} added. ${failed.join(". ")}.` : `${files.length} added.`);
@@ -305,13 +301,16 @@ function DesignTile({ item, picture, free, published, run }: { item: ProItem; pi
         {free ? <span className="absolute left-2 top-2 rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-semibold text-black">Free until {until}</span> : null}
         <button
           type="button"
-          aria-label={`Delete ${item.title}`}
+          aria-label={item.from ? `Make ${item.title} free again` : `Delete ${item.title}`}
           onClick={() => {
-            if (window.confirm(`Delete “${item.title}” from Pro? Its files are deleted for good.`)) void run(() => removeProItem({ data: { id: item.id } }), "Deleted.");
+            const question = item.from
+              ? `Make “${item.title}” free again? It goes back to the free gallery, with its old page.`
+              : `Delete “${item.title}” from Pro? Its files are deleted for good.`;
+            if (window.confirm(question)) void run(() => removeProItem({ data: { id: item.id } }), item.from ? "Free again." : "Deleted.");
           }}
           className="absolute right-1.5 top-1.5 grid size-9 place-items-center rounded-full bg-black/55 text-white"
         >
-          <Trash2 className="size-4" aria-hidden="true" />
+          {item.from ? <Undo2 className="size-4" aria-hidden="true" /> : <Trash2 className="size-4" aria-hidden="true" />}
         </button>
       </div>
       <input
@@ -324,7 +323,10 @@ function DesignTile({ item, picture, free, published, run }: { item: ProItem; pi
         }}
         className="mt-1.5 w-full truncate rounded bg-transparent py-1 text-sm text-fg outline-none focus-visible:ring-2 focus-visible:ring-ring"
       />
-      <p className="text-xs text-subtle">{qualityLabel(item.width, item.height)}</p>
+      <p className="text-xs text-subtle">
+        {qualityLabel(item.width, item.height)}
+        {item.from ? (item.from.moved ? " · From your free gallery" : " · Still free until this opens") : ""}
+      </p>
       {published && !free ? (
         <button
           type="button"

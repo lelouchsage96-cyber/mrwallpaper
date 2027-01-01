@@ -5,7 +5,7 @@ import type { ProBucket, PutOptions } from "./store.ts";
 /** Stand-ins for the private bucket and for Patreon, used only by the tests. */
 
 export class MemoryBucket implements ProBucket {
-  readonly files = new Map<string, { bytes: Uint8Array<ArrayBuffer>; etag: string; meta?: Record<string, string> }>();
+  readonly files = new Map<string, { bytes: Uint8Array<ArrayBuffer>; etag: string; meta?: Record<string, string>; http?: PutOptions["httpMetadata"] }>();
   private count = 0;
 
   async get(key: string) {
@@ -14,6 +14,7 @@ export class MemoryBucket implements ProBucket {
     return {
       etag: file.etag,
       size: file.bytes.length,
+      httpMetadata: file.http,
       body: new Response(file.bytes).body!,
       text: async () => new TextDecoder().decode(file.bytes),
     };
@@ -24,7 +25,7 @@ export class MemoryBucket implements ProBucket {
     if (match !== undefined && now?.etag !== match) return null;
     const bytes = typeof value === "string" ? new TextEncoder().encode(value) : new Uint8Array(value);
     const etag = String((this.count += 1));
-    this.files.set(key, { bytes, etag, meta: options?.customMetadata });
+    this.files.set(key, { bytes, etag, meta: options?.customMetadata, http: options?.httpMetadata });
     return { etag };
   }
   async delete(key: string | string[]) {

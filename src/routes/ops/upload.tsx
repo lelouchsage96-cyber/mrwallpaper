@@ -3,6 +3,8 @@ import { AlertTriangle, Check, Cloud, RotateCcw, Sparkles, Upload } from "lucide
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { addFileToPro, firstPack, PackChoice, ProToggle } from "@/components/ops/pro-switch";
+import { getProPicks, type ProPicks } from "@/lib/server/pro";
 import { encodePlate } from "@/lib/encode-plate";
 import { getBearerToken } from "@/lib/auth/client";
 import { sha256Blob } from "@/lib/hash";
@@ -68,6 +70,13 @@ function OpsUploadPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [conflicts, setConflicts] = useState<SeoConflict[]>([]);
   const [confirmedConflicts, setConfirmedConflicts] = useState(false);
+
+  // Pro: the file goes straight into a pack and never into the free gallery.
+  const [picks, setPicks] = useState<ProPicks | null>(null);
+  const [pack, setPack] = useState<string | null>(null);
+  useEffect(() => {
+    void getProPicks().then(setPicks, () => undefined);
+  }, []);
 
   useEffect(() => {
     void getOpsUploadMeta()
@@ -161,6 +170,15 @@ function OpsUploadPage() {
       setMessage("Choose a wallpaper first.");
       return;
     }
+    if (pack && title.trim().length >= 2) {
+      setBusy(true);
+      setMessage("Uploading…");
+      const added = await addFileToPro(encoded.plate.file, title, pack).catch(() => false);
+      setBusy(false);
+      if (added) void navigate({ to: "/ops/pro" });
+      else setMessage("Upload failed. Please try again.");
+      return;
+    }
     if (title.trim().length < 2 || !categoryId) {
       setMessage("Add a title and category.");
       return;
@@ -226,7 +244,7 @@ function OpsUploadPage() {
         <div>
           <p className="text-xs font-medium tracking-widest text-subtle uppercase">Admin</p>
           <h1 className="mt-1 font-display text-4xl text-fg">Add wallpaper</h1>
-          <p className="mt-2 text-sm text-muted">Upload once. The original goes to R2 and the wallpaper is published as free.</p>
+          <p className="mt-2 text-sm text-muted">Upload once. It’s published as free, unless you switch on Pro below.</p>
         </div>
         <Link
           to="/ops/import-r2"
@@ -259,6 +277,23 @@ function OpsUploadPage() {
           </span>
         )}
       </button>
+
+      {picks ? (
+        <section className="flex flex-col gap-3 rounded-2xl bg-elevated p-4 shadow-[var(--shadow-border)] sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <div>
+            <h2 className="text-lg font-medium text-fg">Members only</h2>
+            <p className="mt-1 max-w-md text-sm text-muted">
+              {pack
+                ? "It goes into this pack and not into the free gallery. Only a title is needed."
+                : "Switch on Pro for your own originals: no brands, characters or famous people."}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {pack ? <PackChoice picks={picks} value={pack} onChange={setPack} disabled={busy} /> : null}
+            <ProToggle on={pack !== null} disabled={busy} onClick={() => setPack((now) => (now ? null : firstPack(picks)))} label="Make this wallpaper Pro" />
+          </div>
+        </section>
+      ) : null}
 
       <section className="rounded-2xl bg-elevated p-4 shadow-[var(--shadow-border)] sm:p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -373,8 +408,8 @@ function OpsUploadPage() {
       {message ? <p className="text-sm text-muted">{message}</p> : null}
 
       <div className="flex flex-wrap gap-3">
-        <Button disabled={busy || !encoded?.ok || title.trim().length < 2 || !categoryId} onClick={() => void submit()}>
-          {busy ? "Working…" : "Publish free wallpaper"}
+        <Button disabled={busy || !encoded?.ok || title.trim().length < 2 || (!pack && !categoryId)} onClick={() => void submit()}>
+          {busy ? "Working…" : pack ? "Add to Pro" : "Publish free wallpaper"}
         </Button>
         <Button variant="secondary" onClick={() => void navigate({ to: "/ops/wallpapers" })}>
           Cancel

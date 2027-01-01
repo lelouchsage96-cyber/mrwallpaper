@@ -8,6 +8,7 @@ import { seal, unseal } from "./secrets.ts";
  *
  *   catalog.json              packs, settings and the week's pick
  *   items/<id>/<kind>         full, preview and card pictures
+ *   gallery/<wallpaper>/<n>   files of a wallpaper that moved here, to put it back
  *   members/<site user>.json  who has Pro
  *   patreon/<patreon user>    which site account that person connected
  *   owner                     the site's own Patreon keys, locked
@@ -16,12 +17,13 @@ import { seal, unseal } from "./secrets.ts";
 export type StoredObject = {
   etag: string;
   size: number;
+  httpMetadata?: PutOptions["httpMetadata"];
   body: ReadableStream<Uint8Array>;
   text(): Promise<string>;
 };
 export type PutOptions = {
   onlyIf?: { etagMatches?: string; etagDoesNotMatch?: string };
-  httpMetadata?: { contentType?: string };
+  httpMetadata?: { contentType?: string; cacheControl?: string };
   customMetadata?: Record<string, string>;
 };
 export type ProBucket = {
@@ -67,6 +69,18 @@ export class ProStore {
 
   private key(path: string): string {
     return `${this.root}/${path}`;
+  }
+
+  /** The same shelf for files that aren't designs. */
+  shelf(): ProBucket {
+    const at = (key: string) => this.key(key);
+    const { bucket } = this;
+    return {
+      get: (key) => bucket.get(at(key)),
+      put: (key, value, options) => bucket.put(at(key), value, options),
+      delete: (key) => bucket.delete(typeof key === "string" ? at(key) : key.map(at)),
+      list: (options) => bucket.list({ ...options, prefix: at(options.prefix) }),
+    };
   }
 
   async catalog(): Promise<ProCatalog> {

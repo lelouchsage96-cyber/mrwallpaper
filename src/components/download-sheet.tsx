@@ -8,6 +8,7 @@ import { resizedDownloadUrl } from "@/lib/image-resize";
 import { splitBannerIntoTiles } from "@/lib/banner-tiles";
 import { t } from "@/lib/i18n/en";
 import { injectLiveJpeg, injectLiveMov, liveAssetId, zipStore } from "@/lib/live-photo";
+import { DailyLimit } from "@/components/daily-limit";
 import { requestDownload } from "@/lib/server/api";
 import type { DeviceType } from "@/lib/device";
 import type { DownloadRequestResult } from "@/lib/types";
@@ -307,7 +308,9 @@ export function DownloadSheet({
   phoneWidth?: number | null;
 }) {
   const navigate = useNavigate();
-  const [phase, setPhase] = useState<"idle" | "saving" | "ready" | "done" | "guide" | "auth" | "error">("idle");
+  const [phase, setPhase] = useState<"idle" | "saving" | "ready" | "done" | "guide" | "auth" | "limit" | "error">("idle");
+  /** A free account's day, and when the next download opens up. */
+  const [day, setDay] = useState<{ daily: number | null; again?: number }>({ daily: null });
   const [message, setMessage] = useState<string | null>(null);
   const [readyFiles, setReadyFiles] = useState<DownloadFile[]>([]);
   const readyFile = readyFiles[0] ?? null;
@@ -394,7 +397,13 @@ export function DownloadSheet({
         }));
 
       if (res.status === "needs_auth") {
+        setDay({ daily: res.daily });
         setPhase("auth");
+        return;
+      }
+      if (res.status === "daily_limit") {
+        setDay(res);
+        setPhase("limit");
         return;
       }
       if (res.status === "rate_limited") {
@@ -688,7 +697,9 @@ export function DownloadSheet({
                 You’ve used your 3 free downloads in the last 24 hours.
               </p>
               <p className="mt-1 text-sm text-muted">
-                Sign in or create a free account for unlimited downloads.
+                {day.daily
+                  ? `Sign in or create a free account for ${day.daily} a day.`
+                  : "Sign in or create a free account for unlimited downloads."}
               </p>
             </div>
             <Button
@@ -697,12 +708,14 @@ export function DownloadSheet({
                 void navigate({ to: "/login", search: { next: `/${baseKind}/${wallpaperId}` } })
               }
             >
-              Sign in for unlimited downloads
+              {day.daily ? `Sign in for ${day.daily} a day` : "Sign in for unlimited downloads"}
             </Button>
             <Button variant="ghost" className="w-full" onClick={onClose}>
               Not now
             </Button>
           </div>
+        ) : phase === "limit" ? (
+          <DailyLimit daily={day.daily ?? 0} again={day.again ?? 0} onClose={onClose} />
         ) : phase === "error" ? (
           <div className="mt-4 space-y-4">
             <p className="text-sm text-danger">{message || t.download.failed}</p>

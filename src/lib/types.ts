@@ -168,7 +168,10 @@ export type DownloadRequestResult =
       stillUrl: string | null;
       stillFilename: string | null;
     }
-  | { status: "needs_auth" }
+  /** `daily`: what a free account may download in a day, or null when it has no limit. */
+  | { status: "needs_auth"; daily: number | null }
+  /** A free account used its day: `again` is when the next one opens up. */
+  | { status: "daily_limit"; daily: number; again: number }
   | { status: "rate_limited" }
   | { status: "error"; message: string };
 

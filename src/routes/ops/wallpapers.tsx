@@ -3,6 +3,7 @@ import { ChevronDown } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { ErrorState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/ops/status-badge";
+import { ProSwitch } from "@/components/ops/pro-switch";
 import { OpsThumb } from "@/components/ops/thumb";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +15,7 @@ import {
   setFeaturedSlot,
   updateWallpaperOps,
 } from "@/lib/server/ops";
+import { getProPicks, type ProPicks } from "@/lib/server/pro";
 import type { OpsFeaturedRow, OpsWallpaperRow } from "@/lib/types";
 import { cn, formatCount } from "@/lib/utils";
 
@@ -64,15 +66,23 @@ function Field({
   );
 }
 
-function CatalogRow({
+export function CatalogRow({
   w,
+  picks,
+  onPicked,
   onPatch,
   onPlace,
 }: {
   w: OpsWallpaperRow;
+  /** Null for anyone who isn't an admin: only an admin decides what is Pro. */
+  picks: ProPicks | null;
+  onPicked: () => Promise<void> | void;
   onPatch: (next: Partial<OpsWallpaperRow>) => void;
   onPlace: (slot: "wotd") => void;
 }) {
+  // Its file and page belong to Pro now: only the switch changes anything here.
+  const inPro = Boolean(picks?.picked[w.id]) || w.accessType === "premium";
+  const canBePro = picks && w.contentType === "wallpaper" && (w.status === "approved" || inPro);
   return (
     <li className="px-4 py-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-4">
@@ -84,7 +94,7 @@ function CatalogRow({
           >
             <span className="flex min-w-0 items-center gap-2">
               <span className="min-w-0 truncate text-sm font-medium text-fg">{w.title}</span>
-              <StatusBadge status={w.status} />
+              {inPro ? <ProMark /> : <StatusBadge status={w.status} />}
             </span>
             <span className="mt-0.5 block truncate text-xs text-muted">
               {w.categoryName}
@@ -96,7 +106,7 @@ function CatalogRow({
           </a>
         </div>
         <div className="flex flex-wrap items-center gap-2 lg:max-w-xl lg:justify-end">
-          {w.contentType === "wallpaper" ? (
+          {w.contentType === "wallpaper" && !inPro ? (
             <Link
               to="/ops/wallpaper-edit/$id"
               params={{ id: w.id }}
@@ -114,7 +124,7 @@ function CatalogRow({
             <option value="tablet">{t.ops.device.tablet}</option>
             <option value="both">{t.ops.device.both}</option>
           </Select>
-          <Select
+          {inPro ? null : <Select
             value={w.status}
             aria-label={t.ops.wallpapers}
             onChange={(v) => onPatch({ status: v })}
@@ -124,8 +134,8 @@ function CatalogRow({
                 {t.ops.status[s]}
               </option>
             ))}
-          </Select>
-          {w.contentType === "wallpaper" ? (
+          </Select>}
+          {w.contentType === "wallpaper" && !inPro ? (
             <Select
               value=""
               aria-label={t.ops.placeOn}
@@ -141,6 +151,11 @@ function CatalogRow({
           ) : null}
         </div>
       </div>
+      {canBePro ? (
+        <div className="mt-3">
+          <ProSwitch wallpaperId={w.id} title={w.title} picks={picks} onChanged={onPicked} />
+        </div>
+      ) : null}
       <details className="group mt-3">
         <summary className="flex h-9 w-fit cursor-pointer list-none items-center gap-1 text-xs text-muted hover:text-fg [&::-webkit-details-marker]:hidden">
           <ChevronDown className="size-3.5 shrink-0 transition-transform duration-150 group-open:rotate-180" />
@@ -216,6 +231,10 @@ function CatalogRow({
   );
 }
 
+function ProMark() {
+  return <span className="shrink-0 rounded-full bg-[#cdb9ff] px-2 py-0.5 text-[11px] font-semibold text-[#2e1065]">Pro</span>;
+}
+
 function OpsWallpapersPage() {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
@@ -226,6 +245,10 @@ function OpsWallpapersPage() {
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState(false);
+  const [picks, setPicks] = useState<ProPicks | null>(null);
+
+  const loadPicks = () => getProPicks().then(setPicks, () => setPicks(null));
+  useEffect(() => void loadPicks(), []);
 
   function load() {
     setLoading(true);
@@ -386,6 +409,8 @@ function OpsWallpapersPage() {
               <CatalogRow
                 key={w.id}
                 w={w}
+                picks={picks}
+                onPicked={loadPicks}
                 onPatch={(next) => void patch(w.id, next)}
                 onPlace={(slot) => {
                   void setFeaturedSlot({

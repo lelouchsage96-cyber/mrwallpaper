@@ -58,8 +58,8 @@ export function LockBadge({ className }: { className?: string }) {
 }
 
 /**
- * The blurred stand-in. A tiny picture stretched large: there is no sharper one
- * behind it. The filter only smooths its few pixels out.
+ * The stand-in until a picture has loaded: a tiny one stretched large. The
+ * filter only smooths its few pixels out.
  */
 export function BlurredPicture({ blur, className }: { blur: string; className?: string }) {
   return <img src={blur} alt="" aria-hidden="true" decoding="async" className={cn("size-full scale-[1.12] object-cover blur-[7px]", className)} />;
@@ -90,24 +90,47 @@ function Caption({ title, line }: { title: string; line: string }) {
   );
 }
 
-/** One Pro design as a picture tile: blurred with a lock, or clear for someone who has Pro. */
+/** What everyone may see of a locked design: clear, small and marked. The blur shows until it is here. */
+export function MarkedPicture({ item, eager, className }: { item: Pick<ProPeek, "title" | "blur" | "marked">; eager?: boolean; className?: string }) {
+  return (
+    <>
+      <BlurredPicture blur={item.blur} className={className} />
+      {item.marked ? (
+        <img
+          src={item.marked}
+          alt={item.title}
+          loading={eager ? "eager" : "lazy"}
+          decoding="async"
+          draggable={false}
+          onError={(event) => (event.currentTarget.hidden = true)}
+          className={cn("absolute inset-0 size-full object-cover", className)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** One Pro design as a picture tile: marked with a lock, or the clean one for someone who may have it. */
 export function ProPicture({ item, picture, line }: { item: ProPeek; picture?: string; line: string }) {
   const [failed, setFailed] = useState(false);
   return (
     <span className={cn("relative block overflow-hidden", item.width > item.height ? "aspect-[16/10]" : "aspect-[9/16]")}>
-      <BlurredPicture blur={item.blur} />
       {picture && !failed ? (
-        <img
-          src={picture}
-          alt={item.title}
-          loading="lazy"
-          decoding="async"
-          onError={() => setFailed(true)}
-          className="absolute inset-0 size-full object-cover"
-        />
-      ) : picture ? null : (
-        <LockBadge className="absolute left-1/2 top-[44%] -translate-x-1/2 -translate-y-1/2 transition-transform duration-200 lg:group-hover:scale-110" />
+        <>
+          <BlurredPicture blur={item.blur} />
+          <img
+            src={picture}
+            alt={item.title}
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailed(true)}
+            className="absolute inset-0 size-full object-cover"
+          />
+        </>
+      ) : (
+        <MarkedPicture item={item} className="transition-transform duration-300 ease-out lg:group-hover:scale-[1.03]" />
       )}
+      {picture ? null : <LockBadge className="absolute right-2 top-2 size-8 [&>svg]:size-[15px]" />}
       <Caption title={item.title} line={line} />
     </span>
   );
@@ -170,7 +193,7 @@ export function nextPageTile(page: number): ReactNode {
 
 /**
  * Where Pro designs sit in a grid of free ones: `free` is the place of the
- * week's free design, `locked` the places of the blurred ones.
+ * week's free design, `locked` the places of the others.
  */
 export function proInserts(pro: ProTeasers | null | undefined, places: { free?: number; locked?: number[] }): GridInsert[] {
   if (!pro) return [];

@@ -20,6 +20,8 @@ const RESULTS: Record<string, string> = {
   error: "Patreon didn’t answer. Check the two keys in Cloudflare, then try again.",
 };
 
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 function OpsProPage() {
   const { patreon } = Route.useSearch();
   const [data, setData] = useState<ProAdmin | null>(null);
@@ -29,7 +31,8 @@ function OpsProPage() {
   async function load() {
     setError(false);
     try {
-      setData(await getProAdmin());
+      // Right after a site update the first answer can fail, so ask twice before saying so.
+      setData(await getProAdmin().catch(() => wait(1_200).then(() => getProAdmin())));
     } catch {
       setError(true);
     }

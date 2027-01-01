@@ -198,7 +198,7 @@ export const updateOpsWallpaperMetadata = createServerFn({ method: "POST" })
            description = $2,
            category_id = $3,
            device_type = $4,
-           status = $5,
+           status = case when access_type = 'premium' then status else $5 end, -- the Pro switch decides there
            alt_text = $6,
            primary_keyword = $7,
            seo_title = $8,
@@ -271,7 +271,7 @@ export const replaceOpsWallpaperImage = createServerFn({ method: "POST" })
     if (!wallpaperId) return { ok: false as const, error: "not_found" as const };
 
     const current = await sql.query<{ id: string }>(
-      `select id from wallpapers where id = $1 limit 1`,
+      `select id from wallpapers where id = $1 and access_type = 'free' limit 1`,
       [wallpaperId],
     );
     if (!current[0]) return { ok: false as const, error: "not_found" as const };

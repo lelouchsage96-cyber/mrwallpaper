@@ -10,6 +10,7 @@ import { PUBLIC_EDGE_CACHE, SETTINGS_EDGE_CACHE } from "@/lib/cache-headers";
 import { mergeMediation } from "@/lib/ads";
 import { holidayLook, isChristmasItem, ringNeighbors } from "@/lib/holiday";
 import { downloadExt, resolveOriginal, resolveThumb } from "@/lib/media";
+import { FREE_A_DAY } from "@/lib/pro/catalog";
 import { buildRelatedSections, relatedCategoriesFrom } from "@/lib/related-sections";
 import {
   fetchCardList,
@@ -1088,28 +1089,54 @@ export const requestDownload = createServerFn({ method: "POST" })
     const guestUserId =
       guestId && /^[a-zA-Z0-9_-]{8,64}$/.test(guestId) ? `guest:${guestId}` : null;
 
-    // Every wallpaper is free. Signed-in users have no daily cap; guests are
-    // limited per day below.
+    // Once Pro is open a free account has a day's worth, and Pro has no limit.
+    // Until then only guests are limited.
+    const { visitorCatalog } = await import("./pro.server");
+    const daily = (await visitorCatalog())?.open ? FREE_A_DAY : null;
     if (!userId) {
-      if (!guestUserId) return { status: "needs_auth" };
+      if (!guestUserId) return { status: "needs_auth", daily };
       const recent = await sql.query<{ n: number }>(
         `select count(*)::int as n from downloads
          where user_id = $1 and downloaded_at > now() - interval '1 day'`,
         [guestUserId],
       );
-      if ((recent[0]?.n ?? 0) >= 3) return { status: "needs_auth" };
+      if ((recent[0]?.n ?? 0) >= 3) return { status: "needs_auth", daily };
     }
 
-    const assets = await sql.query<{ path: string; mime: string; storage: string | null; storage_key: string | null }>(
-      `select a.path, a.mime, m.storage, m.storage_key
+    // `full_since` comes along on the file lookup, so the limit costs no extra
+    // trip: among the last day's other wallpapers, the time of the one that
+    // used up the day. Saving the same wallpaper again never counts twice.
+    const assets = await sql.query<{
+      path: string;
+      mime: string;
+      storage: string | null;
+      storage_key: string | null;
+      full_since: string | Date | null;
+    }>(
+      `select a.path, a.mime, m.storage, m.storage_key,
+              ${
+                userId && daily
+                  ? `(select max(d.downloaded_at) from downloads d
+                      where d.user_id = $2 and d.downloaded_at > now() - interval '1 day' and d.wallpaper_id <> $1
+                      group by d.wallpaper_id order by 1 desc offset ${daily - 1} limit 1)`
+                  : "null"
+              } as full_since
        from wallpaper_assets a
        left join media_files m
          on a.path like '/api/media/%'
         and m.id = substring(a.path from 12)
        where a.wallpaper_id = $1 and a.kind = 'original'
        limit 1`,
-      [data.wallpaperId],
+      userId && daily ? [data.wallpaperId, userId] : [data.wallpaperId],
     );
+    const fullSince = assets[0]?.full_since;
+    if (userId && daily && fullSince) {
+      // Only now is it worth asking who this is.
+      const { isAdmin, viewerAccess } = await import("./pro.server");
+      if (!(await viewerAccess(userId)).pro && !(await isAdmin(userId))) {
+        return { status: "daily_limit", daily, again: new Date(fullSince).getTime() + 24 * 60 * 60_000 };
+      }
+    }
     const url = resolveOriginal(data.wallpaperId, assets[0]?.path);
     // Prefer the object on the CDN. The browser falls back to `url` when it
     // cannot read the CDN response (R2 CORS not yet allowing this origin).
