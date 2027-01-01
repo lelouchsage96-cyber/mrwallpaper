@@ -4,7 +4,7 @@ import { NavigationProgress } from "@/components/navigation-progress";
 import { AnalyticsRouteTracker } from "@/lib/analytics";
 import { AuthProvider } from "@/lib/auth/provider";
 import { ActionToastViewport } from "@/components/action-toast";
-import { HolidayClock, HolidayPreviewSwitch } from "@/components/holiday";
+import { HolidayClock } from "@/components/holiday";
 import { NotFoundPage } from "@/components/not-found-page";
 import { ThemeProvider } from "@/components/theme-provider";
 import { BOOT_SCRIPT, STORAGE_SCRIPT } from "@/lib/boot-script";
@@ -110,9 +110,9 @@ const PWA_BOOT_SCRIPT = `
 function RootDocument() {
   return (
     <html lang="en" className="dark antialiased" data-pro-closed={import.meta.env.SSR && knownClosed() ? "" : undefined} suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: STORAGE_SCRIPT + botVisitScript(PUBLIC_SEO.gaId) + PRIVATE_ADDRESS_SCRIPT + PWA_BOOT_SCRIPT }} /><script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} /><HeadContent /></head>
+      <head><script dangerouslySetInnerHTML={{ __html: STORAGE_SCRIPT + botVisitScript(PUBLIC_SEO.gaId) + PRIVATE_ADDRESS_SCRIPT + PWA_BOOT_SCRIPT }} /><script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} /><HeadContent /><meta name="robots" content="noindex, nofollow" /></head>
       <body className="min-h-dvh bg-bg text-fg">
-        <AuthProvider><ThemeProvider><AnalyticsRouteTracker /><NavigationProgress /><Outlet /><ActionToastViewport /><AppUpdatePrompt /><HolidayClock />{__HOLIDAY_PREVIEW__ ? <HolidayPreviewSwitch /> : null}</ThemeProvider></AuthProvider>
+        <AuthProvider><ThemeProvider><AnalyticsRouteTracker /><NavigationProgress /><Outlet /><ActionToastViewport /><AppUpdatePrompt /><HolidayClock /></ThemeProvider></AuthProvider>
         <Scripts />
       </body>
     </html>

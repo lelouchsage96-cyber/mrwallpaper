@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { getMyPro, useCurrentUserState } from "@/lib/pro-pretend"; // TEST COPY ONLY, never ship
 import { LOOK_AGAIN, stillJoining } from "@/lib/pro/join";
 import { galleryCard, mix, onShelf, startingWith, type ShelfFilter } from "@/lib/pro/shelf";
 import { standingOf, type Standing } from "@/lib/pro/standing";
-import { getMyPro, type MyPro } from "@/lib/server/pro";
+import type { MyPro } from "@/lib/server/pro";
 import { JOINING_KEY, PRO_LOOKED_KEY, PRO_SEEN_KEY } from "@/lib/storage-keys";
 import type { WallpaperCard } from "@/lib/types";
 

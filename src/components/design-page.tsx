@@ -7,7 +7,7 @@ import { PRO_ID } from "@/lib/pro/shelf";
 import type { Standing } from "@/lib/pro/standing";
 import { mixCards, useMyPro, useShelf } from "@/lib/pro/use-my-pro";
 import { breadcrumbJsonLd, categoryPath, pageHead, wallpaperMeta } from "@/lib/seo";
-import { openProDesign } from "@/lib/server/pro";
+import { openProDesign } from "@/lib/pro-pretend"; // TEST COPY ONLY, never ship
 import { openSheet } from "@/lib/sheet-history";
 import type { WallpaperCard, WallpaperDetail } from "@/lib/types";
 import { useNowAt } from "@/lib/use-now-at";

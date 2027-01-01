@@ -10,7 +10,8 @@ import { CONNECT_PATH, joinOffer, joinStep } from "@/lib/pro/join";
 import { savePicture, type Saved } from "@/lib/save-picture";
 import { useMyPro } from "@/lib/pro/use-my-pro";
 import type { Standing } from "@/lib/pro/standing";
-import { openProDesign, type MyPro, type ProDownload } from "@/lib/server/pro";
+import { openProDesign } from "@/lib/pro-pretend"; // TEST COPY ONLY, never ship
+import { type MyPro, type ProDownload } from "@/lib/server/pro";
 import { closeSheet } from "@/lib/sheet-history";
 import { useNowAt } from "@/lib/use-now-at";
 import { cn } from "@/lib/utils";

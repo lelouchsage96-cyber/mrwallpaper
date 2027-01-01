@@ -7,9 +7,10 @@ import { Input } from "@/components/ui/input";
 import { qualityLabel } from "@/lib/download-sizes";
 import { EARLY_DAYS, EARLY_PACK, priceLabel, weekNumber, weekStart, type ProItem, type ProPack } from "@/lib/pro/catalog";
 import { MARK_VERSION } from "@/lib/pro/mark";
-import { addDesign, markFrom, prepareDesign, smallPicture } from "@/lib/pro/prepare";
+import { addDesign } from "@/lib/pro-sample-actions";
+import { markFrom, prepareDesign, smallPicture } from "@/lib/pro/prepare";
 import { inOwnWords, toShow, type PackNames } from "@/lib/pro/naming";
-import { markProItem, putBackProNames, removeProItem, renameProItem, saveProPack, saveProSettings, setWeeklyFree, writeProNames, type ProAdmin } from "@/lib/server/pro";
+import { markProItem, putBackProNames, removeProItem, renameProItem, saveProPack, saveProSettings, setWeeklyFree, writeProNames, type ProAdmin } from "@/lib/pro-sample-actions"; // TEST COPY ONLY, never ship
 import { cn } from "@/lib/utils";
 
 const newId = () => crypto.randomUUID().replaceAll("-", "").slice(0, 16);

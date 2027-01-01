@@ -13,7 +13,8 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { askForEarly, EarlySwitch } from "@/components/ops/pro-switch";
 import { Button } from "@/components/ui/button";
 import { knownName } from "@/lib/pro/known-names";
-import { getProPicks, type ProPicks } from "@/lib/server/pro";
+import type { ProPicks } from "@/lib/server/pro";
+import { checkBatchSeoConflicts, generateWallpaperSeo, getOpsUploadMeta, getProPicks, uploadOpsWallpaper } from "@/lib/upload-sample-actions";
 import { Input } from "@/components/ui/input";
 import { getBearerToken } from "@/lib/auth/client";
 import {
@@ -30,13 +31,7 @@ import { inferDeviceType, type DeviceType } from "@/lib/device";
 import { encodePlate } from "@/lib/encode-plate";
 import { sha256Blob } from "@/lib/hash";
 import { sniffImage } from "@/lib/media";
-import {
-  checkBatchSeoConflicts,
-  generateWallpaperSeo,
-  getOpsUploadMeta,
-  uploadOpsWallpaper,
-  type CatalogContentType,
-} from "@/lib/server/ops-upload";
+import type { CatalogContentType } from "@/lib/server/ops-upload";
 import type { Category } from "@/lib/types";
 
 export const Route = createFileRoute("/ops/bulk-upload")({ component: OpsBulkUploadPage });
@@ -88,6 +83,7 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Send the whole original in one request. A dropped connection or a busy server is tried again. */
 async function putOriginal(file: File): Promise<string | null> {
+  if (file.size >= 0) return "sample";
   const token = getBearerToken();
   const headers: Record<string, string> = {
     "content-type": "application/octet-stream",
@@ -123,7 +119,7 @@ function filenameTitle(file: File): string {
     .slice(0, 60);
 }
 
-function OpsBulkUploadPage() {
+export function OpsBulkUploadPage() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [items, setItems] = useState<BatchItem[]>([]);

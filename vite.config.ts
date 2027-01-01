@@ -184,19 +184,17 @@ export default defineConfig(({ command, isPreview }) => ({
                   deployConfig: true,
                   nodeCompat: true,
                   wrangler: {
-              name: "mrwallpaper",
+              name: "mrwallpaper-test", // TEST COPY ONLY, never ship
+              workers_dev: true,
               observability: { enabled: true },
               // Variables and secrets are set on the Worker in Cloudflare, not here.
               keep_vars: true,
               // Private files of the mockup page (/mockups). No public address.
               r2_buckets: [
-                { binding: "MOCKUP_FILES", bucket_name: "mrwallpaper-mockups" },
+                { binding: "MOCKUP_FILES", bucket_name: "mrwallpaper-test-private" },
                 // Wallpaper pictures: admin uploads are streamed straight into it.
-                { binding: "WALLPAPER_FILES", bucket_name: "mrwallpaper" },
+                { binding: "WALLPAPER_FILES", bucket_name: "mrwallpaper-test-public" },
               ],
-              ...(process.env.HYPERDRIVE_ID
-                ? { hyperdrive: [{ binding: "HYPERDRIVE", id: process.env.HYPERDRIVE_ID }] }
-                : {}),
             },
                 },
               })
