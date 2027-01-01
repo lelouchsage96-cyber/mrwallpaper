@@ -30,12 +30,14 @@ export const Route = createFileRoute("/pro")({
     return page;
   },
   staleTime: 60_000,
-  head: () =>
-    pageHead({
-      title: "MrWallpaper Pro: members-only wallpaper packs",
-      description: "Original MrWallpaper designs in packs made for members, plus one Pro design free for everyone each week.",
-      path: "/pro",
-    }),
+  head: ({ loaderData }) =>
+    loaderData
+      ? pageHead({
+          title: "MrWallpaper Pro: members-only wallpaper packs",
+          description: "Original MrWallpaper designs in packs made for members, plus one Pro design free for everyone each week.",
+          path: "/pro",
+        })
+      : { meta: [{ title: "Page not found | MrWallpaper" }, { name: "robots", content: "noindex" }] },
   notFoundComponent: NotFoundPage,
   component: ProPage,
 });
