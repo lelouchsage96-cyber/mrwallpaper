@@ -19,13 +19,31 @@ const items: Array<{ id: string; question: string; answer: ReactNode }> = [
     question: "What is MrWallpaper Pro?",
     answer: (
       <>
-        A paid membership with packs of our own original designs. You join on Patreon, connect it once on the{" "}
+        A paid membership with packs of our own designs, new free wallpapers a few days early, and no daily limit. You join on Patreon and connect it once on the{" "}
         <a href="/pro" className="font-medium text-fg underline underline-offset-4">
           Pro page
         </a>
-        , and the packs open. Members also get new free wallpapers a few days early, while the packs stay only for members. If you cancel, they stay open until the end of the time you paid for.
+        . The packs stay only for members, and early wallpapers open to everyone on their day.
       </>
     ),
+  },
+  {
+    id: "pro-open",
+    question: "I joined on Patreon. How do I open Pro here?",
+    answer: (
+      <>
+        Sign in here, open the{" "}
+        <a href="/pro" className="font-medium text-fg underline underline-offset-4">
+          Pro page
+        </a>{" "}
+        and tap Connect Patreon. You do this once, and then Pro works on every phone and computer where you sign in to the same MrWallpaper account.
+      </>
+    ),
+  },
+  {
+    id: "pro-end",
+    question: "What happens if I cancel Pro or a payment fails?",
+    answer: <>If you cancel on Patreon, Pro stays open until the end of the time you paid for. If a payment fails or is refunded, Pro closes, and it opens again once the payment goes through. What you saved to your device stays yours, and the free gallery stays open either way.</>,
   },
   {
     id: "account",

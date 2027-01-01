@@ -43,11 +43,24 @@ export const privacyPolicy: LegalText = {
       ],
     },
     {
-      title: "If you connect Patreon",
+      title: "If you use MrWallpaper Pro",
       body: [
-        "[MrWallpaper Pro](/pro) is paid on Patreon, so we never see your card or bank details. When you connect your account, Patreon tells us your Patreon ID and whether you are a member of our page. We do not ask Patreon for your email address or your other memberships.",
-        "We keep that ID, whether your membership includes Pro, and the day your paid time ends. Patreon tells us when it changes, and we compare it with Patreon’s list about once a day. Disconnect on the Pro page to remove it. That does not cancel your membership, which you do on Patreon.",
+        "[MrWallpaper Pro](/pro) is paid on Patreon, so we never see your card or bank details. When you connect your account, Patreon tells us your Patreon ID and whether you are a member of our page. We do not ask Patreon for your email address or your other memberships. If you join on Patreon but never connect, this site keeps no record of you as a member.",
       ],
+      points: [
+        {
+          label: "What we keep",
+          text: "your Patreon ID and your membership’s number there, whether it is active, cancelled or has a failed payment, the day your paid time ends, and when you connected and when Patreon last confirmed it.",
+        },
+        { label: "How it stays right", text: "Patreon tells us when your membership changes, and we compare it with Patreon’s list about once a day." },
+        { label: "Pro without paying", text: "if we give you Pro for free, or you have it because you help run the site, we keep a note of that instead." },
+        {
+          label: "What you do with it",
+          text: "saving an early access or Pro wallpaper to your device is not added to your download history. The ones you put on a board are kept with your account, and only you see them there, even on a board you share.",
+        },
+      ],
+      after:
+        "Disconnect on the Pro page to remove your Patreon details here. That does not cancel your membership, which you do on Patreon. One Patreon account opens Pro on one MrWallpaper account. If you connect it to another, it moves there.",
     },
     {
       title: "Things that stay on your device",
@@ -59,7 +72,7 @@ export const privacyPolicy: LegalText = {
         { label: "The quiz", text: "Your score and winning streak are saved only in your browser." },
         {
           label: "Your preferences",
-          text: "Recent searches, recently viewed items and your light or dark theme are saved in your browser. So are the categories you pick, which are also saved to your account if you are signed in, and a note that you have Pro.",
+          text: "Recent searches, recently viewed items and your light or dark theme are saved in your browser. So are the categories you pick, which are also saved to your account if you are signed in, and a note that you have Pro or when we last checked.",
         },
         {
           label: "Offline copies",
@@ -87,7 +100,7 @@ export const privacyPolicy: LegalText = {
       title: "Who helps us run the site",
       body: ["These companies handle information for us, under their own privacy terms:"],
       points: [
-        { label: "Cloudflare", text: "runs the site, stores the images, and keeps technical logs of visits, which can include IP addresses." },
+        { label: "Cloudflare", text: "runs the site, stores the images and the Pro records, and keeps technical logs of visits, which can include IP addresses." },
         { label: "Neon", text: "holds our database, including accounts." },
         { label: "Google", text: "provides Google sign-in, Google Analytics and the fonts our pages load." },
         { label: "Resend", text: "sends our sign-in codes, password resets and account deletion emails." },
@@ -106,14 +119,14 @@ export const privacyPolicy: LegalText = {
     {
       title: "How long we keep things",
       body: [
-        "We keep account information while you have the account. Sign-in records, guest download records, messages and our visit counts are not removed on a fixed date today. We use them to run, protect and improve the site. What is saved in your browser stays there until you clear it.",
+        "We keep account information while you have the account, and your Patreon details until you disconnect or delete the account. Sign-in records, guest download records, messages and our visit counts are not removed on a fixed date today. We use them to run, protect and improve the site. What is saved in your browser stays there until you clear it.",
       ],
     },
     {
       title: "Deleting your account",
       body: ["Open your [Profile](/app/profile), tap Delete account and confirm. We email you a link that works for 24 hours. Open it in the same browser where you are signed in, and the account is deleted for good."],
       points: [
-        { label: "Deleted", text: "your account and sign-ins, profile, favorites, boards, followed categories, download history, notifications, reports and the link to your Patreon account." },
+        { label: "Deleted", text: "your account and sign-ins, profile, favorites, boards, followed categories, download history, notifications, reports, your Pro record and the link to your Patreon account. Your Patreon membership itself goes on until you cancel it there." },
         { label: "Kept", text: "wallpapers you submitted, no longer linked to you. Ones still waiting for review are rejected." },
         { label: "Also kept", text: "messages you sent through the request form. Ask us if you want those removed." },
       ],

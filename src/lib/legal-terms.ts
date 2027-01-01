@@ -26,16 +26,23 @@ export const termsOfService: LegalText = {
     {
       title: "MrWallpaper Pro",
       body: [
-        "[MrWallpaper Pro](/pro) is an optional paid membership with extra packs of designs. You join and pay on Patreon, under Patreon’s own terms, and you change or cancel it there. Refunds are handled through Patreon.",
-        "Pro opens on this site once you connect your Patreon account, for one MrWallpaper account at a time. If you cancel, your packs stay open until the end of the time you paid for. If a payment fails or is refunded, they close. Files you saved before that are still yours to use under the next section.",
-        "Packs and designs may be added or taken out over time, and one of our own designs may move between the free gallery and Pro. Anything you already downloaded stays yours to use under the next section. New free wallpapers may reach members a few days before they open to everyone. Designs in the free gallery and the weekly free Pro design don’t need a membership.",
+        "[MrWallpaper Pro](/pro) is an optional paid membership. You join and pay on Patreon, under Patreon’s own terms, and you change or cancel it there. It renews each month at the price shown on Patreon until you cancel. Patreon may add tax, depending on where you live. Refunds are handled through Patreon.",
       ],
+      points: [
+        { label: "What you get", text: "every Pro pack while you are a member, new free wallpapers a few days before they open to everyone, and no daily limit on downloads." },
+        { label: "Opening it here", text: "connect your Patreon account once on the Pro page. It opens Pro on one MrWallpaper account at a time." },
+        { label: "If you cancel", text: "Pro stays open until the end of the time you paid for." },
+        { label: "If a payment fails or is refunded", text: "Pro closes, and opens again once Patreon tells us you are paid up." },
+        { label: "When Pro ends", text: "early access and Pro wallpapers lock again, also on your boards. Files you saved before that are still yours to use under the next section." },
+      ],
+      after:
+        "We may add packs and designs or take them out, and one of our own designs may move between the free gallery and Pro. Pro that we give for free, or that comes with helping to run the site, can end at any time. The free gallery and the weekly free Pro design don’t need a membership.",
     },
     {
       title: "What you may do with downloads",
       body: [
         "Images here may belong to MrWallpaper, community contributors or other rights holders. Unless a specific image says otherwise, downloads, Pro designs included, are for your own personal use: wallpapers on your devices, and PFPs and banners on your own profiles.",
-        "Downloading does not make you the owner. Do not resell, redistribute, sublicense or re-upload our images as a collection, claim you made them, or use them commercially.",
+        "Downloading does not make you the owner. Do not resell, redistribute, sublicense or re-upload our images as a collection, claim you made them, or use them commercially. Please do not pass on early access or Pro files, or remove the mark from a preview.",
       ],
     },
     {
@@ -109,7 +116,7 @@ export const termsOfService: LegalText = {
 
 export const copyrightPolicy: LegalText = {
   description: "How to tell MrWallpaper that an image uses your work without permission, and what happens next.",
-  updated: "December 28, 2026",
+  updated: "January 1, 2027",
   sections: [
     {
       title: "Is something here yours?",
@@ -119,7 +126,7 @@ export const copyrightPolicy: LegalText = {
         { label: "Message us on Instagram", text: "the link is on our [Contact](/contact) page. Use this if you have more to send." },
       ],
       after:
-        "If you are signed in, you can also use Report on a wallpaper’s page and choose Copyright. That flags the wallpaper for us, but it has no room for details, so please send a message as well.",
+        "If you are signed in, you can also use Report on a wallpaper’s page and choose Copyright. That flags the wallpaper for us, but it has no room for details, so please send a message as well. Early access and Pro pages have no Report button, so use a message for those.",
     },
     {
       title: "What to include",
