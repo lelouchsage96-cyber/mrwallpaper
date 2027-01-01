@@ -148,6 +148,15 @@ test("closing Pro, or switching its only pack off, opens every early one", async
   assert.deepEqual(earlyPages({ ...catalog, open: false }), []);
 });
 
+test("a design in a pack never opens by itself, whatever its record says", async () => {
+  const { store, save } = await setUp();
+  await save({ open: true });
+  const catalog = (await addEarly(store, upload("n1"), now))!;
+  const odd = { ...catalog, packs: catalog.packs.map((pack) => (pack.id === EARLY_PACK ? pack : { ...pack, items: pack.items.map((item) => ({ ...item, opensAt: 1 })) })) };
+  assert.deepEqual(dueToOpen(odd, now + 30 * DAY).map(({ id }) => id), ["earlyn1"]);
+  assert.deepEqual(dueToOpen({ ...odd, open: false }, now).map(({ id }) => id), ["earlyn1"]);
+});
+
 test("the small marked picture of an opened one goes a few hours later", async () => {
   const { store, save } = await setUp();
   await save({ open: true });

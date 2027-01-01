@@ -26,7 +26,7 @@ const FAILED = "OpenAI couldn’t write it this time. Press the button once more
 
 export type Written = { ok: true; names: PackNames } | { ok: false; message: string };
 
-/** One request to OpenAI for a whole pack, with a small picture of each design. Saves nothing. */
+/** One request to OpenAI for a whole pack, with a small picture of each design. */
 export async function nameDesigns(input: {
   pack: ProPack;
   shown: Array<{ item: ProItem; picture: string }>;

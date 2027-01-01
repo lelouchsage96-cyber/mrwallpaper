@@ -81,7 +81,8 @@ export async function settleGallery(store: ProStore, open: ProBucket, gallery: G
 /** Early ones whose day has come. All of them once Pro is closed, since nothing may stay locked behind a page that is gone. */
 export function dueToOpen(catalog: ProCatalog, now: number): ProItem[] {
   const closed = !isShowing(catalog);
-  return catalog.packs.flatMap((pack) => pack.items).filter((item) => item.opensAt !== undefined && (closed || item.opensAt <= now));
+  // From the early list alone: a design in a pack stays with members, whatever its record says.
+  return (catalog.packs.find((pack) => pack.id === EARLY_PACK)?.items ?? []).filter((item) => item.opensAt !== undefined && (closed || item.opensAt <= now));
 }
 
 /**

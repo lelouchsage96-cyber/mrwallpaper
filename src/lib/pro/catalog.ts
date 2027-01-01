@@ -48,6 +48,8 @@ export type ProPack = {
   published: boolean;
   createdAt: number;
   items: ProItem[];
+  /** The admin's own words from before OpenAI renamed it, so they can be put back. Names of designs by id. */
+  before?: { title: string; about: string; designs: Record<string, string> };
 };
 
 export type ProTier = { id: string; title: string; amountCents: number };

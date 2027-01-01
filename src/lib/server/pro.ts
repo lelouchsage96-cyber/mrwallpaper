@@ -24,7 +24,7 @@ import {
 } from "@/lib/pro/catalog";
 import { PRIVATE_DOCUMENT_CACHE } from "@/lib/cache-headers";
 import { newMember, proAccess } from "@/lib/pro/member";
-import { MAX_NAMING_PICTURES, toShow, withNames } from "@/lib/pro/naming";
+import { inOwnWords, toShow, typed, withNames, withOwnWords } from "@/lib/pro/naming";
 import { optionalAuthMiddleware } from "@/lib/server/optional-auth";
 
 const server = () => import("./pro.server");
@@ -302,7 +302,7 @@ export const saveProPack = createServerFn({ method: "POST" })
       // Only what was sent changes, so a new name and the "Switched on" box can't undo each other.
       const sent = Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined));
       const pack: ProPack = { id: data.id, title: "New pack", about: "", published: false, createdAt: Date.now(), items: [], ...existing, ...sent };
-      return { ...catalog, packs: [...catalog.packs.filter((entry) => entry.id !== data.id), pack] };
+      return { ...catalog, packs: [...catalog.packs.filter((entry) => entry.id !== data.id), typed(pack, data)] };
     }),
   );
 
@@ -312,14 +312,19 @@ export const renameProItem = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) =>
     change(context.userId, (catalog) => ({
       ...catalog,
-      packs: catalog.packs.map((pack) => ({
-        ...pack,
-        items: pack.items.map((item) => (item.id === data.id ? { ...item, title: data.title, named: true } : item)),
-      })),
+      packs: catalog.packs.map((pack) =>
+        pack.items.some((item) => item.id === data.id)
+          ? typed({ ...pack, items: pack.items.map((item) => (item.id === data.id ? { ...item, title: data.title, named: true } : item)) }, { item: data.id })
+          : pack,
+      ),
     })),
   );
 
-/** OpenAI's idea for a pack's name, its line and the names of designs still called after their file. Saves nothing. */
+/**
+ * OpenAI writes a pack's name, its line and the names of designs still called
+ * after their file. They are saved as soon as they arrive, so leaving the page
+ * never loses them, and the words they replace are kept to go back to.
+ */
 export const writeProNames = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(
@@ -332,29 +337,31 @@ export const writeProNames = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }): Promise<Written> => {
-    const { packs } = await (await adminStore(context.userId)).catalog();
-    const pack = packs.find((entry) => entry.id === data.id);
+    const store = await adminStore(context.userId);
+    const { packs } = await store.catalog();
+    const found = packs.find((entry) => entry.id === data.id);
+    // A second round looks at it as the first did, and names the same designs again.
+    const pack = found && inOwnWords(found);
     const shown = toShow(pack?.items ?? []).flatMap((item) => (data.pictures[item.id] ? [{ item, picture: data.pictures[item.id]! }] : []));
     if (!pack || shown.length === 0) return { ok: false, message: "Add a design first, so there is something to describe." };
     const taken = packs.filter((entry) => entry.id !== pack.id && entry.title !== "New pack").map((entry) => entry.title);
     const { nameDesigns } = await import("./pro-naming.server");
-    return nameDesigns({ pack, shown, taken: [...taken, ...data.not] });
+    const notAgain = found.before ? [found.title, ...data.not] : data.not;
+    const work = (async (): Promise<Written> => {
+      const written = await nameDesigns({ pack, shown, taken: [...taken, ...notAgain] });
+      if (written.ok) await store.changeCatalog((catalog) => withNames(catalog, data.id, written.names));
+      return written;
+    })();
+    // It finishes and saves even when the admin closes the page while it writes.
+    await (await server()).inBackground(work);
+    return work;
   });
 
-/** Saves the names once the admin has read them, with any changes they made. */
-export const keepProNames = createServerFn({ method: "POST" })
+/** Puts the admin's own words back after OpenAI's. */
+export const putBackProNames = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(
-    z.object({
-      id: packId,
-      title: z.string().trim().min(1).max(60),
-      about: z.string().trim().max(200),
-      designs: z
-        .record(itemId, z.string().trim().min(1).max(80))
-        .refine((names) => Object.keys(names).length <= MAX_NAMING_PICTURES),
-    }),
-  )
-  .handler(async ({ context, data }) => change(context.userId, (catalog) => withNames(catalog, data.id, data)));
+  .validator(z.object({ id: packId }))
+  .handler(async ({ context, data }) => change(context.userId, (catalog) => withOwnWords(catalog, data.id)));
 
 /** Takes a design out of Pro: back to the free gallery if it came from there, deleted otherwise. */
 export const removeProItem = createServerFn({ method: "POST" })

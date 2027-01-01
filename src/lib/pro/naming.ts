@@ -1,4 +1,4 @@
-import type { ProCatalog, ProItem } from "./catalog.ts";
+import type { ProCatalog, ProItem, ProPack } from "./catalog.ts";
 import { MRWALLPAPER_AI_STYLE } from "../mrwallpaper-ai.ts";
 import { trimAtWord } from "../wallpaper-seo.ts";
 
@@ -59,19 +59,52 @@ export function readNames(answer: unknown, shown: ProItem[]): PackNames | null {
   return { title, about, designs };
 }
 
-/** Puts kept names into the catalogue. */
-export function withNames(catalog: ProCatalog, packId: string, names: PackNames): ProCatalog {
+/** The pack in the admin's own words: as it was before OpenAI's names, plus whatever they typed since. */
+export function inOwnWords({ before, ...pack }: ProPack): ProPack {
+  if (!before) return pack;
   return {
-    ...catalog,
-    packs: catalog.packs.map((pack) =>
-      pack.id === packId
-        ? {
-            ...pack,
-            title: names.title,
-            about: names.about,
-            items: pack.items.map((item) => (Object.hasOwn(names.designs, item.id) ? { ...item, title: names.designs[item.id]!, named: true } : item)),
-          }
-        : pack,
-    ),
+    ...pack,
+    title: before.title,
+    about: before.about,
+    items: pack.items.map((item) => {
+      if (!Object.hasOwn(before.designs, item.id)) return item;
+      const { named: _named, ...rest } = item;
+      return { ...rest, title: before.designs[item.id]! };
+    }),
   };
+}
+
+const inPack = (catalog: ProCatalog, packId: string, change: (pack: ProPack) => ProPack): ProCatalog => ({
+  ...catalog,
+  packs: catalog.packs.map((pack) => (pack.id === packId ? change(pack) : pack)),
+});
+
+/** Puts OpenAI's names into the catalogue and remembers the words they replace. A second round still remembers the admin's. */
+export function withNames(catalog: ProCatalog, packId: string, names: PackNames): ProCatalog {
+  return inPack(catalog, packId, (pack) => {
+    const own = inOwnWords(pack);
+    // One that was given a name while OpenAI was looking keeps it.
+    const renamed = own.items.filter((item) => Object.hasOwn(names.designs, item.id) && needsName(item));
+    return {
+      ...own,
+      title: names.title,
+      about: names.about,
+      items: own.items.map((item) => (renamed.includes(item) ? { ...item, title: names.designs[item.id]!, named: true } : item)),
+      before: { title: own.title, about: own.about, designs: Object.fromEntries(renamed.map((item) => [item.id, item.title])) },
+    };
+  });
+}
+
+/** Undoes that: the admin's own words come back. */
+export const withOwnWords = (catalog: ProCatalog, packId: string): ProCatalog => inPack(catalog, packId, inOwnWords);
+
+/** What someone types is theirs, so putting their words back never takes it away. Without an id it is the pack's own name or line. */
+export function typed(pack: ProPack, sent: { title?: string; about?: string; item?: string }): ProPack {
+  if (!pack.before) return pack;
+  const { title, about, item } = sent;
+  if (item !== undefined) {
+    const { [item]: _typed, ...designs } = pack.before.designs;
+    return { ...pack, before: { ...pack.before, designs } };
+  }
+  return { ...pack, before: { ...pack.before, ...(title !== undefined && { title }), ...(about !== undefined && { about }) } };
 }
