@@ -5,7 +5,7 @@
 export const MARKED_EDGE = 480;
 
 /** Changes with the way the picture is drawn, so older copies can be told apart and replaced. */
-export const MARK_VERSION = 2;
+export const MARK_VERSION = 3;
 
 /** How bright a picture is, from 0 to 1. */
 function brightness(picture: CanvasImageSource): number {
@@ -37,16 +37,16 @@ export async function drawMarked(picture: ImageBitmap): Promise<Blob> {
 
   // White letters get lost on a pale picture, so there they are stronger and their edge is darker.
   const pale = Math.min(1, Math.max(0, (brightness(picture) - 0.25) / 0.4));
-  const size = Math.round(Math.min(canvas.width, canvas.height) * 0.068);
+  const size = Math.round(Math.min(canvas.width, canvas.height) * 0.06);
   draw.font = `700 ${size}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
   draw.textBaseline = "middle";
   draw.textAlign = "center";
-  draw.lineWidth = Math.max(1, size * 0.09);
-  draw.strokeStyle = `rgb(0 0 0 / ${0.2 + 0.26 * pale})`;
-  draw.fillStyle = `rgb(255 255 255 / ${0.33 + 0.19 * pale})`;
+  draw.lineWidth = Math.max(0.7, size * 0.09);
+  draw.strokeStyle = `rgb(0 0 0 / ${0.06 + 0.1 * pale})`;
+  draw.fillStyle = `rgb(255 255 255 / ${0.2 + 0.16 * pale})`;
   const word = "MrWallpaper";
-  const across = draw.measureText(word).width + size * 1.5;
-  const down = size * 3;
+  const across = draw.measureText(word).width + size * 2.2;
+  const down = size * 4.2;
   const reach = Math.hypot(canvas.width, canvas.height) / 2;
   draw.translate(canvas.width / 2, canvas.height / 2);
   draw.rotate(-Math.PI / 6);
