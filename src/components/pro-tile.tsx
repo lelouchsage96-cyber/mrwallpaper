@@ -135,6 +135,19 @@ function loadQuietly(): Promise<unknown> {
     .finally(() => (page.__mwQuiet! -= 1));
 }
 
+/** As the page repairs itself in __root: not twice in a row. */
+function reloadOnce(): boolean {
+  try {
+    const key = "mrwallpapers.preload-reload";
+    if (Date.now() - Number(sessionStorage.getItem(key) ?? 0) < 15_000) return false;
+    sessionStorage.setItem(key, String(Date.now()));
+  } catch {
+    return false;
+  }
+  window.location.reload();
+  return true;
+}
+
 function ready(): void {
   if (!sheetCode && navigator.onLine) void loadQuietly();
 }
@@ -146,12 +159,11 @@ function Sheet(props: Parameters<SheetCode["ProSheet"]>[0]) {
     if (sheetCode) return setCode(sheetCode);
     let gone = false;
     void loadQuietly()
-      // Asked for again out loud, now that someone is waiting: after an update of the site, the page loads itself anew.
-      .then(() => sheetCode ?? (navigator.onLine ? loadSheet() : null))
-      .catch(() => null)
-      .then((here) => {
+      .then(() => {
         if (gone) return;
-        if (here) return setCode(here);
+        if (sheetCode) return setCode(sheetCode);
+        // After an update of the site its old files are gone. A fresh page has the new ones, and opens this sheet by itself.
+        if (navigator.onLine && reloadOnce()) return;
         closeSheet();
         showActionToast(navigator.onLine ? "That didn’t open. Please try again." : "You’re offline. Connect and try again.");
       });

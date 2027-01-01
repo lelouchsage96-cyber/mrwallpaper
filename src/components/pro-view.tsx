@@ -10,6 +10,7 @@ import { SoftLink } from "@/components/soft-link";
 import { HOME_PATH } from "@/lib/brand";
 import { qualityLabel } from "@/lib/download-sizes";
 import { EARLY_PACK, FREE_A_DAY, type OneDesign, type ProFree, type ProPageData, type ProPeek } from "@/lib/pro/catalog";
+import { memberLine } from "@/lib/pro/join";
 import type { Standing } from "@/lib/pro/standing";
 import { disconnectPatreon, getMoreEarly, getProDesign, type MyPro } from "@/lib/server/pro";
 import { cn, formatBytes } from "@/lib/utils";
@@ -102,7 +103,7 @@ export function ProView({
           </p>
         ) : null}
 
-        {pro ? <MemberCard until={me?.until ?? null} /> : <Hero page={page} join={join} me={me} />}
+        {pro ? <MemberCard me={me} /> : <Hero page={page} join={join} me={me} />}
 
         <FreeDesign item={page.free} />
 
@@ -227,7 +228,7 @@ function Point({ children }: { children: ReactNode }) {
   );
 }
 
-function MemberCard({ until }: { until: number | null }) {
+function MemberCard({ me }: { me: MyPro | null }) {
   return (
     <section className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-4 rounded-[22px] bg-elevated p-5 ring-1 ring-brand/40 sm:p-6">
       <span className="mw-chrome-btn grid size-13 shrink-0 place-items-center rounded-full" aria-hidden="true">
@@ -236,9 +237,8 @@ function MemberCard({ until }: { until: number | null }) {
       <div className="min-w-0 flex-1 basis-56">
         <h1 className="font-display text-3xl leading-tight text-fg">You have Pro</h1>
         <p className="mt-1 text-sm leading-relaxed text-muted">
-          {until
-            ? `You cancelled, and everything stays open until ${day(until, { month: "long", day: "numeric", year: "numeric" })}.`
-            : "Tap any design to see it clearly and save the full-size file."}
+          Tap any design to see it clearly and save the full-size file.
+          {me ? <span className="mt-1 block">{memberLine(me, (at) => day(at, { month: "long", day: "numeric", year: "numeric" }))}</span> : null}
         </p>
       </div>
     </section>
