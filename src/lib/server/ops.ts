@@ -457,7 +457,8 @@ export const updateWallpaperOps = createServerFn({ method: "POST" })
     const sql = await getSql();
     if (data.status) {
       await sql.query(
-        `update wallpapers set status = $1, updated_at = now() where id = $2`,
+        // A Pro one has no public files: the Pro switch brings it back.
+        `update wallpapers set status = $1, updated_at = now() where id = $2 and access_type = 'free'`,
         [data.status, data.wallpaperId],
       );
       if (data.status === "approved") {

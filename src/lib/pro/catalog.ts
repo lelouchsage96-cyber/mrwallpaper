@@ -14,7 +14,23 @@ export type ProItem = {
   mime: string;
   /** A tiny picture that is blurred in the file itself, so nothing on the page can sharpen it. */
   blur: string;
+  /** Address of the small, marked picture anyone may see. */
+  marked?: string;
   addedAt: number;
+  /** Set when the design was a wallpaper in the free gallery, with all it takes to put it back. */
+  from?: ProOrigin;
+  /** Early access: on this day it goes to the free gallery by itself. */
+  opensAt?: number;
+};
+
+export type ProOrigin = {
+  wallpaperId: string;
+  /** Its page in the gallery, which leads to the design here once it has moved. */
+  path: string;
+  /** Its files in the public bucket. */
+  files: string[];
+  /** False until Pro is open and the pack is on: it stays free in the gallery till then. */
+  moved: boolean;
 };
 
 export type ProPack = {
@@ -44,7 +60,27 @@ export type ProCatalog = {
   /** The admin's pick for one week. Any other week falls back to a rotation. */
   weekly: { week: number; itemId: string } | null;
   packs: ProPack[];
+  /** How many days members have a new early access wallpaper to themselves. */
+  earlyDays?: number;
 };
+
+/** The one pack the site keeps itself: wallpapers that open to everyone in a few days. */
+export const EARLY_PACK = "early";
+export const EARLY_DAYS = 3;
+
+export function emptyEarlyPack(): ProPack {
+  return {
+    id: EARLY_PACK,
+    title: "Early access",
+    about: "New wallpapers, for members first. Each one opens to everyone on its day.",
+    published: true,
+    createdAt: 0,
+    items: [],
+  };
+}
+
+/** Different wallpapers a free account may download in a day once Pro is open. */
+export const FREE_A_DAY = 10;
 
 export const EMPTY_CATALOG: ProCatalog = {
   version: 1,
@@ -75,7 +111,8 @@ export function weekStart(week: number): number {
 export function publishedPacks(catalog: ProCatalog): ProPack[] {
   return catalog.packs
     .filter((pack) => pack.published && pack.items.length > 0)
-    .sort((a, b) => b.createdAt - a.createdAt);
+    // Early access leads: it is the part that changes every few days.
+    .sort((a, b) => Number(b.id === EARLY_PACK) - Number(a.id === EARLY_PACK) || b.createdAt - a.createdAt);
 }
 
 export function findItem(catalog: ProCatalog, id: string): { pack: ProPack; item: ProItem } | null {
@@ -92,7 +129,8 @@ export function findItem(catalog: ProCatalog, id: string): { pack: ProPack; item
  * swaps the free design under someone who is looking at it.
  */
 export function weeklyItem(catalog: ProCatalog, now: number): ProItem | null {
-  const items = publishedPacks(catalog).flatMap((pack) => pack.items);
+  // Early ones are free for everyone soon enough.
+  const items = publishedPacks(catalog).flatMap((pack) => pack.items).filter((item) => item.opensAt === undefined);
   if (items.length === 0) return null;
   const week = weekNumber(now);
   if (catalog.weekly?.week === week) {
@@ -106,7 +144,7 @@ export function weeklyItem(catalog: ProCatalog, now: number): ProItem | null {
 }
 
 /** What a page may show about a design to someone without Pro. */
-export type ProPeek = { id: string; title: string; width: number; height: number; blur: string };
+export type ProPeek = { id: string; title: string; width: number; height: number; blur: string; marked: string | null; opensAt: number | null };
 export type ProFree = ProPeek & { bytes: number; filename: string; endsAt: number };
 
 const peek = (item: ProItem): ProPeek => ({
@@ -115,6 +153,8 @@ const peek = (item: ProItem): ProPeek => ({
   width: item.width,
   height: item.height,
   blur: item.blur,
+  marked: item.marked ?? null,
+  opensAt: item.opensAt ?? null,
 });
 
 export type ProTeasers = { free: ProFree; locked: ProPeek[] };
@@ -142,6 +182,7 @@ export type ProPageData = {
   price: string;
   joinUrl: string;
   free: ProFree;
+  earlyDays: number;
   packs: Array<{ id: string; title: string; about: string; items: ProPeek[] }>;
 };
 
@@ -153,6 +194,7 @@ export function proPageData(catalog: ProCatalog | null, now: number): ProPageDat
     price: catalog.price,
     joinUrl: safeJoinUrl(catalog.joinUrl),
     free,
+    earlyDays: catalog.earlyDays ?? EARLY_DAYS,
     packs: publishedPacks(catalog).map((pack) => ({
       id: pack.id,
       title: pack.title,

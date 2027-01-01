@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CAMPAIGN, FakePatreon, MemoryBucket, PRO_TIER } from "./fake-patreon.testkit.ts";
 import { addMonths, proAccess, TRUST_FOR } from "./member.ts";
-import { authorizeUrl, checkEveryone, connectMember, connectOwner, hearFromPatreon, type PatreonApp } from "./patreon.ts";
+import { authorizeUrl, checkEveryone, connectMember, connectOwner, hearFromPatreon, keyFault, keysRefused, type PatreonApp } from "./patreon.ts";
 import { fileSignatureOk, openStep, packStep, seal, signFile, unseal } from "./secrets.ts";
 import { ProStore } from "./store.ts";
 
@@ -251,4 +251,18 @@ test("two admins saving at once both keep their change", async () => {
   const catalog = await app.store.catalog();
   assert.deepEqual([catalog.price, catalog.open], ["$4 a month", true]);
   assert.equal(seal(SECRET, 1) === seal(SECRET, 1), false);
+});
+
+test("wrong keys are noticed before anyone is sent to Patreon", async () => {
+  const id = `-${"a1B2".repeat(12)}`;
+  const good = { clientId: id, clientSecret: "c3D4_".repeat(10) };
+  assert.equal(keyFault(good), null);
+  assert.equal(keyFault({ ...good, clientSecret: id }), "same");
+  assert.equal(keyFault({ ...good, clientId: id.slice(0, 12) }), "short");
+  assert.equal(keyFault({ ...good, clientId: `${id} ${id}` }), "chars");
+  const app = (answer: () => Promise<Response>) => ({ ...good, site: "https://mrwallpaper.org", fetch: answer }) as unknown as PatreonApp;
+  assert.equal(await keysRefused(app(async () => Response.json({ error: "invalid_client" }, { status: 401 }))), true);
+  assert.equal(await keysRefused(app(async () => Response.json({ error: "invalid_grant" }, { status: 400 }))), false);
+  assert.equal(await keysRefused(app(async () => new Response("down", { status: 503 }))), false);
+  assert.equal(await keysRefused(app(() => Promise.reject(new Error("offline")))), false);
 });

@@ -763,6 +763,7 @@ export const uploadOpsWallpaper = createServerFn({ method: "POST" })
     const categoryId = formString(data, "categoryId");
     const tagNames = parseTags(data);
     const contentType = formContentType(data);
+    const early = contentType === "wallpaper" && formString(data, "early") === "1";
     const seo = buildWallpaperSeoFields({
       title,
       description,
@@ -862,12 +863,14 @@ export const uploadOpsWallpaper = createServerFn({ method: "POST" })
         const slug = slugifyTag(name);
         return { id: `tag-${slug}`, slug, name };
       }),
+      early,
     });
     if (!saved.ok) return saved;
     const slug = saved.slug;
 
     const category = cats.find((item) => item.id === categoryId);
-    if (category && contentType === "wallpaper") {
+    // Followers hear of an early one on the day it opens.
+    if (category && contentType === "wallpaper" && !early) {
       await afterResponse(async () => {
         // Pictures published together land first, so each one counts them all.
         if (__DEPLOY_TARGET__ === "cloudflare") await new Promise((resolve) => setTimeout(resolve, 2_000));

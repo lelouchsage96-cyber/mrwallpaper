@@ -82,6 +82,39 @@ export function authorizeUrl(app: Pick<PatreonApp, "clientId" | "site">, as: "me
   return `${SITE}/oauth2/authorize?${query}`;
 }
 
+/** What looks wrong with the two keys, told apart without ever showing them. */
+export function keyFault({ clientId, clientSecret }: Pick<PatreonApp, "clientId" | "clientSecret">): "same" | "chars" | "short" | null {
+  if (clientId === clientSecret) return "same";
+  if (/[^\w-]/.test(clientId + clientSecret)) return "chars";
+  return Math.min(clientId.length, clientSecret.length) < 30 ? "short" : null;
+}
+
+/**
+ * Asks Patreon whether it knows the two keys, with a made-up code. It answers
+ * "invalid_client" when it doesn't, and complains about the code when it does.
+ * No clear answer counts as fine, so this never stands in the way.
+ */
+export async function keysRefused(app: PatreonApp): Promise<boolean> {
+  try {
+    const response = await app.fetch(`${SITE}/api/oauth2/token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": AGENT },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code: "key-check",
+        redirect_uri: app.site + CALLBACK_PATH,
+        client_id: app.clientId,
+        client_secret: app.clientSecret,
+      }).toString(),
+      signal: AbortSignal.timeout(4_000),
+    });
+    if (response.ok) return false;
+    return ((await response.json()) as { error?: unknown }).error === "invalid_client";
+  } catch {
+    return false;
+  }
+}
+
 type Tokens = { accessToken: string; refreshToken: string; expiresAt: number };
 
 async function tokens(app: PatreonApp, grant: Record<string, string>): Promise<Tokens> {

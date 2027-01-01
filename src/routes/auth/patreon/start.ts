@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getSessionUser } from "@/lib/auth/verify.server";
-import { authorizeUrl } from "@/lib/pro/patreon";
+import { authorizeUrl, keyFault, keysRefused } from "@/lib/pro/patreon";
 import { packStep } from "@/lib/pro/secrets";
 import { isAdmin, patreonApp, siteSecret } from "@/lib/server/pro.server";
 
@@ -23,6 +23,11 @@ export const Route = createFileRoute("/auth/patreon/start")({
         if (as === "owner" && !(await isAdmin(user.id))) return go("/pro");
         const app = await patreonApp();
         if (!app) return go(as === "owner" ? "/ops/pro?patreon=keys" : "/pro?patreon=error");
+        if (as === "owner") {
+          // Patreon's own page only says "invalid client", so look first and say it in plain words.
+          const fault = keyFault(app) ?? ((await keysRefused(app)) ? "refused" : null);
+          if (fault) return go(`/ops/pro?patreon=${fault}`);
+        }
         const nonce = crypto.randomUUID();
         const state = packStep(siteSecret(), { userId: user.id, as, nonce, expires: Date.now() + TEN_MINUTES * 1_000 });
         return go(

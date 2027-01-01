@@ -10,7 +10,9 @@ import {
   Upload,
 } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { addEarly, AudienceChoice, type Audience } from "@/components/ops/pro-switch";
 import { Button } from "@/components/ui/button";
+import { getProPicks, type ProPicks } from "@/lib/server/pro";
 import { Input } from "@/components/ui/input";
 import { getBearerToken } from "@/lib/auth/client";
 import {
@@ -137,6 +139,14 @@ function OpsBulkUploadPage() {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [working]);
+
+  const [picks, setPicks] = useState<ProPicks | null>(null);
+  const [audience, setAudience] = useState<Audience>("everyone");
+  const audienceRef = useRef(audience);
+  audienceRef.current = audience;
+  useEffect(() => {
+    void getProPicks().then(setPicks, () => undefined);
+  }, []);
 
   useEffect(() => {
     void getOpsUploadMeta()
@@ -397,6 +407,8 @@ function OpsBulkUploadPage() {
       );
       form.set("fileSha256", sha256);
       form.set("sourceSha256", sha256);
+      const early = audienceRef.current === "early" && item.contentType === "wallpaper";
+      if (early) form.set("early", "1");
 
       // The server knows this upload by its original, so sending it twice adds it once.
       const result = await uploadOpsWallpaper({ data: form }).catch(async () => {
@@ -418,10 +430,16 @@ function OpsBulkUploadPage() {
         return false;
       }
 
+      if (early && !(await addEarly(plate.file, item.title, result.id).catch(() => false))) {
+        // Publishing again finds the saved wallpaper and only adds it for members.
+        updateItem(id, { status: "error", message: "Saved, but members can’t see it yet. Publish it again to finish.", retryable: true });
+        return false;
+      }
+
       updateItem(id, {
         status: "published",
         selected: false,
-        message: "Published",
+        message: early ? "Members have it now" : "Published",
         slug: result.slug,
       });
       return true;
@@ -555,7 +573,11 @@ function OpsBulkUploadPage() {
           <h1 className="mt-1 font-display text-4xl text-fg">Bulk upload</h1>
           <p className="mt-2 max-w-2xl text-sm text-muted">
             Prepare, review and publish up to {MAX_BATCH} wallpapers, PFPs or TikTok banners in one batch. Nothing publishes
-            until you choose Publish selected.
+            until you choose Publish selected. For a batch of Pro ones, add them to a pack under{" "}
+            <Link to="/ops/pro" className="text-fg underline underline-offset-4">
+              Pro
+            </Link>
+            .
           </p>
         </div>
         <Link
@@ -650,6 +672,13 @@ function OpsBulkUploadPage() {
                 </Button>
               </div>
             </div>
+
+            {picks ? (
+              <div className="mt-4 border-t border-border pt-4">
+                <AudienceChoice picks={picks} value={audience} onChange={setAudience} disabled={working} only={["everyone", "early"]} />
+                {audience === "early" ? <p className="mt-2 text-xs text-muted">For wallpapers. PFPs and banners still go to everyone.</p> : null}
+              </div>
+            ) : null}
 
             <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
               <Button

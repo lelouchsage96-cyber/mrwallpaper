@@ -8,20 +8,23 @@ import { seal, unseal } from "./secrets.ts";
  *
  *   catalog.json              packs, settings and the week's pick
  *   items/<id>/<kind>         full, preview and card pictures
+ *   gallery/<wallpaper>/<n>   files of a wallpaper that moved here, to put it back
  *   members/<site user>.json  who has Pro
  *   patreon/<patreon user>    which site account that person connected
+ *   opening                   when early wallpapers last started to open
  *   owner                     the site's own Patreon keys, locked
  */
 
 export type StoredObject = {
   etag: string;
   size: number;
+  httpMetadata?: PutOptions["httpMetadata"];
   body: ReadableStream<Uint8Array>;
   text(): Promise<string>;
 };
 export type PutOptions = {
   onlyIf?: { etagMatches?: string; etagDoesNotMatch?: string };
-  httpMetadata?: { contentType?: string };
+  httpMetadata?: { contentType?: string; cacheControl?: string };
   customMetadata?: Record<string, string>;
 };
 export type ProBucket = {
@@ -67,6 +70,18 @@ export class ProStore {
 
   private key(path: string): string {
     return `${this.root}/${path}`;
+  }
+
+  /** The same shelf for files that aren't designs. */
+  shelf(): ProBucket {
+    const at = (key: string) => this.key(key);
+    const { bucket } = this;
+    return {
+      get: (key) => bucket.get(at(key)),
+      put: (key, value, options) => bucket.put(at(key), value, options),
+      delete: (key) => bucket.delete(typeof key === "string" ? at(key) : key.map(at)),
+      list: (options) => bucket.list({ ...options, prefix: at(options.prefix) }),
+    };
   }
 
   async catalog(): Promise<ProCatalog> {
@@ -169,8 +184,12 @@ export class ProStore {
   }
 
   /** True for one caller per `every`, so many visits at once start one check. */
-  async claimCheck(now: number, every: number): Promise<boolean> {
-    const key = this.key("last-check");
+  claimCheck(now: number, every: number): Promise<boolean> {
+    return this.claim("last-check", now, every);
+  }
+
+  async claim(job: string, now: number, every: number): Promise<boolean> {
+    const key = this.key(job);
     const file = await this.bucket.get(key);
     if (file && now - Number(await file.text()) < every) return false;
     const saved = await this.bucket.put(key, String(now), file ? { onlyIf: { etagMatches: file.etag } } : undefined);

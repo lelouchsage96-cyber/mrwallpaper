@@ -3,6 +3,8 @@ import { z } from "zod";
 import { authMiddleware } from "@/lib/auth/middleware";
 import {
   downloadName,
+  EARLY_DAYS,
+  EARLY_PACK,
   findItem,
   ITEM_ID,
   proPageData,
@@ -121,9 +123,17 @@ export const disconnectPatreon = createServerFn({ method: "POST" })
 
 async function adminStore(userId: string) {
   const { isAdmin, proStore } = await server();
-  if (!(await isAdmin(userId))) throw new ForbiddenError();
+  const admin = await isAdmin(userId).catch((error: unknown) => {
+    // Otherwise only the browser would ever see it.
+    console.error("[pro] admin check", error);
+    throw error;
+  });
+  if (!admin) throw new ForbiddenError();
   const store = await proStore();
-  if (!store) throw new Error("Pro storage is not available here.");
+  if (!store) {
+    console.error("[pro] no storage");
+    throw new Error("Pro storage is not available here.");
+  }
   return store;
 }
 
@@ -172,8 +182,8 @@ export const getProAdmin = createServerFn({ method: "GET" })
 
 const change = async (userId: string, edit: (catalog: ProCatalog) => ProCatalog): Promise<{ ok: true }> => {
   const store = await adminStore(userId);
-  const { holdCatalog } = await server();
-  holdCatalog(await store.changeCatalog(edit));
+  const { settle } = await import("./pro-gallery.server");
+  await settle(store, await store.changeCatalog(edit));
   return { ok: true };
 };
 
@@ -184,6 +194,7 @@ export const saveProSettings = createServerFn({ method: "POST" })
       open: z.boolean().optional(),
       joinUrl: z.string().max(300).optional(),
       price: z.string().trim().min(2).max(40).optional(),
+      earlyDays: z.number().int().min(1).max(30).optional(),
       proTierIds: z.array(z.string().max(40)).max(20).optional(),
     }),
   )
@@ -196,6 +207,7 @@ export const saveProSettings = createServerFn({ method: "POST" })
       ...(data.open === undefined ? {} : { open: data.open }),
       ...(data.joinUrl === undefined ? {} : { joinUrl: safeJoinUrl(data.joinUrl) }),
       ...(data.price === undefined ? {} : { price: data.price }),
+      ...(data.earlyDays === undefined ? {} : { earlyDays: data.earlyDays }),
       ...(data.proTierIds === undefined
         ? {}
         : { proTierIds: data.proTierIds.filter((id) => catalog.tiers.some((tier) => tier.id === id)) }),
@@ -235,21 +247,57 @@ export const renameProItem = createServerFn({ method: "POST" })
     })),
   );
 
-/** Takes a design out of its pack and deletes its files. */
+/** Takes a design out of Pro: back to the free gallery if it came from there, deleted otherwise. */
 export const removeProItem = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ id: itemId }))
   .handler(async ({ context, data }): Promise<{ ok: true }> => {
     const store = await adminStore(context.userId);
-    const { holdCatalog } = await server();
-    const next = await store.changeCatalog((catalog) => ({
-      ...catalog,
-      weekly: catalog.weekly?.itemId === data.id ? null : catalog.weekly,
-      packs: catalog.packs.map((pack) => ({ ...pack, items: pack.items.filter((item) => item.id !== data.id) })),
-    }));
-    holdCatalog(next);
-    await store.deleteFiles(data.id);
+    const { takeOut } = await import("./pro-gallery.server");
+    const found = findItem(await store.catalog(), data.id);
+    if (found) await takeOut(store, found.item);
     return { ok: true };
+  });
+
+/** Which wallpapers are Pro and the packs to choose from, for the switch in the wallpaper list. */
+export type ProPicks = {
+  open: boolean;
+  earlyDays: number;
+  packs: Array<{ id: string; title: string; published: boolean }>;
+  /** By wallpaper id. */
+  picked: Record<string, { itemId: string; pack: string; moved: boolean; opensAt: number | null }>;
+};
+
+export const getProPicks = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }): Promise<ProPicks> => {
+    const catalog = await (await adminStore(context.userId)).catalog();
+    return {
+      open: catalog.open,
+      earlyDays: catalog.earlyDays ?? EARLY_DAYS,
+      packs: catalog.packs
+        .filter((pack) => pack.id !== EARLY_PACK)
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .map(({ id, title, published }) => ({ id, title, published })),
+      picked: Object.fromEntries(
+        catalog.packs.flatMap((pack) =>
+          pack.items.flatMap(({ id, from, opensAt }) =>
+            from ? [[from.wallpaperId, { itemId: id, pack: pack.title, moved: from.moved, opensAt: opensAt ?? null }] as const] : [],
+          ),
+        ),
+      ),
+    };
+  });
+
+/** Where the switch finds a wallpaper's full file, or why this one can't be Pro. */
+export const getProCandidate = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(z.object({ wallpaperId: z.string().max(64) }))
+  .handler(async ({ context, data }): Promise<{ ok: true; title: string; original: string } | { ok: false; message: string }> => {
+    await adminStore(context.userId);
+    const { candidate } = await import("./pro-gallery.server");
+    const found = await candidate(data.wallpaperId, context.userId);
+    return typeof found === "string" ? { ok: false, message: found } : { ok: true, title: found.title, original: found.original };
   });
 
 /** Picks this week's free design. Null goes back to taking turns. */

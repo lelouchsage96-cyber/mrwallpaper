@@ -1,6 +1,7 @@
 import { getSql } from "@/lib/db";
 import { brand } from "@/lib/brand";
 import type { ProCatalog } from "@/lib/pro/catalog";
+import { dueToOpen } from "@/lib/pro/gallery";
 import { CHECK_EVERY, proAccess, type ProAccess, type ProMember } from "@/lib/pro/member";
 import { checkEveryone, type PatreonApp } from "@/lib/pro/patreon";
 import { signFile } from "@/lib/pro/secrets";
@@ -64,7 +65,13 @@ export async function visitorCatalog(): Promise<ProCatalog | null> {
     if (now && Date.now() - now.checkedAt < RECHECK_MS) return now.catalog;
     const store = await proStore();
     if (!store) return null;
-    const refresh = store.catalog().then(holdCatalog);
+    const refresh = store.catalog().then(async (catalog) => {
+      holdCatalog(catalog);
+      if (dueToOpen(catalog, Date.now()).length > 0) {
+        await inBackground(import("./pro-gallery.server").then(({ openEarly }) => openEarly(store, catalog)));
+      }
+      return catalog;
+    });
     if (!now) return await refresh;
     now.checkedAt = Date.now(); // one refresh at a time
     await inBackground(refresh);

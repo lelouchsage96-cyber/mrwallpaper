@@ -3,6 +3,8 @@ import { AlertTriangle, Check, Cloud, RotateCcw, Sparkles, Upload } from "lucide
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { addEarly, addFileToPro, AudienceChoice, firstPack, PackChoice, type Audience } from "@/components/ops/pro-switch";
+import { getProPicks, type ProPicks } from "@/lib/server/pro";
 import { encodePlate } from "@/lib/encode-plate";
 import { getBearerToken } from "@/lib/auth/client";
 import { sha256Blob } from "@/lib/hash";
@@ -68,6 +70,15 @@ function OpsUploadPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [conflicts, setConflicts] = useState<SeoConflict[]>([]);
   const [confirmedConflicts, setConfirmedConflicts] = useState(false);
+
+  const [picks, setPicks] = useState<ProPicks | null>(null);
+  const [audience, setAudience] = useState<Audience>("everyone");
+  const [choice, setChoice] = useState<string | null>(null);
+  // Pro only: the file goes straight into a pack and never into the free gallery.
+  const pack = audience === "pro" && picks ? (choice ?? firstPack(picks)) : null;
+  useEffect(() => {
+    void getProPicks().then(setPicks, () => undefined);
+  }, []);
 
   useEffect(() => {
     void getOpsUploadMeta()
@@ -161,6 +172,15 @@ function OpsUploadPage() {
       setMessage("Choose a wallpaper first.");
       return;
     }
+    if (pack && title.trim().length >= 2) {
+      setBusy(true);
+      setMessage("Uploading…");
+      const added = await addFileToPro(encoded.plate.file, title, pack).catch(() => false);
+      setBusy(false);
+      if (added) void navigate({ to: "/ops/pro" });
+      else setMessage("Upload failed. Please try again.");
+      return;
+    }
     if (title.trim().length < 2 || !categoryId) {
       setMessage("Add a title and category.");
       return;
@@ -204,10 +224,15 @@ function OpsUploadPage() {
       fd.set("format", plate.mime.includes("png") ? "png" : plate.mime.includes("webp") ? "webp" : "jpg");
       fd.set("fileSha256", await sha256Blob(plate.file));
       fd.set("sourceSha256", await sha256Blob(sourceFile));
+      if (audience === "early") fd.set("early", "1");
 
       const result = await uploadOpsWallpaper({ data: fd });
       if (!result.ok) {
         setMessage(result.error === "duplicate" ? "This wallpaper is already in the catalog." : "Upload failed. Please try again.");
+        return;
+      }
+      if (audience === "early" && !(await addEarly(plate.file, title, result.id).catch(() => false))) {
+        setMessage("It’s saved, but members can’t see it yet. In Wallpapers, switch its Pro on to finish.");
         return;
       }
       setMessage("Published successfully.");
@@ -226,7 +251,7 @@ function OpsUploadPage() {
         <div>
           <p className="text-xs font-medium tracking-widest text-subtle uppercase">Admin</p>
           <h1 className="mt-1 font-display text-4xl text-fg">Add wallpaper</h1>
-          <p className="mt-2 text-sm text-muted">Upload once. The original goes to R2 and the wallpaper is published as free.</p>
+          <p className="mt-2 text-sm text-muted">Upload once. It’s published as free, unless you choose otherwise below.</p>
         </div>
         <Link
           to="/ops/import-r2"
@@ -259,6 +284,20 @@ function OpsUploadPage() {
           </span>
         )}
       </button>
+
+      {picks ? (
+        <section className="grid gap-3 rounded-2xl bg-elevated p-4 shadow-[var(--shadow-border)] sm:p-5" aria-label="Who gets it">
+          <AudienceChoice picks={picks} value={audience} onChange={setAudience} disabled={busy} />
+          {pack ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <PackChoice picks={picks} value={pack} onChange={setChoice} disabled={busy} />
+              <p className="min-w-0 flex-1 basis-56 text-xs leading-relaxed text-muted">
+                Only your own originals: no brands, characters or famous people. Just a title is needed.
+              </p>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       <section className="rounded-2xl bg-elevated p-4 shadow-[var(--shadow-border)] sm:p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -373,8 +412,8 @@ function OpsUploadPage() {
       {message ? <p className="text-sm text-muted">{message}</p> : null}
 
       <div className="flex flex-wrap gap-3">
-        <Button disabled={busy || !encoded?.ok || title.trim().length < 2 || !categoryId} onClick={() => void submit()}>
-          {busy ? "Working…" : "Publish free wallpaper"}
+        <Button disabled={busy || !encoded?.ok || title.trim().length < 2 || (!pack && !categoryId)} onClick={() => void submit()}>
+          {busy ? "Working…" : pack ? "Add to Pro" : audience === "early" ? "Publish for members first" : "Publish free wallpaper"}
         </Button>
         <Button variant="secondary" onClick={() => void navigate({ to: "/ops/wallpapers" })}>
           Cancel

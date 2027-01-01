@@ -1,4 +1,5 @@
 import { drawJpeg } from "@/lib/encode-plate";
+import { drawMarked } from "@/lib/pro/mark";
 import { MAX_ORIGINAL_BYTES } from "@/lib/upload-limit";
 
 /** What the admin's browser makes from one design before it is stored. */
@@ -9,6 +10,8 @@ export type PreparedDesign = {
   height: number;
   preview: Blob;
   card: Blob;
+  /** What everyone sees: small, with the MrWallpaper mark drawn into it. */
+  marked: Blob;
   blur: string;
 };
 
@@ -37,11 +40,29 @@ export async function prepareDesign(file: File): Promise<PreparedDesign | "type"
       height: picture.height,
       preview: preview.blob,
       card: card.blob,
+      marked: await drawMarked(picture),
       blur: blurred(picture),
     };
   } finally {
     picture.close();
   }
+}
+
+/** Sends a prepared design to a pack. With `wallpaperId` it is one from the free gallery that becomes Pro. */
+export async function addDesign(packId: string, design: PreparedDesign, wallpaperId?: string): Promise<boolean> {
+  const form = new FormData();
+  form.set("pack", packId);
+  if (wallpaperId) form.set("wallpaper", wallpaperId);
+  form.set("title", design.title);
+  form.set("width", String(design.width));
+  form.set("height", String(design.height));
+  form.set("blur", design.blur);
+  form.set("full", design.file);
+  form.set("preview", design.preview);
+  form.set("card", design.card);
+  form.set("marked", design.marked);
+  const response = await fetch("/api/pro/add", { method: "POST", body: form }).catch(() => null);
+  return response?.ok ?? false;
 }
 
 /**

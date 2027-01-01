@@ -38,6 +38,8 @@ export type PublishInput = {
   /** Rows for files already in storage. Empty when they were saved another way. */
   files: PublishFile[];
   tags: Array<{ id: string; slug: string; name: string }>;
+  /** Early access: saved whole, but kept out of the gallery until its day. */
+  early?: boolean;
 };
 
 export type PublishResult = { ok: true; slug: string } | { ok: false; error: "duplicate" };
@@ -62,7 +64,8 @@ item as (
      width, height, file_size_bytes, format, aspect_ratio, device_type,
      sha256, source_sha256, published_at, slug, canonical_path, alt_text,
      primary_keyword, seo_title, seo_description, robots)
-  select $1, $2, $3, $4, null, 'free', 'approved', $5, $6, $7, $8, $10, $11,
+  select $1, $2, $3, $4, null,
+         case when $23 then 'premium' else 'free' end, case when $23 then 'removed' else 'approved' end, $5, $6, $7, $8, $10, $11,
          $12, $13, now(), pick.slug, $15::text || pick.slug, $16, $17, $18, $19, 'index'
   from pick where not exists (select 1 from dup)
   returning id, slug
@@ -141,6 +144,7 @@ export async function publishWallpaper(sql: Sql, input: PublishInput, giveUpMs =
       },
     ]),
     JSON.stringify(input.tags),
+    input.early ?? false,
   ];
   let failure: unknown;
   for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
