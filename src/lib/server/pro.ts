@@ -51,8 +51,8 @@ export const getProTeasers = createServerFn({ method: "GET" }).handler(async ():
 
 /** The Pro page. The same for everyone; what a member may open comes from `getMyPro`. */
 export const getProPage = createServerFn({ method: "GET" }).handler(async (): Promise<ProPageData | null> => {
-  const { visitorCatalog } = await server();
-  return proPageData(await visitorCatalog(), Date.now());
+  const { checkedCatalog } = await server();
+  return checkedCatalog((catalog) => proPageData(catalog, Date.now()));
 });
 
 /** More early wallpapers for the Pro page, a few rows at a time. */
@@ -67,8 +67,8 @@ export const getMoreEarly = createServerFn({ method: "GET" })
 export const getProDesign = createServerFn({ method: "GET" })
   .validator(z.object({ id: itemId }))
   .handler(async ({ data }): Promise<{ item: ProPeek; pack: string } | null> => {
-    const { visitorCatalog } = await server();
-    return onePeek(await visitorCatalog(), data.id);
+    const { checkedCatalog } = await server();
+    return checkedCatalog((catalog) => onePeek(catalog, data.id));
   });
 
 export type MyPro = {

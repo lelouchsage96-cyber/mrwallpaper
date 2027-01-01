@@ -221,7 +221,7 @@ function Hero({ page, join, me }: { page: ProPageData; join: ReactNode; me: MyPr
         {right ? <FanCard className="right-[2%] top-[9%] rotate-[8deg]" item={right} /> : null}
         <span className="absolute inset-y-0 left-1/2 block aspect-[9/17.5] -translate-x-1/2 overflow-hidden rounded-[30px] bg-elevated shadow-[0_30px_70px_-20px_rgb(0_0_0_/_0.75)] ring-[5px] ring-[#1a1a1d] outline outline-1 outline-white/25">
           <BlurredPicture blur={page.free.blur} />
-          <img src={freePicture(page.free, "card")} alt="" fetchPriority="high" className="absolute inset-0 size-full object-cover" />
+          <img src={freePicture(page.free, "card")} alt="" fetchPriority="high" onError={(event) => (event.currentTarget.hidden = true)} className="absolute inset-0 size-full object-cover" />
         </span>
       </div>
     </section>

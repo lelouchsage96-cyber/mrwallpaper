@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { downloadName, findItem, ITEM_ID, weeklyItem } from "@/lib/pro/catalog";
 import { fileSignatureOk } from "@/lib/pro/secrets";
 import { FILE_KINDS, type FileKind } from "@/lib/pro/store";
-import { proStore, siteSecret, visitorCatalog } from "@/lib/server/pro.server";
+import { checkedCatalog, proStore, siteSecret } from "@/lib/server/pro.server";
 import { earlyFile } from "@/lib/server/pro-gallery.server";
 
 const missing = () => new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
@@ -19,12 +19,14 @@ export const Route = createFileRoute("/api/pro/file/$id/$kind")({
         const kind = params.kind as FileKind;
         if (!ITEM_ID.test(params.id) || !FILE_KINDS.includes(kind)) return missing();
         try {
-          const [catalog, store] = await Promise.all([visitorCatalog(), proStore()]);
-          const found = catalog && findItem(catalog, params.id);
+          const store = await proStore();
+          const signed = fileSignatureOk(siteSecret(), `${params.id}/${kind}`, new URL(request.url).searchParams, Date.now());
+          const found = await checkedCatalog((catalog) => {
+            const match = catalog && findItem(catalog, params.id);
+            if (!match) return null;
+            return signed || (catalog.open && weeklyItem(catalog, Date.now())?.id === params.id) ? match : null;
+          });
           if (!found || !store) return missing();
-          const query = new URL(request.url).searchParams;
-          const free = catalog.open && weeklyItem(catalog, Date.now())?.id === params.id;
-          if (!free && !fileSignatureOk(siteSecret(), `${params.id}/${kind}`, query, Date.now())) return missing();
           const early = found.item.opensAt !== undefined && found.item.from;
           const file = await (early ? earlyFile(early, kind) : store.file(params.id, kind));
           if (!file) return missing();

@@ -2,6 +2,7 @@ import { getSql } from "@/lib/db";
 import { brand } from "@/lib/brand";
 import type { ProCatalog } from "@/lib/pro/catalog";
 import { dueToOpen } from "@/lib/pro/gallery";
+import { oldForNo, type Held } from "@/lib/pro/held";
 import { CHECK_EVERY, proAccess, type ProAccess, type ProMember } from "@/lib/pro/member";
 import { checkEveryone, type PatreonApp } from "@/lib/pro/patreon";
 import { signFile } from "@/lib/pro/secrets";
@@ -46,12 +47,10 @@ export async function patreonApp(): Promise<PatreonApp | null> {
 }
 
 const RECHECK_MS = 60_000;
-const held = globalThis as typeof globalThis & {
-  __mrwallpaperPro__?: { catalog: ProCatalog; checkedAt: number };
-};
+const held = globalThis as typeof globalThis & { __mrwallpaperPro__?: Held };
 
 export function holdCatalog(catalog: ProCatalog): ProCatalog {
-  held.__mrwallpaperPro__ = { catalog, checkedAt: Date.now() };
+  held.__mrwallpaperPro__ = { catalog, checkedAt: Date.now(), readAt: Date.now() };
   return catalog;
 }
 
@@ -76,6 +75,23 @@ export async function visitorCatalog(): Promise<ProCatalog | null> {
     now.checkedAt = Date.now(); // one refresh at a time
     await inBackground(refresh);
     return now.catalog;
+  } catch (error) {
+    console.error("[pro] catalogue", error);
+    return null;
+  }
+}
+
+/**
+ * The same, for an answer that is about to be "not found". An instance that sat
+ * idle can still hold the packs from before they were opened or changed, so a
+ * "no" from an old copy is checked first. A "yes" never waits.
+ */
+export async function checkedCatalog<T>(answer: (catalog: ProCatalog | null) => T | null): Promise<T | null> {
+  const first = answer(await visitorCatalog());
+  if (first !== null || !oldForNo(held.__mrwallpaperPro__, Date.now())) return first;
+  try {
+    const store = await proStore();
+    return store ? answer(holdCatalog(await store.catalog())) : null;
   } catch (error) {
     console.error("[pro] catalogue", error);
     return null;
