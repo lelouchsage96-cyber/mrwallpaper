@@ -1,5 +1,5 @@
 import { drawJpeg } from "@/lib/encode-plate";
-import { drawMarked } from "@/lib/pro/mark";
+import { drawMarked, MARK_VERSION } from "@/lib/pro/mark";
 import { MAX_ORIGINAL_BYTES } from "@/lib/upload-limit";
 
 /** What the admin's browser makes from one design before it is stored. */
@@ -89,6 +89,7 @@ export async function addDesign(packId: string, design: PreparedDesign, wallpape
   form.set("preview", design.preview);
   form.set("card", design.card);
   form.set("marked", design.marked);
+  form.set("mark", String(MARK_VERSION));
   const response = await fetch("/api/pro/add", { method: "POST", body: form }).catch(() => null);
   return response?.ok ?? false;
 }

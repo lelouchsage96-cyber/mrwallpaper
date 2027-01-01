@@ -741,8 +741,9 @@ async function membersFirst(data: FormData) {
   const catalog = await store?.catalog().catch(() => null);
   if (!store || !catalog || !isShowing(catalog)) return null;
   const { giveMembersFirst } = await import("./pro-gallery.server");
-  type Design = Omit<Parameters<typeof giveMembersFirst>[1], "blur">;
-  return { give: (design: Design) => giveMembersFirst(store, { ...design, blur }, new Uint8Array(marked).buffer) };
+  const mark = Number(formString(data, "mark")) || 0;
+  type Design = Omit<Parameters<typeof giveMembersFirst>[1], "blur" | "mark">;
+  return { give: (design: Design) => giveMembersFirst(store, { ...design, mark, blur }, new Uint8Array(marked).buffer) };
 }
 
 export const uploadOpsWallpaper = createServerFn({ method: "POST" })

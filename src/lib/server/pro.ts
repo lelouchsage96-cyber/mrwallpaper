@@ -218,19 +218,19 @@ export const getProAdmin = createServerFn({ method: "GET" })
     };
   });
 
-/** Stores the clear, marked picture of a design that was added before there were any. */
+/** Stores the small, marked picture of a design that has none, or one drawn the old way. */
 export const markProItem = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((form: unknown) => {
     const id = form instanceof FormData ? form.get("id") : null;
     const marked = form instanceof FormData ? form.get("marked") : null;
     if (typeof id !== "string" || !ITEM_ID.test(id) || !(marked instanceof Blob) || marked.size > 2 * 1024 * 1024) throw new Error("bad picture");
-    return { id, marked };
+    return { id, marked, mark: Number(form instanceof FormData ? form.get("mark") : 0) || 0 };
   })
   .handler(async ({ context, data }): Promise<{ ok: boolean }> => {
     const store = await adminStore(context.userId);
     const { markItem } = await import("./pro-gallery.server");
-    return { ok: await markItem(store, data.id, await data.marked.arrayBuffer()) };
+    return { ok: await markItem(store, data.id, await data.marked.arrayBuffer(), data.mark) };
   });
 
 export type ProPreview = { page: ProPageData; files: Record<string, Extract<ProDownload, { ok: true }> & { card: string }> };

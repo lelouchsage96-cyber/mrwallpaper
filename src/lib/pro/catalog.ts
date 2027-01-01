@@ -20,6 +20,8 @@ export type ProItem = {
   blur: string;
   /** Address of the small, marked picture anyone may see. */
   marked?: string;
+  /** The way that picture was drawn, as MARK_VERSION. An older one is drawn again. */
+  mark?: number;
   addedAt: number;
   /** Set when the design was a wallpaper in the free gallery, with all it takes to put it back. */
   from?: ProOrigin;

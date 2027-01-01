@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { qualityLabel } from "@/lib/download-sizes";
 import { EARLY_DAYS, EARLY_PACK, priceLabel, weekNumber, weekStart, type ProItem, type ProPack } from "@/lib/pro/catalog";
+import { MARK_VERSION } from "@/lib/pro/mark";
 import { addDesign, markFrom, prepareDesign, smallPicture } from "@/lib/pro/prepare";
 import { inOwnWords, toShow, type PackNames } from "@/lib/pro/naming";
 import { markProItem, putBackProNames, removeProItem, renameProItem, saveProPack, saveProSettings, setWeeklyFree, writeProNames, type ProAdmin } from "@/lib/server/pro";
@@ -36,8 +37,8 @@ export function ProAdminView({
   const shown = packs.filter((pack) => pack.published && pack.items.length > 0);
   const ready = data.connected && Boolean(catalog.joinUrl) && shown.length > 0;
 
-  // Designs added before there were marked pictures get theirs here, the first time this page is opened.
-  const bare = catalog.packs.flatMap((pack) => pack.items).filter((item) => !item.marked && data.pictures[item.id]);
+  // Designs without the small marked picture, or with one drawn an older way, get it here, the first time this page is opened.
+  const bare = catalog.packs.flatMap((pack) => pack.items).filter((item) => (!item.marked || item.mark !== MARK_VERSION) && data.pictures[item.id]);
   const marking = useRef(false);
   /** Packs OpenAI is looking at now. */
   const [writing, setWriting] = useState(0);
@@ -53,6 +54,7 @@ export function ProAdminView({
           const form = new FormData();
           form.set("id", item.id);
           form.set("marked", await markFrom(data.pictures[item.id]!));
+          form.set("mark", String(MARK_VERSION));
           await markProItem({ data: form });
         } catch {
           // It keeps its blurred picture, and the next visit to this page tries again.
@@ -74,7 +76,7 @@ export function ProAdminView({
       {note ? <p role="status" className="sticky top-3 z-20 rounded-xl bg-surface px-4 py-3 text-sm text-fg shadow-[0_12px_30px_-8px_rgb(0_0_0_/_0.8)] ring-1 ring-brand/60">{note}</p> : null}
       {left > 0 ? (
         <p role="status" className="rounded-xl bg-elevated px-4 py-3 text-sm text-muted">
-          Making the clear previews visitors will see: {left} to go. Keep this page open for a moment.
+          Making the small previews that visitors see: {left} to go. Keep this page open for a moment.
         </p>
       ) : null}
 

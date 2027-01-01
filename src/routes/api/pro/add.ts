@@ -70,6 +70,7 @@ export const Route = createFileRoute("/api/pro/add")({
             mime: full.mime,
             blur,
             marked: await publishMarked(id, marked.bytes),
+            mark: Number(text("mark")) || 0,
             addedAt: Date.now(),
             ...(source ? { from: source.from } : {}),
           };

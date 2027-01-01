@@ -3,6 +3,7 @@ import { useState } from "react";
 import { OpensLine } from "@/components/pro-tile";
 import { Button } from "@/components/ui/button";
 import { knownName } from "@/lib/pro/known-names";
+import { MARK_VERSION } from "@/lib/pro/mark";
 import { addDesign, earlyPictures, prepareDesign, type PreparedDesign } from "@/lib/pro/prepare";
 import { getProCandidate, removeProItem, saveProPack, type ProPicks } from "@/lib/server/pro";
 import { cn } from "@/lib/utils";
@@ -74,6 +75,7 @@ export async function askForEarly(form: FormData, preview: Blob): Promise<void> 
   const { marked, blur } = await earlyPictures(preview);
   form.set("early", "1");
   form.set("marked", marked, "marked.jpg");
+  form.set("mark", String(MARK_VERSION));
   form.set("blur", blur);
 }
 

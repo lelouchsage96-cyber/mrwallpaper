@@ -25,25 +25,29 @@ export async function publishMarked(itemId: string, bytes: ArrayBuffer): Promise
   return publicUrl(key);
 }
 
-export async function removeMarked(item: ProItem): Promise<void> {
+export async function removeMarked(item: Pick<ProItem, "marked">): Promise<void> {
   if (item.marked) await (await publicBucket()).delete(keyOf(item.marked));
 }
 
-/** Gives a design its marked picture. One that has it already, or is gone by now, is left alone. */
-export async function markItem(store: ProStore, id: string, bytes: ArrayBuffer): Promise<boolean> {
+/**
+ * Gives a design its marked picture, in place of one that was drawn another
+ * way. The old file goes, so it can't be opened by an address somebody kept.
+ */
+export async function markItem(store: ProStore, id: string, bytes: ArrayBuffer, mark: number): Promise<boolean> {
   if (sniffImage(new Uint8Array(bytes, 0, Math.min(16, bytes.byteLength))) !== "image/jpeg") return false;
   const found = findItem(await store.catalog(), id);
-  if (!found || found.item.marked) return Boolean(found);
+  if (!found || (found.item.marked && found.item.mark === mark)) return Boolean(found);
   const marked = await publishMarked(id, bytes);
-  let used = false;
+  let spare: string | undefined = marked;
   const next = await store.changeCatalog((catalog) => {
     const item = findItem(catalog, id)?.item;
-    used = Boolean(item && !item.marked);
-    if (item && used) item.marked = marked;
+    const fits = item && !(item.marked && item.mark === mark);
+    spare = fits ? item.marked : marked;
+    if (fits) Object.assign(item, { marked, mark });
     return catalog;
   });
   holdCatalog(next);
-  if (!used) await removeMarked({ ...found.item, marked });
+  if (spare) await removeMarked({ marked: spare });
   return true;
 }
 
