@@ -48,9 +48,9 @@ export function joinOffer(step: JoinStep, price: string): JoinOffer {
     new: {
       first: "join",
       join,
-      connect: "Connect Patreon",
+      connect: "Already a member? Connect Patreon",
       title: null,
-      text: "It renews each month on Patreon until you cancel, and you can cancel any time. Already a member? Connect once and Pro opens.",
+      text: "You pay on Patreon. It renews each month until you cancel, and you can cancel any time.",
     },
     back: {
       first: "connect",
@@ -127,5 +127,5 @@ export function memberLine(me: { until: number | null; status: JoinFacts["status
   if (me.role) return `Pro comes with being ${me.role === "admin" ? "an admin" : "a moderator"} here.`;
   if (me.gift) return "Your Pro is a gift from MrWallpaper. There is nothing to pay.";
   if (me.status === "declined") return "Your last payment didn’t go through. Update your card on Patreon to keep Pro.";
-  return "It renews each month on Patreon until you cancel.";
+  return "Your membership renews each month on Patreon until you cancel.";
 }

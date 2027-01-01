@@ -66,7 +66,8 @@ export function ProSheet({ item, free, offer, picture }: { item: ProPeek & { pac
 
 /** What someone without Pro can do next. Which button leads depends on how far they are. */
 export function JoinButtons({ offer, me, waiting, onJoin }: { offer: ProOffer; me: MyPro | null; waiting: boolean; onJoin: () => void }) {
-  const say = joinOffer(joinStep(me, waiting), offer.price);
+  const step = joinStep(me, waiting);
+  const say = joinOffer(step, offer.price);
   const connectFirst = say.first === "connect" || !offer.joinUrl;
   const join = offer.joinUrl ? (
     <a href={offer.joinUrl} target="_blank" rel="noopener" onClick={onJoin} className={connectFirst ? SECONDARY : PRIMARY}>
@@ -76,8 +77,12 @@ export function JoinButtons({ offer, me, waiting, onJoin }: { offer: ProOffer; m
     </a>
   ) : null;
   // A full page load on purpose: this address answers with a trip to Patreon.
+  const quiet = step === "new" && !connectFirst;
   const connect = (
-    <a href={CONNECT_PATH} className={connectFirst ? PRIMARY : SECONDARY}>
+    <a
+      href={CONNECT_PATH}
+      className={connectFirst ? PRIMARY : quiet ? "inline-flex min-h-11 items-center justify-center gap-2 rounded-[14px] px-4 text-sm font-medium text-muted outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-ring" : SECONDARY}
+    >
       <Link2 className="size-4" aria-hidden="true" />
       {say.connect}
     </a>
@@ -85,11 +90,11 @@ export function JoinButtons({ offer, me, waiting, onJoin }: { offer: ProOffer; m
   return (
     <div>
       {say.title ? <p className="mb-3 text-[15px] font-semibold text-fg">{say.title}</p> : null}
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+      <div className={cn("flex flex-col", quiet ? "gap-1" : "gap-2.5 sm:flex-row sm:flex-wrap sm:[justify-content:inherit]")}>
         {connectFirst ? connect : join}
         {connectFirst ? join : connect}
       </div>
-      <p className="mt-3 text-[13px] leading-relaxed text-muted">{say.text}</p>
+      <p className="mt-3 text-[13px] leading-relaxed text-muted text-balance">{say.text}</p>
     </div>
   );
 }

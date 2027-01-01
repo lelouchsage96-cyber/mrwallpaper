@@ -170,7 +170,8 @@ export function DesktopNav() {
 export function BottomNav() {
   const pathname = useActivePath();
   // The maker has its own Download bar in this corner, so the button stays off there.
-  const showQuizButton = !pathname.startsWith("/create");
+  // On the Pro page it would sit on the button to join.
+  const showQuizButton = !pathname.startsWith("/create") && pathname !== "/pro";
 
   return (
     <>

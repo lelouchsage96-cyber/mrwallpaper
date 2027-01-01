@@ -175,6 +175,23 @@ html.light .mw-chrome-btn {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 8px 24px -10px rgb(109 63 224 / 0.7);
 }
 
+/* The Pro page: the chrome of its buttons as letters, and the light they stand in. */
+.mw-pro-text {
+  background-image: linear-gradient(180deg, #f6f0ff 8%, #dccdff 46%, #a98bff 62%, #cdb9ff 92%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+html.light .mw-pro-text {
+  background-image: linear-gradient(180deg, #8f6dff 8%, #6a35f5 60%, #4c1fc4 92%);
+}
+.mw-pro-glow {
+  background:
+    radial-gradient(60% 46% at 50% 0%, rgb(139 92 246 / 0.3), transparent 72%),
+    radial-gradient(70% 40% at 50% 74%, rgb(109 63 224 / 0.34), transparent 70%);
+}
+html.light .mw-pro-glow { opacity: 0.55; }
+
 /* Glow logo: the top of the letters is white on dark screens and deep violet
    on light ones; the band of light and the lower half stay the same. */
 .mw-glow-top-a { stop-color: #ffffff; }
