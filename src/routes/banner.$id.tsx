@@ -1,5 +1,5 @@
 import { createFileRoute, notFound, redirect, useNavigate } from "@tanstack/react-router";
-import { ChevronLeft, Download, LayoutGrid, Share2 } from "lucide-react";
+import { ChevronLeft, LayoutGrid, Share2 } from "lucide-react";
 import { useState } from "react";
 import { showActionToast } from "@/components/action-toast";
 import { BannerGrid } from "@/components/banner-grid";
@@ -9,6 +9,7 @@ import { cardSource, fallBackToThumbnail, originalSafeImage } from "@/lib/wallpa
 import { DesktopNav } from "@/components/bottom-nav";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { stepBackInSite } from "@/lib/back-in-site";
+import { DownloadButton } from "@/components/download-button";
 import { DownloadSheet } from "@/components/download-sheet";
 import { SiteFooter } from "@/components/site-footer";
 import { Button } from "@/components/ui/button";
@@ -219,11 +220,10 @@ function BannerPage() {
               </div>
             ) : null}
             <div className="hidden gap-2 sm:grid sm:grid-cols-2">
-              <Button className="mw-download-cta h-12 rounded-full" onClick={() => setMode("full")}>
-                <Download className="mw-dl-arrow size-4" />
+              <DownloadButton of={banner.id} className="h-12 rounded-full" onClick={() => setMode("full")}>
                 Download banner
-              </Button>
-              <Button variant="secondary" className="h-12 rounded-full" onClick={() => setMode("tiles")}>
+              </DownloadButton>
+              <Button variant="secondary" className="h-12 rounded-full" disabled={mode !== null} onClick={() => setMode("tiles")}>
                 <LayoutGrid className="size-4" />
                 Download as 3 tiles
               </Button>
@@ -335,18 +335,17 @@ function BannerPage() {
       </main>
 
       {/* Phones: download stays in reach while scrolling. */}
-      <div className="mw-glass mw-glass-nav fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 sm:hidden">
-        <div className="mx-auto flex max-w-md items-center gap-2">
-          <Button className="mw-download-cta h-12 min-w-0 flex-1 rounded-full" onClick={() => setMode("full")}>
-            <Download className="mw-dl-arrow size-4 shrink-0" />
+      <div className="mw-glass mw-glass-nav fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 sm:hidden">
+        <div className="mx-auto flex max-w-md items-center gap-2.5">
+          <DownloadButton of={banner.id} className="h-12 min-w-0 flex-1 rounded-full" onClick={() => setMode("full")}>
             <span className="flex min-w-0 flex-col items-start leading-tight">
               <span>Download</span>
               <span className="truncate text-[11px] font-normal opacity-70">
                 {usePhone ? "Phone size" : "Full size"} · {chosenSize}
               </span>
             </span>
-          </Button>
-          <Button variant="secondary" className="h-12 shrink-0 rounded-full px-4" onClick={() => setMode("tiles")}>
+          </DownloadButton>
+          <Button variant="secondary" className="h-12 shrink-0 rounded-full px-4" disabled={mode !== null} onClick={() => setMode("tiles")}>
             <LayoutGrid className="size-4" />
             3 tiles
           </Button>

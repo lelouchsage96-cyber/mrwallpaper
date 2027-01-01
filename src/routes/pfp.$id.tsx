@@ -1,12 +1,13 @@
 import { createFileRoute, notFound, redirect, useNavigate } from "@tanstack/react-router";
 import { publicDocumentHeaders } from "@/lib/cache-headers";
-import { ChevronDown, ChevronLeft, Download, Share2 } from "lucide-react";
+import { ChevronDown, ChevronLeft, Share2 } from "lucide-react";
 import { useState } from "react";
 import { HomeButton, KeepBrowsing } from "@/components/item-nav";
 import { itemHeroImage } from "@/lib/wallpaper-card-media";
 import { SoftLink } from "@/components/soft-link";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { stepBackInSite } from "@/lib/back-in-site";
+import { DownloadButton } from "@/components/download-button";
 import { DownloadSheet } from "@/components/download-sheet";
 import { SaveToBoardButton } from "@/components/save-to-board";
 import { PfpGrid } from "@/components/pfp-grid";
@@ -231,10 +232,9 @@ function PfpDetailPage() {
           </div>
 
           <div className="mt-5 hidden lg:flex">
-            <Button className="mw-download-cta h-12 min-w-0 flex-1" onClick={() => setDownloadOpen(true)}>
-              <Download className="mw-dl-arrow size-4" />
+            <DownloadButton of={pfp.id} className="h-12 min-w-0 flex-1" onClick={() => setDownloadOpen(true)}>
               Download PFP
-            </Button>
+            </DownloadButton>
           </div>
 
           <details className="group mt-6 border-t border-border pt-2">
@@ -297,10 +297,9 @@ function PfpDetailPage() {
             loginNext={pfpPath(pfp.slug || pfp.id)}
             className="size-12 shrink-0"
           />
-          <Button className="mw-download-cta h-12 min-w-0 flex-1 rounded-full" onClick={() => setDownloadOpen(true)}>
-            <Download className="mw-dl-arrow size-4" />
+          <DownloadButton of={pfp.id} className="h-12 min-w-0 flex-1 rounded-full" onClick={() => setDownloadOpen(true)}>
             Download PFP
-          </Button>
+          </DownloadButton>
         </div>
       </div>
 

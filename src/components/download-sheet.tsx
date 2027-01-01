@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { showActionToast } from "@/components/action-toast";
+import { SavedTick } from "@/components/download-button";
 import { Button } from "@/components/ui/button";
 import { trackEvent, type DownloadKind } from "@/lib/analytics";
 import { brand } from "@/lib/brand";
+import { downloadShow } from "@/lib/download-show";
 import { resizedDownloadUrl } from "@/lib/image-resize";
 import { splitBannerIntoTiles } from "@/lib/banner-tiles";
 import { t } from "@/lib/i18n/en";
@@ -318,8 +320,8 @@ export function DownloadSheet({
   const [readyFiles, setReadyFiles] = useState<DownloadFile[]>([]);
   const readyFile = readyFiles[0] ?? null;
   const autoStartedRef = useRef(false);
-  const [progress, setProgress] = useState<number | null>(null);
-  const [stage, setStage] = useState<"fetch" | "resize">("fetch");
+  /** Counts the downloads started here, so an answer that comes late can't touch a newer one. */
+  const runRef = useRef(0);
   const resize = size && !size.original ? size : null;
 
   const baseKind = kind ?? (variant === "banner" ? "banner" : "wallpaper");
@@ -385,8 +387,11 @@ export function DownloadSheet({
     }
     setPhase("saving");
     setMessage(null);
-    setProgress(null);
-    setStage("fetch");
+    const run = ++runRef.current;
+    const current = () => run === runRef.current;
+    // The Download button shows how it goes. This sheet opens when there is something to say or to do.
+    if (!isLive) downloadShow.begin(wallpaperId);
+    const onProgress = (part: number | null) => downloadShow.part(wallpaperId, part);
 
     try {
       const allowed = allowedRef.current?.id === wallpaperId ? allowedRef.current.result : null;
@@ -457,20 +462,18 @@ export function DownloadSheet({
       // so a phone downloads a few hundred KB instead of the full original.
       let small: Uint8Array | null = null;
       const smallUrl = phoneWidth ? resizedDownloadUrl(res.cdnUrl, phoneWidth) : null;
-      if (smallUrl) small = await fetchBytes(smallUrl, 1, setProgress).catch(() => null);
-      const bytes = small ?? (await fetchBytes([res.cdnUrl, res.url], 2, setProgress));
+      if (smallUrl) small = await fetchBytes(smallUrl, 1, onProgress).catch(() => null);
+      const bytes = small ?? (await fetchBytes([res.cdnUrl, res.url], 2, onProgress));
       let file: DownloadFile = {
         data: bytes,
         filename: small && phoneWidth ? phoneFilename(res.filename) : res.filename,
         mime: small ? "image/jpeg" : res.mime || "image/jpeg",
       };
       if (!small && phoneWidth) {
-        setStage("resize");
         const sized = await resizeToWidth(file, phoneWidth).catch(() => null);
         if (sized) file = sized;
       }
       if (resize) {
-        setStage("resize");
         const sized = await resizeFile(file, resize).catch(() => null);
         if (sized) file = sized;
         else showActionToast("Saving the original size instead");
@@ -478,6 +481,7 @@ export function DownloadSheet({
       const files = splitTiles ? await splitBannerIntoTiles(file.data, file.mime, file.filename) : [file];
 
       if (isMobileDevice()) {
+        if (!current()) return;
         setReadyFiles(files);
         setPhase("ready");
         showActionToast("Download ready");
@@ -486,20 +490,26 @@ export function DownloadSheet({
 
       await saveFiles(files);
       recordDownload("browser");
+      downloadShow.saved(wallpaperId);
       showActionToast("Download started");
-      onClose();
+      if (current()) onClose();
     } catch {
+      if (!current()) return;
       setPhase("error");
       setMessage(failureMessage());
+    } finally {
+      downloadShow.stop(wallpaperId);
     }
   }
 
+  const openedForRef = useRef<string | null>(null);
   useEffect(() => {
     autoStartedRef.current = false;
   }, [wallpaperId, size?.id]);
 
   useEffect(() => {
     if (!open) {
+      openedForRef.current = null;
       autoStartedRef.current = false;
       setPhase("idle");
       setMessage(null);
@@ -507,15 +517,22 @@ export function DownloadSheet({
       return;
     }
 
+    // The page moved on to another picture meanwhile: that one wasn't asked for.
+    if (openedForRef.current && openedForRef.current !== wallpaperId) {
+      runRef.current += 1;
+      onClose();
+      return;
+    }
+    openedForRef.current = wallpaperId;
     if (!isLive && !autoStartedRef.current) {
       autoStartedRef.current = true;
       void finish();
     }
   }, [open, isLive, wallpaperId, size?.id]);
 
-  if (!open) return null;
+  // On its way: the page's Download button shows it, with the page in view.
+  if (!open || (!isLive && (phase === "idle" || phase === "saving"))) return null;
 
-  const preparing = !isLive && (phase === "idle" || phase === "saving");
   const ios = isIOSDevice();
   const android = isAndroidDevice();
   const saved = phase === "ready" || phase === "done" || phase === "guide";
@@ -546,41 +563,11 @@ export function DownloadSheet({
           </p>
         ) : null}
 
-        {preparing ? (
-          <div className="mt-4 py-4" role="status" aria-live="polite">
-            <div className="min-w-0">
-              <p className="text-sm text-muted">
-                {stage === "resize"
-                  ? `Fitting it to ${resize?.width} × ${resize?.height}…`
-                  : resize
-                    ? "Downloading the full-quality original…"
-                    : "Preparing the full-quality file…"}
-              </p>
-              <div
-                className="mt-2 h-1.5 overflow-hidden rounded-full bg-elevated"
-                role="progressbar"
-                aria-label="Download progress"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={stage === "fetch" && progress !== null ? Math.round(progress * 100) : undefined}
-              >
-                <div
-                  className={
-                    stage === "fetch" && progress !== null
-                      ? "h-full rounded-full bg-fg transition-[width] duration-150"
-                      : "h-full w-1/3 animate-pulse rounded-full bg-fg/60"
-                  }
-                  style={stage === "fetch" && progress !== null ? { width: `${Math.max(4, progress * 100)}%` } : undefined}
-                />
-              </div>
-              <p className="mt-2 text-xs text-subtle">Keep this open for a moment.</p>
-            </div>
-          </div>
-        ) : phase === "done" && variant === "banner" ? (
+        {phase === "done" && variant === "banner" ? (
           <div className="mt-4 space-y-4">
             {splitTiles ? (
               <>
-                <p className="text-sm text-fg">Saved 3 tiles. To make a pinned banner:</p>
+                <p className="flex items-center gap-2 text-sm text-fg"><SavedTick className="size-5 text-accent" />Saved 3 tiles. To make a pinned banner:</p>
                 <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted">
                   <li>Post the tiles as three photo posts: 3-right first, then 2-middle, then 1-left.</li>
                   <li>Pin all three posts on your profile.</li>
@@ -589,7 +576,7 @@ export function DownloadSheet({
               </>
             ) : (
               <>
-                <p className="text-sm text-fg">Saved. To use it as your profile banner:</p>
+                <p className="flex items-center gap-2 text-sm text-fg"><SavedTick className="size-5 text-accent" />Saved. To use it as your profile banner:</p>
                 <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted">
                   <li>In TikTok, open your profile and tap Edit profile.</li>
                   <li>Set this image as your profile background and adjust the crop.</li>
@@ -603,7 +590,7 @@ export function DownloadSheet({
           </div>
         ) : phase === "done" && baseKind === "pfp" ? (
           <div className="mt-4 space-y-4">
-            <p className="text-sm text-fg">Saved. To use it as your profile picture:</p>
+            <p className="flex items-center gap-2 text-sm text-fg"><SavedTick className="size-5 text-accent" />Saved. To use it as your profile picture:</p>
             <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted">
               <li>Open the app you want it on, then open your profile.</li>
               <li>Tap Edit profile, then your current photo.</li>
@@ -615,7 +602,7 @@ export function DownloadSheet({
           </div>
         ) : phase === "done" ? (
           <div className="mt-4 space-y-4">
-            <p className="text-sm text-fg">Saved. To set it as your wallpaper:</p>
+            <p className="flex items-center gap-2 text-sm text-fg"><SavedTick className="size-5 text-accent" />Saved. To set it as your wallpaper:</p>
             <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted">
               {ios ? (
                 <>
@@ -668,7 +655,7 @@ export function DownloadSheet({
           </div>
         ) : phase === "guide" ? (
           <div className="mt-4 space-y-3">
-            <p className="text-sm text-fg">{t.download.saved}</p>
+            <p className="flex items-center gap-2 text-sm text-fg"><SavedTick className="size-5 text-accent" />{t.download.saved}</p>
             <ol className="list-decimal space-y-2 pl-5 text-sm text-muted">
               <li>{t.download.iphone1}</li>
               <li>{t.download.iphone2}</li>

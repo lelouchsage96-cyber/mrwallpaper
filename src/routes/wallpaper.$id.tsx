@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound, redirect, useNavigate, useRouter } from "@tanstack/react-router";
 import { publicDocumentHeaders } from "@/lib/cache-headers";
-import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Laptop, Tablet, Download, Flag, Layers, Share2, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Laptop, Tablet, Flag, Layers, Share2, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
 import { trackEvent } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,7 @@ import { DevicePreview, type PreviewMode } from "@/components/device-preview";
 import { MakerPromoCard } from "@/components/maker-promo";
 import { makerModeFor } from "@/lib/wallpaper-maker";
 import { DesignNote, designHead, useDesign, type DesignView } from "@/components/design-page";
+import { DownloadButton } from "@/components/download-button";
 import { DownloadSheet } from "@/components/download-sheet";
 import { DownloadSizeList, DownloadSizePicker } from "@/components/download-sizes";
 import { useHolidayLook } from "@/components/holiday";
@@ -211,7 +212,7 @@ function DetailsPage({ initial, design }: { initial: DetailPayload; design?: Des
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
   function goToNeighbor(card: WallpaperCard | null) {
-    if (!card) return;
+    if (!card || downloadOpen) return;
     // Replace, so Back leaves the wallpaper page instead of stepping through
     // every wallpaper flipped past.
     void navigate({ to: "/wallpaper/$id", params: { id: card.slug || card.id }, replace: true });
@@ -301,6 +302,7 @@ function DetailsPage({ initial, design }: { initial: DetailPayload; design?: Des
 
   function startDownload(size: DownloadSize | null) {
     setPickerOpen(false);
+    if (downloadOpen) return; // One at a time: the button shows the one on its way.
     setDownloadSize(size);
     setDownloadOpen(true);
   }
@@ -591,13 +593,14 @@ function DetailsPage({ initial, design }: { initial: DetailPayload; design?: Des
           <section className="mt-3 lg:mt-6" aria-labelledby="download-heading">
             {/* Phones and tablets download from the sticky bar at the bottom. */}
             <div className="hidden items-center gap-2 lg:flex">
-              <Button className="mw-download-cta h-12 flex-1" onClick={() => startDownload(originalSize)}>
-                <Download className="mw-dl-arrow size-4" />
-                Download {quality}
-                {wallpaper.fileSizeBytes > 0 ? (
-                  <span className="font-normal opacity-70">· {formatBytes(wallpaper.fileSizeBytes)}</span>
-                ) : null}
-              </Button>
+              <DownloadButton of={wallpaper.id} className="h-12 flex-1" onClick={() => startDownload(originalSize)}>
+                <span>
+                  Download {quality}
+                  {wallpaper.fileSizeBytes > 0 ? (
+                    <span className="font-normal opacity-70"> · {formatBytes(wallpaper.fileSizeBytes)}</span>
+                  ) : null}
+                </span>
+              </DownloadButton>
             </div>
 
             {fittedSizes.length > 0 ? (
@@ -846,11 +849,11 @@ function DetailsPage({ initial, design }: { initial: DetailPayload; design?: Des
             />
           )}
           <div className="flex min-w-0 flex-1 items-center">
-            <Button
-              className={`mw-download-cta h-12 min-w-0 flex-1 ${allSizes.length > 1 ? "rounded-l-full rounded-r-none pr-3" : "rounded-full"}`}
+            <DownloadButton
+              of={wallpaper.id}
+              className={`h-12 min-w-0 flex-1 ${allSizes.length > 1 ? "rounded-l-full rounded-r-none pr-3" : "rounded-full"}`}
               onClick={() => startDownload(screenFit ?? originalSize)}
             >
-              <Download className="mw-dl-arrow size-4 shrink-0" />
               <span className="flex min-w-0 flex-col items-start leading-tight">
                 <span>Download</span>
                 <span className="truncate text-[11px] font-normal opacity-70">
@@ -861,7 +864,7 @@ function DetailsPage({ initial, design }: { initial: DetailPayload; design?: Des
                       : quality}
                 </span>
               </span>
-            </Button>
+            </DownloadButton>
             {allSizes.length > 1 ? (
               <Button
                 aria-label="Choose a download size"

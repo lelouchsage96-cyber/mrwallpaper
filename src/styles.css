@@ -1355,14 +1355,66 @@ html.light .mw-search-field {
   0%, 72% { transform: translateX(-130%); }
   88%, 100% { transform: translateX(130%); }
 }
-.mw-download-cta:hover .mw-dl-arrow,
-.mw-download-cta:active .mw-dl-arrow {
-  animation: mw-dl-nudge 520ms cubic-bezier(0.34, 1.56, 0.64, 1);
+/* While a file is on its way: the button fills from the left, the arrow dips into
+   its tray, and a tick draws itself once the file is saved. Otherwise it is still. */
+.mw-dl-fill {
+  position: absolute;
+  /* A little longer than the button, so its front edge is soft and a full one has none. */
+  inset: 0 -8% 0 0;
+  z-index: -1;
+  pointer-events: none;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  opacity: 0;
+  background: linear-gradient(90deg, rgb(139 92 246 / 0.38), rgb(124 77 255 / 0.52) 92%, rgb(124 77 255 / 0));
+  transition: transform 280ms cubic-bezier(0.25, 0.7, 0.3, 1), opacity 360ms ease-out;
 }
-@keyframes mw-dl-nudge {
-  0%, 100% { transform: translateY(0); }
-  45% { transform: translateY(3px); }
-  75% { transform: translateY(-1px); }
+html.light .mw-dl-fill {
+  background: linear-gradient(90deg, rgb(46 16 101 / 0.32), rgb(46 16 101 / 0.46) 92%, rgb(46 16 101 / 0));
+}
+[data-dl="busy"] .mw-dl-fill,
+[data-dl="saved"] .mw-dl-fill { opacity: 1; }
+[data-dl="busy"] { cursor: progress; }
+
+/* The size isn't known (yet): a soft band passes over, which promises no percentage. */
+[data-dl="busy"].mw-download-cta::after {
+  background: linear-gradient(90deg, transparent, rgb(124 77 255 / 0.45) 50%, transparent);
+  animation: mw-dl-wait 1.5s cubic-bezier(0.45, 0, 0.55, 1) 250ms infinite;
+}
+[data-dl="busy"][data-dl-known].mw-download-cta::after,
+[data-dl="saved"].mw-download-cta::after { animation: none; }
+@keyframes mw-dl-wait {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+[data-dl="busy"] .mw-dl-drop { animation: mw-dl-drop 1.2s infinite; }
+[data-dl="busy"] .mw-dl-tray { animation: mw-dl-tray 1.2s infinite; }
+@keyframes mw-dl-drop {
+  0% { transform: translateY(0); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  26% { transform: translateY(21%); animation-timing-function: cubic-bezier(0.2, 0.6, 0.3, 1); }
+  46% { transform: translateY(-9%); animation-timing-function: ease-in-out; }
+  60% { transform: translateY(3%); animation-timing-function: ease-in-out; }
+  72%, 100% { transform: translateY(0); }
+}
+@keyframes mw-dl-tray {
+  0%, 22% { transform: translateY(0); }
+  30% { transform: translateY(7%); animation-timing-function: ease-out; }
+  48%, 100% { transform: translateY(0); }
+}
+
+.mw-dl-go,
+.mw-dl-saved { transition: opacity 180ms ease-out, transform 260ms cubic-bezier(0.34, 1.4, 0.64, 1); }
+.mw-dl-saved { opacity: 0; transform: scale(0.9); }
+[data-dl="saved"] .mw-dl-go { opacity: 0; transform: scale(0.96); }
+[data-dl="saved"] .mw-dl-saved { opacity: 1; transform: none; }
+.mw-dl-tick path {
+  stroke-dasharray: 1;
+  animation: mw-dl-tick 340ms cubic-bezier(0.5, 0, 0.2, 1) 70ms both;
+}
+@keyframes mw-dl-tick {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
 }
 
 /* Cards answer a tap with a slight press, like an app. */
@@ -1375,7 +1427,14 @@ html.light .mw-search-field {
 
 @media (prefers-reduced-motion: reduce) {
   .mw-download-cta::after { display: none; }
-  .mw-download-cta .mw-dl-arrow { animation: none !important; }
+  .mw-dl-drop,
+  .mw-dl-tray,
+  .mw-dl-tick path { animation: none !important; }
+  .mw-dl-fill,
+  .mw-dl-go,
+  .mw-dl-saved { transition: opacity 180ms linear; }
+  .mw-dl-go,
+  .mw-dl-saved { transform: none !important; }
   .mw-press:active { transform: none; }
 }
 

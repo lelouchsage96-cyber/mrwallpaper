@@ -1,14 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Check, ChevronDown, Download, ImagePlus, LayoutGrid, Link2, Palette, Shuffle, X } from "lucide-react";
+import { Check, ChevronDown, ImagePlus, LayoutGrid, Link2, Palette, Shuffle, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
 import { DevicePreview, type PreviewMode } from "@/components/device-preview";
 import { splitBannerIntoTiles, tileRects } from "@/lib/banner-tiles";
 import { showActionToast } from "@/components/action-toast";
+import { DownloadButton } from "@/components/download-button";
 import { SiteFooter } from "@/components/site-footer";
 import { Button } from "@/components/ui/button";
 import { trackEvent } from "@/lib/analytics";
 import { publicDocumentHeaders } from "@/lib/cache-headers";
+import { downloadShow } from "@/lib/download-show";
 import { pageHead } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 import {
@@ -65,6 +67,9 @@ export const Route = createFileRoute("/create")({
   },
   component: CreatePage,
 });
+
+/** What the Download button shows here is the design on the page. */
+const MAKER = "maker";
 
 /** The three things the maker makes, shown as cards at the top of the page. */
 const FORMAT_CARDS: Array<{ id: MakerFormat; label: string; hint: string }> = [
@@ -487,6 +492,7 @@ function CreatePage() {
 
   async function download(tiles = false) {
     setSaving(true);
+    downloadShow.begin(MAKER);
     try {
       const canvas = document.createElement("canvas");
       canvas.width = screen.width;
@@ -526,6 +532,7 @@ function CreatePage() {
       if (touch && navigator.canShare?.({ files })) {
         try {
           await navigator.share({ files });
+          downloadShow.saved(MAKER);
           return;
         } catch (err) {
           if ((err as Error)?.name === "AbortError") return;
@@ -541,10 +548,12 @@ function CreatePage() {
         a.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 4000);
       }
+      downloadShow.saved(MAKER);
     } catch (err) {
       console.error("[maker] download", err);
       showActionToast("Couldn’t save it. Please try again.");
     } finally {
+      downloadShow.stop(MAKER);
       setSaving(false);
     }
   }
@@ -694,10 +703,9 @@ function CreatePage() {
                 </button>
               ))}
             </div>
-            <Button className="mw-download-cta mt-5 hidden h-12 w-full lg:flex" onClick={() => void download()} disabled={saving}>
-              <Download className="mw-dl-arrow size-4" />
+            <DownloadButton of={MAKER} className="mt-5 hidden h-12 w-full lg:flex" onClick={() => void download()}>
               Download {screen.width} × {screen.height}
-            </Button>
+            </DownloadButton>
             {format === "banner" ? (
               <Button variant="secondary" className="mt-2 hidden h-11 w-full lg:flex" onClick={() => void download(true)} disabled={saving}>
                 <LayoutGrid className="size-4" />
@@ -1048,10 +1056,9 @@ function CreatePage() {
             </Field>
 
             <div className="space-y-2 lg:hidden">
-              <Button className="mw-download-cta h-12 w-full" onClick={() => void download()} disabled={saving}>
-                <Download className="mw-dl-arrow size-4" />
+              <DownloadButton of={MAKER} className="h-12 w-full" onClick={() => void download()}>
                 Download {what}
-              </Button>
+              </DownloadButton>
               {format === "banner" ? (
                 <Button variant="secondary" className="h-11 w-full" onClick={() => void download(true)} disabled={saving}>
                   <LayoutGrid className="size-4" />
