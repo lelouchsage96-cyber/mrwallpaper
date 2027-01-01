@@ -1,6 +1,6 @@
 import { createFileRoute, notFound, redirect, useNavigate } from "@tanstack/react-router";
 import { publicDocumentHeaders } from "@/lib/cache-headers";
-import { ChevronDown, ChevronLeft, Coffee, Download, Share2 } from "lucide-react";
+import { ChevronDown, ChevronLeft, Download, Share2 } from "lucide-react";
 import { useState } from "react";
 import { HomeButton, KeepBrowsing } from "@/components/item-nav";
 import { itemHeroImage } from "@/lib/wallpaper-card-media";
@@ -230,21 +230,11 @@ function PfpDetailPage() {
             </div>
           </div>
 
-          <div className="mt-5 hidden flex-wrap items-center gap-2 lg:flex">
-            <Button className="mw-download-cta min-w-0 flex-1 sm:flex-none sm:min-w-52" onClick={() => setDownloadOpen(true)}>
+          <div className="mt-5 hidden lg:flex">
+            <Button className="mw-download-cta h-12 min-w-0 flex-1" onClick={() => setDownloadOpen(true)}>
               <Download className="mw-dl-arrow size-4" />
               Download PFP
             </Button>
-            <a
-              href={brand.support.kofi}
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Support MrWallpaper on Ko-fi"
-              className="mw-support-button group relative inline-flex h-11 shrink-0 items-center justify-center gap-2 overflow-hidden rounded-full px-4 text-sm font-semibold text-fg transition-[transform,background-color,border-color,box-shadow] duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]"
-            >
-              <Coffee className="mw-support-cup relative z-10 size-4" />
-              <span className="relative z-10">Support</span>
-            </a>
           </div>
 
           <details className="group mt-6 border-t border-border pt-2">
@@ -299,24 +289,14 @@ function PfpDetailPage() {
         <SiteFooter faqHref="/app/faq" />
       </div>
 
-      <div className="mw-glass mw-glass-nav fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 lg:hidden">
-        <div className="mx-auto flex max-w-md items-center gap-2">
+      <div className="mw-glass mw-glass-nav fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 lg:hidden">
+        <div className="mx-auto flex max-w-md sm:max-w-lg items-center gap-2.5">
           <SaveToBoardButton
             wallpaperId={pfp.id}
             category={pfp.categoryName}
             loginNext={pfpPath(pfp.slug || pfp.id)}
             className="size-12 shrink-0"
           />
-          <a
-            href={brand.support.kofi}
-            target="_blank"
-            rel="noreferrer"
-            aria-label="Support MrWallpaper on Ko-fi"
-            title="Support on Ko-fi"
-          className="mw-support-button group relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-full text-fg transition-[transform,background-color,border-color,box-shadow] duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]"
-          >
-            <Coffee className="mw-support-cup relative z-10 size-5" />
-          </a>
           <Button className="mw-download-cta h-12 min-w-0 flex-1 rounded-full" onClick={() => setDownloadOpen(true)}>
             <Download className="mw-dl-arrow size-4" />
             Download PFP

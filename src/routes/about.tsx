@@ -107,9 +107,7 @@ function AboutPage() {
       </dl>
 
       <p className="mt-10 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">
-        Like what we do? You can leave a tip on{" "}
-        <a href={brand.support.kofi} target="_blank" rel="noreferrer" className="font-medium text-fg underline underline-offset-4">Ko-fi</a>{" "}
-        or look at the phone cases and merch in{" "}
+        Like what we do? Take a look at the phone cases and merch in{" "}
         <a href={brand.shop.fourthwall} target="_blank" rel="noreferrer" className="font-medium text-fg underline underline-offset-4">our shop</a>
         . Questions are welcome on our{" "}
         <a href="/contact" className="font-medium text-fg underline underline-offset-4">Contact page</a>.

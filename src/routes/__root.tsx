@@ -10,6 +10,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { BOOT_SCRIPT, STORAGE_SCRIPT } from "@/lib/boot-script";
 import { botVisitScript } from "@/lib/bot-visit";
 import { AppErrorComponent } from "@/lib/error-component";
+import { knownClosed } from "@/lib/pro/held";
 import { PRIVATE_ADDRESS_SCRIPT } from "@/lib/private-address";
 import appCss from "../styles.css?url";
 
@@ -108,7 +109,7 @@ const PWA_BOOT_SCRIPT = `
 
 function RootDocument() {
   return (
-    <html lang="en" className="dark antialiased" suppressHydrationWarning>
+    <html lang="en" className="dark antialiased" data-pro-closed={import.meta.env.SSR && knownClosed() ? "" : undefined} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: STORAGE_SCRIPT + botVisitScript(PUBLIC_SEO.gaId) + PRIVATE_ADDRESS_SCRIPT + PWA_BOOT_SCRIPT }} /><script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} /><HeadContent /></head>
       <body className="min-h-dvh bg-bg text-fg">
         <AuthProvider><ThemeProvider><AnalyticsRouteTracker /><NavigationProgress /><Outlet /><ActionToastViewport /><AppUpdatePrompt /><HolidayClock />{__HOLIDAY_PREVIEW__ ? <HolidayPreviewSwitch /> : null}</ThemeProvider></AuthProvider>

@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound, redirect, useNavigate, useRouter } from "@tanstack/react-router";
 import { publicDocumentHeaders } from "@/lib/cache-headers";
-import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Coffee, Laptop, Tablet, Download, Flag, Layers, Share2, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Laptop, Tablet, Download, Flag, Layers, Share2, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
 import { trackEvent } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
@@ -591,23 +591,13 @@ function DetailsPage({ initial, design }: { initial: DetailPayload; design?: Des
           <section className="mt-3 lg:mt-6" aria-labelledby="download-heading">
             {/* Phones and tablets download from the sticky bar at the bottom. */}
             <div className="hidden items-center gap-2 lg:flex">
-              <Button className="mw-download-cta h-12 flex-1 sm:flex-none sm:min-w-60" onClick={() => startDownload(originalSize)}>
+              <Button className="mw-download-cta h-12 flex-1" onClick={() => startDownload(originalSize)}>
                 <Download className="mw-dl-arrow size-4" />
                 Download {quality}
                 {wallpaper.fileSizeBytes > 0 ? (
                   <span className="font-normal opacity-70">· {formatBytes(wallpaper.fileSizeBytes)}</span>
                 ) : null}
               </Button>
-              <a
-                href={brand.support.kofi}
-                target="_blank"
-                rel="noreferrer"
-                aria-label="Support MrWallpaper on Ko-fi"
-                className="mw-support-button group relative hidden h-12 items-center justify-center gap-2 overflow-hidden rounded-full px-4 text-sm font-semibold text-fg transition-[transform,background-color,border-color,box-shadow] duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] lg:inline-flex"
-              >
-                <Coffee className="mw-support-cup relative z-10 size-4" />
-                <span className="relative z-10">Support</span>
-              </a>
             </div>
 
             {fittedSizes.length > 0 ? (
@@ -845,8 +835,8 @@ function DetailsPage({ initial, design }: { initial: DetailPayload; design?: Des
       </footer>
 
       {locked ? design!.bar : (
-      <div className="mw-glass mw-glass-nav fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 lg:hidden">
-        <div className="mx-auto flex max-w-md items-center gap-2">
+      <div className="mw-glass mw-glass-nav fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 lg:hidden">
+        <div className="mx-auto flex max-w-md sm:max-w-lg items-center gap-2.5">
           {design && !design.member ? null : (
             <SaveToBoardButton
               wallpaperId={wallpaper.id}
@@ -855,16 +845,6 @@ function DetailsPage({ initial, design }: { initial: DetailPayload; design?: Des
               className="size-12 shrink-0"
             />
           )}
-          <a
-            href={brand.support.kofi}
-            target="_blank"
-            rel="noreferrer"
-            aria-label="Support MrWallpaper on Ko-fi"
-            title="Support on Ko-fi"
-            className="mw-support-button group relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-full text-fg transition-[transform,background-color,border-color,box-shadow] duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]"
-          >
-            <Coffee className="mw-support-cup relative z-10 size-5" />
-          </a>
           <div className="flex min-w-0 flex-1 items-center">
             <Button
               className={`mw-download-cta h-12 min-w-0 flex-1 ${allSizes.length > 1 ? "rounded-l-full rounded-r-none pr-3" : "rounded-full"}`}
@@ -885,7 +865,7 @@ function DetailsPage({ initial, design }: { initial: DetailPayload; design?: Des
             {allSizes.length > 1 ? (
               <Button
                 aria-label="Choose a download size"
-                className="h-12 shrink-0 rounded-l-none rounded-r-full border-l border-bg/20 px-3.5"
+                className="h-12 shrink-0 rounded-l-none rounded-r-full border-l border-bg/20 px-4"
                 onClick={() => setPickerOpen(true)}
               >
                 <SlidersHorizontal className="size-4" />

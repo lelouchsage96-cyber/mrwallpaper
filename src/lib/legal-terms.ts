@@ -78,7 +78,7 @@ export const termsOfService: LegalText = {
     {
       title: "Other sites",
       body: [
-        "We rely on other companies for hosting, storage, sign-in, email, analytics and optional AI suggestions. The [Privacy Policy](/legal/privacy) lists them. Our shop on Fourthwall and tip page on Ko-fi are separate sites, and their own terms cover anything you buy or give there.",
+        "We rely on other companies for hosting, storage, sign-in, email, analytics and optional AI suggestions. The [Privacy Policy](/legal/privacy) lists them. Our shop on Fourthwall is a separate site, and its own terms cover anything you buy there.",
       ],
     },
     {

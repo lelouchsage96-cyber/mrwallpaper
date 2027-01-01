@@ -9,6 +9,12 @@ export type Held = {
   readAt: number;
 };
 
+/** True when this instance knows that Pro is closed. It only looks at the copy in hand, so it never reads or waits. */
+export const knownClosed = (): boolean => {
+  const { __mrwallpaperPro__: held } = globalThis as { __mrwallpaperPro__?: Held };
+  return held ? !held.catalog.open : false;
+};
+
 /** Short, so a change shows at once; not zero, so wrong addresses can't cause a read each. */
 const NO_FOR_MS = 5_000;
 

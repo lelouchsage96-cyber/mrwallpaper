@@ -108,7 +108,7 @@ export const privacyPolicy: LegalText = {
         { label: "OpenAI", text: "suggests titles and tags, only when someone submitting a wallpaper asks for it." },
       ],
       after:
-        "Our tip page is on Ko-fi and our shop is on Fourthwall. If you use them, you deal with those sites and their own privacy terms apply. We may also share information when the law requires it, to protect people or the service, or to look into abuse.",
+        "Our shop is on Fourthwall. If you use it, you deal with that site and its own privacy terms apply. We may also share information when the law requires it, to protect people or the service, or to look into abuse.",
     },
     {
       title: "Cookies",

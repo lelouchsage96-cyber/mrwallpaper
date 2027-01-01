@@ -29,9 +29,6 @@ export const brand = {
     pinterest: "https://www.pinterest.com/mrwallpaper_/",
     threads: "https://www.threads.com/@mr_wallpaper_0",
   },
-  support: {
-    kofi: "https://ko-fi.com/mrwallpaper/tip",
-  },
   shop: {
     fourthwall: "https://mrwallpaper-shop.fourthwall.com",
   },

@@ -518,7 +518,7 @@ export function DownloadSheet({
   const preparing = !isLive && (phase === "idle" || phase === "saving");
   const ios = isIOSDevice();
   const android = isAndroidDevice();
-  const showSupport = phase === "ready" || phase === "done" || phase === "guide";
+  const saved = phase === "ready" || phase === "done" || phase === "guide";
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
@@ -754,7 +754,7 @@ export function DownloadSheet({
           </div>
         )}
 
-        {showSupport && baseKind === "wallpaper" ? (
+        {saved && baseKind === "wallpaper" ? (
           <a
             href={brand.shop.fourthwall}
             target="_blank"
@@ -771,21 +771,7 @@ export function DownloadSheet({
           </a>
         ) : null}
 
-        {showSupport && baseKind === "wallpaper" ? <MakerPromoLine /> : null}
-
-        {showSupport ? (
-          <p className="mt-4 border-t border-border pt-4 text-center text-xs text-subtle">
-            Enjoying {brand.name}?{" "}
-            <a
-              href={brand.support.kofi}
-              target="_blank"
-              rel="noreferrer"
-              className="font-medium text-muted transition-colors hover:text-fg"
-            >
-              Support us on Ko-fi
-            </a>
-          </p>
-        ) : null}
+        {saved && baseKind === "wallpaper" ? <MakerPromoLine /> : null}
       </div>
     </div>
   );

@@ -54,7 +54,6 @@ export function SiteFooter({ faqHref = "/faq" }: { faqHref?: string }) {
             <a href="/browse" className={footerLinkClass}>Browse A to Z</a>
             <a href="/create?from=footer" className={footerLinkClass}>Make your own</a>
             <a href="/request" className={footerLinkClass}>Request a wallpaper</a>
-            <a href="/pro" className={footerLinkClass}>Pro</a>
           </span>
 
           <span className="flex flex-wrap gap-x-5 gap-y-0 sm:border-l sm:border-border sm:px-4">
@@ -65,13 +64,9 @@ export function SiteFooter({ faqHref = "/faq" }: { faqHref?: string }) {
           </span>
 
           <span className="flex flex-wrap gap-x-5 gap-y-0 sm:border-l sm:border-border sm:pl-4">
-            <a
-              href={brand.support.kofi}
-              target="_blank"
-              rel="noreferrer"
-              className={footerLinkClass}
-            >
-              Support Us
+            {/* Gone while Pro is closed, and without "Get" for someone who has it. See styles.css. */}
+            <a href="/pro" className="mw-pro-link inline-flex min-h-11 items-center font-medium text-fg/90 transition-colors hover:text-fg">
+              <span className="mw-pro-get">Get&nbsp;</span>MrWallpaper Pro
             </a>
             <a
               href={brand.shop.fourthwall}
