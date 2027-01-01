@@ -1,13 +1,14 @@
-import { Check, CircleAlert, Gift, ImagePlus, Link2, LockOpen, Plus, Trash2, Undo2 } from "lucide-react";
+import { Check, CircleAlert, Eye, Gift, ImagePlus, Link2, LockOpen, Plus, Sparkles, Trash2, Undo2 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { OpensLine } from "@/components/pro-tile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { qualityLabel } from "@/lib/download-sizes";
 import { EARLY_DAYS, EARLY_PACK, priceLabel, weekNumber, weekStart, type ProItem, type ProPack } from "@/lib/pro/catalog";
-import { addDesign, prepareDesign } from "@/lib/pro/prepare";
-import { removeProItem, renameProItem, saveProPack, saveProSettings, setWeeklyFree, type ProAdmin } from "@/lib/server/pro";
+import { addDesign, markFrom, prepareDesign, smallPicture } from "@/lib/pro/prepare";
+import { toShow, type PackNames } from "@/lib/pro/naming";
+import { keepProNames, markProItem, removeProItem, renameProItem, saveProPack, saveProSettings, setWeeklyFree, writeProNames, type ProAdmin } from "@/lib/server/pro";
 import { cn } from "@/lib/utils";
 
 const newId = () => crypto.randomUUID().replaceAll("-", "").slice(0, 16);
@@ -35,6 +36,30 @@ export function ProAdminView({
   const shown = packs.filter((pack) => pack.published && pack.items.length > 0);
   const ready = data.connected && Boolean(catalog.joinUrl) && shown.length > 0;
 
+  // Designs added before there were marked pictures get theirs here, the first time this page is opened.
+  const bare = catalog.packs.flatMap((pack) => pack.items).filter((item) => !item.marked && data.pictures[item.id]);
+  const marking = useRef(false);
+  const [left, setLeft] = useState(0);
+  useEffect(() => {
+    if (marking.current || bare.length === 0) return;
+    marking.current = true;
+    void (async () => {
+      for (const [index, item] of bare.entries()) {
+        setLeft(bare.length - index);
+        try {
+          const form = new FormData();
+          form.set("id", item.id);
+          form.set("marked", await markFrom(data.pictures[item.id]!));
+          await markProItem({ data: form });
+        } catch {
+          // It keeps its blurred picture, and the next visit to this page tries again.
+        }
+      }
+      setLeft(0);
+      reload();
+    })();
+  }, [bare.length]);
+
   return (
     <div className="space-y-6">
       <div>
@@ -43,7 +68,12 @@ export function ProAdminView({
           Members-only packs, paid for on Patreon. {data.members === 1 ? "1 person has" : `${data.members} people have`} Pro now.
         </p>
       </div>
-      {note ? <p role="status" className="rounded-xl bg-brand/12 px-4 py-3 text-sm text-fg ring-1 ring-brand/35">{note}</p> : null}
+      {note ? <p role="status" className="sticky top-3 z-20 rounded-xl bg-surface px-4 py-3 text-sm text-fg shadow-[0_12px_30px_-8px_rgb(0_0_0_/_0.8)] ring-1 ring-brand/60">{note}</p> : null}
+      {left > 0 ? (
+        <p role="status" className="rounded-xl bg-elevated px-4 py-3 text-sm text-muted">
+          Making the clear previews visitors will see: {left} to go. Keep this page open for a moment.
+        </p>
+      ) : null}
 
       <section className={card} aria-label="Before you open Pro">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -55,16 +85,27 @@ export function ProAdminView({
                 : "Visitors see nothing of it until you open it."}
             </p>
           </div>
-          <Button
-            variant={catalog.open ? "secondary" : "primary"}
-            disabled={!catalog.open && !ready}
-            onClick={() => {
-              if (catalog.open && !window.confirm("Close Pro? The Pro page disappears for everyone, members included, until you open it again.")) return;
-              void run(() => saveProSettings({ data: { open: !catalog.open } }), catalog.open ? "Pro is closed." : "Pro is open.");
-            }}
-          >
-            {catalog.open ? "Close Pro" : "Open Pro"}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {shown.length > 0 ? (
+              <Link to="/pro-preview" className="inline-flex h-11 items-center gap-2 rounded-[12px] bg-surface px-5 text-sm font-medium text-fg shadow-[var(--shadow-border)] hover:bg-bg">
+                <Eye className="size-4" aria-hidden="true" />
+                See it as a visitor
+              </Link>
+            ) : null}
+            <Button
+              variant={catalog.open ? "secondary" : "primary"}
+              disabled={!catalog.open && (!ready || left > 0)}
+              onClick={() => {
+                const question = catalog.open
+                  ? "Close Pro? The Pro page disappears for everyone, members included, until you open it again."
+                  : "Open Pro to everyone? Visitors see it within a minute.";
+                if (!window.confirm(question)) return;
+                void run(() => saveProSettings({ data: { open: !catalog.open } }), catalog.open ? "Pro is closed." : "Pro is open.");
+              }}
+            >
+              {catalog.open ? "Close Pro" : "Open Pro"}
+            </Button>
+          </div>
         </div>
         {catalog.open ? null : (
           <ul className="mt-4 grid gap-2 text-sm">
@@ -271,8 +312,46 @@ function PackEditor({
   const [about, setAbout] = useState(pack.about);
   const [adding, setAdding] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
-  const save = (published = pack.published) =>
-    run(() => saveProPack({ data: { id: pack.id, title: title.trim() || pack.title, about, published } }));
+  /** The box as it was just clicked, until the save has landed. */
+  const [wanted, setWanted] = useState<boolean | null>(null);
+  /** Names of designs from OpenAI, held here until they are kept. */
+  const [names, setNames] = useState<PackNames["designs"] | null>(null);
+  const [writing, setWriting] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const seen = useRef<string[]>([]);
+
+  async function write() {
+    setWriting(true);
+    setProblem(null);
+    try {
+      const pictures = Object.fromEntries(
+        await Promise.all(toShow(pack.items).map(async (item) => [item.id, await smallPicture(data.pictures[item.id]!)] as const)),
+      );
+      const written = await writeProNames({ data: { id: pack.id, pictures, not: seen.current.slice(-10) } });
+      if (!written.ok) return setProblem(written.message);
+      seen.current.push(written.names.title);
+      setTitle(written.names.title);
+      setAbout(written.names.about);
+      setNames(written.names.designs);
+    } catch {
+      setProblem("That didn’t work. Check your connection, then press the button once more.");
+    } finally {
+      setWriting(false);
+    }
+  }
+  const keep = async () => {
+    if (!names || !title.trim()) return;
+    await run(() => keepProNames({ data: { id: pack.id, title, about, designs: names } }), "The new names are saved.");
+    setNames(null);
+  };
+  const putBack = () => {
+    setTitle(pack.title);
+    setAbout(pack.about);
+    setNames(null);
+  };
+
+  const save = (change: { title?: string; about?: string; published?: boolean }, done?: string) =>
+    run(() => saveProPack({ data: { id: pack.id, ...change } }), done);
 
   async function add(files: File[]) {
     const failed: string[] = [];
@@ -295,23 +374,59 @@ function PackEditor({
       <div className="grid gap-3 sm:grid-cols-[220px_minmax(0,1fr)_auto] sm:items-end">
         <label className="grid gap-1.5 text-sm text-muted">
           Pack name
-          <Input value={title} maxLength={60} onChange={(event) => setTitle(event.target.value)} onBlur={() => title.trim() && title !== pack.title && void save()} className="bg-surface" />
+          <Input value={title} maxLength={60} onChange={(event) => setTitle(event.target.value)} onBlur={() => !names && title.trim() && title.trim() !== pack.title && void save({ title: title.trim() })} className="bg-surface" />
         </label>
         <label className="grid gap-1.5 text-sm text-muted">
           One line about it
-          <Input value={about} maxLength={200} onChange={(event) => setAbout(event.target.value)} onBlur={() => about !== pack.about && void save()} className="bg-surface" />
+          <Input value={about} maxLength={200} onChange={(event) => setAbout(event.target.value)} onBlur={() => !names && about.trim() !== pack.about && void save({ about: about.trim() })} className="bg-surface" />
         </label>
         <label className="flex h-11 items-center gap-2 rounded-md bg-surface px-3 text-sm text-fg">
-          <input type="checkbox" className="size-4" checked={pack.published} onChange={(event) => void save(event.target.checked)} />
+          <input type="checkbox" className="size-4" checked={wanted ?? pack.published} onChange={(event) => {
+              const on = event.target.checked;
+              const name = `“${title.trim() || pack.title}”`;
+              setWanted(on);
+              void save({ published: on }, !on ? `${name} is switched off.` : pack.items.length > 0 ? `${name} is switched on.` : undefined).then(() => setWanted(null));
+            }}
+          />
           Switched on
         </label>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+        {names ? (
+          <>
+            <Button type="button" onClick={() => void keep()} disabled={writing || !title.trim()}>
+              <Check className="size-4" aria-hidden="true" />
+              Keep these
+            </Button>
+            <Button type="button" variant="secondary" disabled={writing} onClick={() => void write()}>
+              <Sparkles className="size-4" aria-hidden="true" />
+              {writing ? "Writing…" : "Try again"}
+            </Button>
+            <Button type="button" variant="ghost" disabled={writing} onClick={putBack}>
+              Put mine back
+            </Button>
+          </>
+        ) : (
+          <Button type="button" variant="secondary" disabled={writing || pack.items.length === 0} onClick={() => void write()}>
+            <Sparkles className="size-4" aria-hidden="true" />
+            {writing ? "Looking at your designs…" : "Write it with OpenAI"}
+          </Button>
+        )}
+        <p role="status" className={cn("min-w-0 flex-1 basis-56 text-sm", problem ? "text-warn" : "text-muted")}>
+          {problem ??
+            (names
+              ? "Nothing is saved yet. Change any word above or under a design first if you like."
+              : pack.items.length === 0
+                ? "Add a design below and OpenAI can write the name and the line."
+                : "It looks at your designs and writes the name, the line and a name for each design.")}
+        </p>
       </div>
       {pack.published && pack.items.length === 0 ? (
         <p className="mt-3 text-sm text-warn">It’s switched on, and it shows once you add a design below.</p>
       ) : null}
       <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
         {pack.items.map((item) => (
-          <DesignTile key={item.id} item={item} picture={data.pictures[item.id]} free={data.freeId === item.id} published={pack.published} run={run} />
+          <DesignTile key={item.id} item={item} picture={data.pictures[item.id]} free={data.freeId === item.id} published={pack.published} run={run} idea={names?.[item.id]} onIdea={(name) => setNames((now) => now && { ...now, [item.id]: name })} />
         ))}
         <li>
           <button
@@ -341,7 +456,16 @@ function PackEditor({
   );
 }
 
-function DesignTile({ item, picture, free, published, run }: { item: ProItem; picture?: string; free: boolean; published: boolean; run: Run }) {
+function DesignTile({ item, picture, free, published, run, idea, onIdea }: {
+  item: ProItem;
+  picture?: string;
+  free: boolean;
+  published: boolean;
+  run: Run;
+  /** A name that waits to be kept together with the pack's. */
+  idea?: string;
+  onIdea?: (name: string) => void;
+}) {
   const until = new Date(weekStart(weekNumber(Date.now()) + 1) - 60_000).toLocaleDateString("en-US", { weekday: "long" });
   return (
     <li className="min-w-0">
@@ -365,14 +489,16 @@ function DesignTile({ item, picture, free, published, run }: { item: ProItem; pi
         </button>
       </div>
       <input
-        defaultValue={item.title}
+        key={`${item.title}/${idea ?? ""}`}
+        defaultValue={idea ?? item.title}
         aria-label="Design name"
         maxLength={80}
         onBlur={(event) => {
           const title = event.target.value.trim();
+          if (idea !== undefined) return onIdea?.(title || item.title);
           if (title && title !== item.title) void run(() => renameProItem({ data: { id: item.id, title } }));
         }}
-        className="mt-1.5 w-full truncate rounded bg-transparent py-1 text-sm text-fg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className={cn("mt-1.5 w-full truncate rounded py-1 text-sm text-fg outline-none focus-visible:ring-2 focus-visible:ring-ring", idea === undefined ? "bg-transparent" : "bg-brand/12 px-2")}
       />
       <p className="text-xs text-subtle">
         {qualityLabel(item.width, item.height)}
@@ -387,9 +513,9 @@ function DesignTile({ item, picture, free, published, run }: { item: ProItem; pi
         <button
           type="button"
           onClick={() => void run(() => setWeeklyFree({ data: { id: item.id } }), `“${item.title}” is free until ${until}.`)}
-          className="mt-1 inline-flex min-h-9 items-center gap-1.5 text-xs font-medium text-muted hover:text-fg"
+          className="mt-1 inline-flex min-h-9 items-center gap-1.5 text-left text-xs font-medium text-muted hover:text-fg"
         >
-          <Gift className="size-3.5" aria-hidden="true" />
+          <Gift className="size-3.5 shrink-0" aria-hidden="true" />
           Make it this week’s free one
         </button>
       ) : null}

@@ -1,5 +1,5 @@
 import { getSql } from "@/lib/db";
-import type { ProCatalog, ProItem, ProOrigin } from "@/lib/pro/catalog";
+import { findItem, sniffImage, type ProCatalog, type ProItem, type ProOrigin } from "@/lib/pro/catalog";
 import { dropItems, dueForMove, dueToOpen, returnToGallery, settleGallery, type Gallery } from "@/lib/pro/gallery";
 import type { ProBucket, ProStore } from "@/lib/pro/store";
 import { holdCatalog } from "./pro.server";
@@ -27,6 +27,24 @@ export async function publishMarked(itemId: string, bytes: ArrayBuffer): Promise
 
 export async function removeMarked(item: ProItem): Promise<void> {
   if (item.marked) await (await publicBucket()).delete(keyOf(item.marked));
+}
+
+/** Gives a design its marked picture. One that has it already, or is gone by now, is left alone. */
+export async function markItem(store: ProStore, id: string, bytes: ArrayBuffer): Promise<boolean> {
+  if (sniffImage(new Uint8Array(bytes, 0, Math.min(16, bytes.byteLength))) !== "image/jpeg") return false;
+  const found = findItem(await store.catalog(), id);
+  if (!found || found.item.marked) return Boolean(found);
+  const marked = await publishMarked(id, bytes);
+  let used = false;
+  const next = await store.changeCatalog((catalog) => {
+    const item = findItem(catalog, id)?.item;
+    used = Boolean(item && !item.marked);
+    if (item && used) item.marked = marked;
+    return catalog;
+  });
+  holdCatalog(next);
+  if (!used) await removeMarked({ ...found.item, marked });
+  return true;
 }
 
 const designPath = (id: string) => `/pro?design=${id}`;

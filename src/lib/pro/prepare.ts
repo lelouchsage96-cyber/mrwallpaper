@@ -48,6 +48,24 @@ export async function prepareDesign(file: File): Promise<PreparedDesign | "type"
   }
 }
 
+async function open<T>(address: string, use: (picture: ImageBitmap) => Promise<T>): Promise<T> {
+  const answer = await fetch(address);
+  if (!answer.ok) throw new Error("picture");
+  const picture = await createImageBitmap(await answer.blob());
+  try {
+    return await use(picture);
+  } finally {
+    picture.close();
+  }
+}
+
+/** The marked picture of a design that is stored already. */
+export const markFrom = (address: string): Promise<Blob> => open(address, drawMarked);
+
+/** A design small enough to show OpenAI for next to nothing, as text. */
+export const smallPicture = (address: string): Promise<string> =>
+  open(address, async (picture) => (await drawJpeg(picture, Math.min(512, Math.max(picture.width, picture.height)), 0.8)).dataUrl);
+
 /** Sends a prepared design to a pack. With `wallpaperId` it is one from the free gallery that becomes Pro. */
 export async function addDesign(packId: string, design: PreparedDesign, wallpaperId?: string): Promise<boolean> {
   const form = new FormData();

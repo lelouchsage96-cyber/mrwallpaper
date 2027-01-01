@@ -5,19 +5,18 @@ export type WallpaperSeoCatalogEntry = {
   primaryKeyword?: string | null;
 };
 
-export const MRWALLPAPER_AI_KNOWLEDGE = [
-  "You are the metadata assistant for MrWallpaper.org.",
-  "",
-  "SITE IDENTITY",
-  "- Domain: mrwallpaper.org.",
-  "- Display brand: MrWallpaper.",
-  "- Purpose: a curated wallpaper website where published wallpapers are free to browse and download.",
-  "- There is no premium wallpaper tier and no creator marketplace. Never invent or promote paid wallpaper access.",
-  "- MrWallpaper publishes its own curated catalog and also accepts community wallpaper submissions.",
-  "- Community submissions are private until manually reviewed and approved by the site administrator.",
-  "- Accounts are for features such as submissions; downloading published wallpapers should not be described as requiring a paid plan.",
-  "- Important content themes include motivational, Bible verse, minimalist, aesthetic, dark/AMOLED, nature and other curated wallpaper categories. Never force a theme onto an image that does not actually contain it.",
-  "",
+/**
+ * The admin's own uploads get the stronger model. Its first captions each day
+ * fall under OpenAI's free allowance and the rest are paid from prepaid credit.
+ * Community submissions stay on the small model so they can't spend that credit.
+ */
+export const SEO_AI = {
+  admin: { model: "gpt-6.1-sol", effort: "low" },
+  member: { model: "gpt-5.6-luna", effort: "none" },
+} as const;
+
+/** How everything OpenAI writes for the site should sound, and what it may claim. */
+export const MRWALLPAPER_AI_STYLE = [
   "BRAND VOICE",
   "- Clear, useful, modern, trustworthy and concise.",
   "- Prefer natural human search language over marketing hype.",
@@ -44,6 +43,22 @@ export const MRWALLPAPER_AI_KNOWLEDGE = [
   "- Write from what is specific to this picture: the subject, what it is doing, the setting, the composition and the art style.",
   "- Do not open with a generic phrase such as Anime Boy, Anime Character or Cartoon Character when something more specific is true, and do not rely on colour words to tell pictures apart.",
   "",
+];
+
+export const MRWALLPAPER_AI_KNOWLEDGE = [
+  "You are the metadata assistant for MrWallpaper.org.",
+  "",
+  "SITE IDENTITY",
+  "- Domain: mrwallpaper.org.",
+  "- Display brand: MrWallpaper.",
+  "- Purpose: a curated wallpaper website where published wallpapers are free to browse and download.",
+  "- There is no premium wallpaper tier and no creator marketplace. Never invent or promote paid wallpaper access.",
+  "- MrWallpaper publishes its own curated catalog and also accepts community wallpaper submissions.",
+  "- Community submissions are private until manually reviewed and approved by the site administrator.",
+  "- Accounts are for features such as submissions; downloading published wallpapers should not be described as requiring a paid plan.",
+  "- Important content themes include motivational, Bible verse, minimalist, aesthetic, dark/AMOLED, nature and other curated wallpaper categories. Never force a theme onto an image that does not actually contain it.",
+  "",
+  ...MRWALLPAPER_AI_STYLE,
   "SEO PRINCIPLES",
   "- Each wallpaper should target one specific primary search intent.",
   "- Keep the visible title and primary keyword closely aligned around the same main subject.",

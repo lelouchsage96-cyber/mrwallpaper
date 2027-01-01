@@ -10,7 +10,7 @@ const FILES = ["originals/a.png", "previews/a.jpg", "thumbs/a.jpg"];
 async function setUp(wallpapers = ["w1"]) {
   const open = new MemoryBucket();
   const closed = new MemoryBucket();
-  const store = new ProStore(closed, "made-up-secret");
+  const store = new ProStore(closed, "made-up-secret", "pro", 1);
   const hidden = new Set<string>();
   const gallery: Gallery = {
     hide: async (designs) => designs.forEach(({ from }) => hidden.add(from.wallpaperId)),

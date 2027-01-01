@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ErrorState } from "@/components/empty-state";
 import { ProAdminView } from "@/components/ops/pro-admin";
 import { getProAdmin, type ProAdmin } from "@/lib/server/pro";
@@ -43,7 +43,15 @@ function OpsProPage() {
   }
   useEffect(() => void load(), []);
 
-  async function run(work: () => Promise<{ ok: boolean; message?: string }>, done?: string) {
+  // One save at a time: a name and a tick made right after it arrive in that order.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  function run(work: () => Promise<{ ok: boolean; message?: string }>, done?: string): Promise<void> {
+    const turn = queue.current.then(() => save(work, done));
+    queue.current = turn;
+    return turn;
+  }
+
+  async function save(work: () => Promise<{ ok: boolean; message?: string }>, done?: string) {
     try {
       const result = await work();
       setNote(result.ok ? (done ?? null) : (result.message ?? "That didn’t save. Please try again."));

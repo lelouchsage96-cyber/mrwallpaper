@@ -174,7 +174,7 @@ function GalleryLocked({ item }: { item: ProPeek }) {
   );
 }
 
-export const freePicture = (item: Pick<ProFree, "id">, kind: "card" | "preview" | "full") => `/api/pro/file/${item.id}/${kind}`;
+export const freePicture = (item: Pick<ProFree, "id" | "links">, kind: "card" | "preview" | "full") => item.links?.[kind] ?? `/api/pro/file/${item.id}/${kind}`;
 
 function GalleryFree({ item }: { item: ProFree }) {
   return (

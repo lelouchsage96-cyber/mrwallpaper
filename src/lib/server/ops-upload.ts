@@ -13,7 +13,12 @@ import { isOwnInboxKey, persistPlateMedia, storeItemFiles } from "./storage";
 import { findSeoConflicts, MAX_BATCH, wordSimilarity } from "@/lib/bulk-upload";
 import { MAX_ORIGINAL_BYTES } from "@/lib/upload-limit";
 import { buildWallpaperSeoFields, normalizeTag, trimAtWord } from "@/lib/wallpaper-seo";
-import { buildWallpaperSeoCatalogContext, buildWallpaperSeoDeveloperPrompt, MRWALLPAPER_AI_CONTEXT_VERSION } from "@/lib/mrwallpaper-ai";
+import {
+  buildWallpaperSeoCatalogContext,
+  buildWallpaperSeoDeveloperPrompt,
+  MRWALLPAPER_AI_CONTEXT_VERSION,
+  SEO_AI,
+} from "@/lib/mrwallpaper-ai";
 import { notifyTasteSubscribersForWallpaper } from "./notify";
 import { invalidatesPublicContent } from "./public-cache";
 
@@ -203,16 +208,6 @@ function seoRegenerationTooSimilar(
   ].filter(Boolean).length;
   return (titleSimilarity >= 0.82 && keywordSimilarity >= 0.82) || tooClose >= 3;
 }
-
-/**
- * The admin's own uploads get the stronger model. Its first captions each day
- * fall under OpenAI's free allowance and the rest are paid from prepaid credit.
- * Community submissions stay on the small model so they can't spend that credit.
- */
-const SEO_AI = {
-  admin: { model: "gpt-6.1-sol", effort: "low" },
-  member: { model: "gpt-5.6-luna", effort: "none" },
-} as const;
 
 export type SeoAi = (typeof SEO_AI)[keyof typeof SEO_AI];
 

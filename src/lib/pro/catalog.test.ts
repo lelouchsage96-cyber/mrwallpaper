@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { MemoryBucket } from "./fake-patreon.testkit.ts";
+import { ProStore } from "./store.ts";
 import {
   downloadName,
   EMPTY_CATALOG,
@@ -102,4 +104,24 @@ test("only real, small pictures are taken", () => {
 test("a download gets a readable name", () => {
   assert.equal(downloadName({ title: "Violet Dunes: Night é", mime: "image/png" }), "violet-dunes-night-e-mrwallpaper-pro.png");
   assert.equal(downloadName({ title: "夜", mime: "image/jpeg" }), "mrwallpaper-pro.jpg");
+});
+
+test("saves that come too fast for storage are tried again, and each keeps its own change", async () => {
+  const bucket = new MemoryBucket();
+  const store = new ProStore(bucket, "made-up-secret", "pro", 1);
+  await store.changeCatalog(() => catalog({ packs: [{ id: "one", title: "New pack", about: "", published: false, createdAt: 1, items: [] }] }));
+  const put = bucket.put.bind(bucket);
+  let refused = 0;
+  bucket.put = async (...args) => {
+    if (refused < 2) {
+      refused += 1;
+      throw new Error("429: too many writes to one file");
+    }
+    return put(...args);
+  };
+  const edit = (change: object) =>
+    store.changeCatalog((now) => ({ ...now, packs: now.packs.map((pack) => ({ ...pack, ...change })) }));
+  await Promise.all([edit({ title: "Night Shapes" }), edit({ published: true })]);
+  const [pack] = (await store.catalog()).packs;
+  assert.deepEqual([pack!.title, pack!.published], ["Night Shapes", true]);
 });

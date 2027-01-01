@@ -51,6 +51,8 @@ export type OwnerKeys = {
   connectedAt: number;
 };
 
+const ATTEMPTS = 6;
+
 const SAFE_ID = /^[\w-]{1,128}$/;
 const safe = (id: string): string => {
   if (!SAFE_ID.test(id)) throw new Error("pro: bad id");
@@ -62,10 +64,13 @@ export class ProStore {
   private readonly secret: string;
   private readonly root: string;
 
-  constructor(bucket: ProBucket, secret: string, root = "pro") {
+  private readonly pause: number;
+
+  constructor(bucket: ProBucket, secret: string, root = "pro", pause = 300) {
     this.bucket = bucket;
     this.secret = secret;
     this.root = root;
+    this.pause = pause;
   }
 
   private key(path: string): string {
@@ -96,16 +101,22 @@ export class ProStore {
 
   /** Changes the catalogue. If someone else saved in between, the change is made again on top of theirs. */
   async changeCatalog(change: (catalog: ProCatalog) => ProCatalog): Promise<ProCatalog> {
-    for (let attempt = 0; attempt < 5; attempt += 1) {
+    for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
       const { catalog, etag } = await this.catalogFile();
       const next = change(structuredClone(catalog));
-      const saved = await this.bucket.put(this.key("catalog.json"), JSON.stringify(next), {
-        httpMetadata: { contentType: "application/json" },
-        // The first save has nothing to compare with.
-        ...(etag ? { onlyIf: { etagMatches: etag } } : {}),
-      });
+      const saved = await this.bucket
+        .put(this.key("catalog.json"), JSON.stringify(next), {
+          httpMetadata: { contentType: "application/json" },
+          // The first save has nothing to compare with.
+          ...(etag ? { onlyIf: { etagMatches: etag } } : {}),
+        })
+        // Storage takes about one write a second to the same file and refuses the rest.
+        .catch((error: unknown) => {
+          if (attempt === ATTEMPTS - 1) throw error;
+          return null;
+        });
       if (saved) return next;
-      await new Promise((resolve) => setTimeout(resolve, 60 * (attempt + 1)));
+      await new Promise((resolve) => setTimeout(resolve, this.pause * (attempt + 1)));
     }
     throw new Error("pro: the catalogue is busy");
   }

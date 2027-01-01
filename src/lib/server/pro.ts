@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { Written } from "./pro-naming.server";
 import { z } from "zod";
 import { authMiddleware } from "@/lib/auth/middleware";
 import {
@@ -17,7 +18,9 @@ import {
   type ProPageData,
   type ProTeasers,
 } from "@/lib/pro/catalog";
+import { PRIVATE_DOCUMENT_CACHE } from "@/lib/cache-headers";
 import { newMember, proAccess } from "@/lib/pro/member";
+import { MAX_NAMING_PICTURES, toShow, withNames } from "@/lib/pro/naming";
 import { optionalAuthMiddleware } from "@/lib/server/optional-auth";
 
 const server = () => import("./pro.server");
@@ -180,6 +183,51 @@ export const getProAdmin = createServerFn({ method: "GET" })
     };
   });
 
+/** Stores the clear, marked picture of a design that was added before there were any. */
+export const markProItem = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((form: unknown) => {
+    const id = form instanceof FormData ? form.get("id") : null;
+    const marked = form instanceof FormData ? form.get("marked") : null;
+    if (typeof id !== "string" || !ITEM_ID.test(id) || !(marked instanceof Blob) || marked.size > 2 * 1024 * 1024) throw new Error("bad picture");
+    return { id, marked };
+  })
+  .handler(async ({ context, data }): Promise<{ ok: boolean }> => {
+    const store = await adminStore(context.userId);
+    const { markItem } = await import("./pro-gallery.server");
+    return { ok: await markItem(store, data.id, await data.marked.arrayBuffer()) };
+  });
+
+export type ProPreview = { page: ProPageData; files: Record<string, Extract<ProDownload, { ok: true }> & { card: string }> };
+
+/**
+ * The Pro page with the packs as they are now, open or not, for the admin
+ * alone. Null for anyone else, and when there is nothing to show yet.
+ */
+export const getProPreview = createServerFn({ method: "GET" })
+  .middleware([optionalAuthMiddleware])
+  .handler(async ({ context }): Promise<ProPreview | null> => {
+    const { setResponseHeader } = await import("@tanstack/react-start/server");
+    setResponseHeader("Cache-Control", PRIVATE_DOCUMENT_CACHE);
+    const { fileLink, isAdmin, proStore } = await server();
+    if (!context.userId || !(await isAdmin(context.userId))) return null;
+    const catalog = await (await proStore())?.catalog();
+    const page = catalog ? proPageData({ ...catalog, open: true }, Date.now()) : null;
+    if (!catalog || !page) return null;
+    const links = (id: string) => ({ card: fileLink(id, "card", 120), preview: fileLink(id, "preview", 120), full: fileLink(id, "full", 120) });
+    return {
+      page: { ...page, free: { ...page.free, links: links(page.free.id) } },
+      files: Object.fromEntries(
+        catalog.packs.flatMap((pack) =>
+          pack.items.map((item) => {
+            const { card, preview, full } = links(item.id);
+            return [item.id, { ok: true as const, card, preview, url: full, filename: downloadName(item) }];
+          }),
+        ),
+      ),
+    };
+  });
+
 const change = async (userId: string, edit: (catalog: ProCatalog) => ProCatalog): Promise<{ ok: true }> => {
   const store = await adminStore(userId);
   const { settle } = await import("./pro-gallery.server");
@@ -221,15 +269,17 @@ export const saveProPack = createServerFn({ method: "POST" })
   .validator(
     z.object({
       id: packId,
-      title: z.string().trim().min(1).max(60),
-      about: z.string().trim().max(200),
-      published: z.boolean(),
+      title: z.string().trim().min(1).max(60).optional(),
+      about: z.string().trim().max(200).optional(),
+      published: z.boolean().optional(),
     }),
   )
   .handler(async ({ context, data }) =>
     change(context.userId, (catalog) => {
       const existing = catalog.packs.find((pack) => pack.id === data.id);
-      const pack: ProPack = { createdAt: Date.now(), items: [], ...existing, ...data };
+      // Only what was sent changes, so a new name and the "Switched on" box can't undo each other.
+      const sent = Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined));
+      const pack: ProPack = { id: data.id, title: "New pack", about: "", published: false, createdAt: Date.now(), items: [], ...existing, ...sent };
       return { ...catalog, packs: [...catalog.packs.filter((entry) => entry.id !== data.id), pack] };
     }),
   );
@@ -242,10 +292,47 @@ export const renameProItem = createServerFn({ method: "POST" })
       ...catalog,
       packs: catalog.packs.map((pack) => ({
         ...pack,
-        items: pack.items.map((item) => (item.id === data.id ? { ...item, title: data.title } : item)),
+        items: pack.items.map((item) => (item.id === data.id ? { ...item, title: data.title, named: true } : item)),
       })),
     })),
   );
+
+/** OpenAI's idea for a pack's name, its line and the names of designs still called after their file. Saves nothing. */
+export const writeProNames = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(
+    z.object({
+      id: packId,
+      /** Small pictures the admin's browser made, by design id. */
+      pictures: z.record(itemId, z.string().startsWith("data:image/jpeg;base64,").max(200_000)),
+      /** Shown before and not wanted. */
+      not: z.array(z.string().max(60)).max(10),
+    }),
+  )
+  .handler(async ({ context, data }): Promise<Written> => {
+    const { packs } = await (await adminStore(context.userId)).catalog();
+    const pack = packs.find((entry) => entry.id === data.id);
+    const shown = toShow(pack?.items ?? []).flatMap((item) => (data.pictures[item.id] ? [{ item, picture: data.pictures[item.id]! }] : []));
+    if (!pack || shown.length === 0) return { ok: false, message: "Add a design first, so there is something to describe." };
+    const taken = packs.filter((entry) => entry.id !== pack.id && entry.title !== "New pack").map((entry) => entry.title);
+    const { nameDesigns } = await import("./pro-naming.server");
+    return nameDesigns({ pack, shown, taken: [...taken, ...data.not] });
+  });
+
+/** Saves the names once the admin has read them, with any changes they made. */
+export const keepProNames = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(
+    z.object({
+      id: packId,
+      title: z.string().trim().min(1).max(60),
+      about: z.string().trim().max(200),
+      designs: z
+        .record(itemId, z.string().trim().min(1).max(80))
+        .refine((names) => Object.keys(names).length <= MAX_NAMING_PICTURES),
+    }),
+  )
+  .handler(async ({ context, data }) => change(context.userId, (catalog) => withNames(catalog, data.id, data)));
 
 /** Takes a design out of Pro: back to the free gallery if it came from there, deleted otherwise. */
 export const removeProItem = createServerFn({ method: "POST" })

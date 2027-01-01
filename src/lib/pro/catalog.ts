@@ -8,6 +8,8 @@
 export type ProItem = {
   id: string;
   title: string;
+  /** Someone chose this title. Without it, the title is only the name of the file. */
+  named?: boolean;
   width: number;
   height: number;
   bytes: number;
@@ -145,7 +147,13 @@ export function weeklyItem(catalog: ProCatalog, now: number): ProItem | null {
 
 /** What a page may show about a design to someone without Pro. */
 export type ProPeek = { id: string; title: string; width: number; height: number; blur: string; marked: string | null; opensAt: number | null };
-export type ProFree = ProPeek & { bytes: number; filename: string; endsAt: number };
+export type ProFree = ProPeek & {
+  bytes: number;
+  filename: string;
+  endsAt: number;
+  /** Only in the admin's preview: while Pro is closed, its files need signed links. */
+  links?: Record<"card" | "preview" | "full", string>;
+};
 
 const peek = (item: ProItem): ProPeek => ({
   id: item.id,

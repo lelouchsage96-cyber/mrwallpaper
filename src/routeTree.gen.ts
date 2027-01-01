@@ -20,6 +20,7 @@ import { Route as FaqRouteImport } from './routes/faq'
 import { Route as FindRouteImport } from './routes/find'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ProRouteImport } from './routes/pro'
+import { Route as ProPreviewRouteImport } from './routes/pro-preview'
 import { Route as ApiPatreonWebhookRouteImport } from './routes/api/patreon/webhook'
 import { Route as ApiProAddRouteImport } from './routes/api/pro/add'
 import { Route as ApiProFileIdKindRouteImport } from './routes/api/pro/file.$id.$kind'
@@ -396,6 +397,11 @@ const ProRoute = ProRouteImport.update({
   path: '/pro',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProPreviewRoute = ProPreviewRouteImport.update({
+  id: '/pro-preview',
+  path: '/pro-preview',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPatreonWebhookRoute = ApiPatreonWebhookRouteImport.update({
   id: '/api/patreon/webhook',
   path: '/api/patreon/webhook',
@@ -554,6 +560,7 @@ export interface FileRoutesByFullPath {
   '/ops/upload': typeof OpsUploadRoute
   '/ops/users': typeof OpsUsersRoute
   '/pro': typeof ProRoute
+  '/pro-preview': typeof ProPreviewRoute
   '/api/patreon/webhook': typeof ApiPatreonWebhookRoute
   '/api/pro/add': typeof ApiProAddRoute
   '/api/pro/file/$id/$kind': typeof ApiProFileIdKindRoute
@@ -635,6 +642,7 @@ export interface FileRoutesByTo {
   '/ops/upload': typeof OpsUploadRoute
   '/ops/users': typeof OpsUsersRoute
   '/pro': typeof ProRoute
+  '/pro-preview': typeof ProPreviewRoute
   '/api/patreon/webhook': typeof ApiPatreonWebhookRoute
   '/api/pro/add': typeof ApiProAddRoute
   '/api/pro/file/$id/$kind': typeof ApiProFileIdKindRoute
@@ -719,6 +727,7 @@ export interface FileRoutesById {
   '/ops/upload': typeof OpsUploadRoute
   '/ops/users': typeof OpsUsersRoute
   '/pro': typeof ProRoute
+  '/pro-preview': typeof ProPreviewRoute
   '/api/patreon/webhook': typeof ApiPatreonWebhookRoute
   '/api/pro/add': typeof ApiProAddRoute
   '/api/pro/file/$id/$kind': typeof ApiProFileIdKindRoute
@@ -804,6 +813,7 @@ export interface FileRouteTypes {
     | '/ops/upload'
     | '/ops/users'
     | '/pro'
+    | '/pro-preview'
     | '/api/patreon/webhook'
     | '/api/pro/add'
     | '/api/pro/file/$id/$kind'
@@ -885,6 +895,7 @@ export interface FileRouteTypes {
     | '/ops/upload'
     | '/ops/users'
     | '/pro'
+    | '/pro-preview'
     | '/api/patreon/webhook'
     | '/api/pro/add'
     | '/api/pro/file/$id/$kind'
@@ -968,6 +979,7 @@ export interface FileRouteTypes {
     | '/ops/upload'
     | '/ops/users'
     | '/pro'
+    | '/pro-preview'
     | '/api/patreon/webhook'
     | '/api/pro/add'
     | '/api/pro/file/$id/$kind'
@@ -1007,6 +1019,7 @@ export interface RootRouteChildren {
   FindRoute: typeof FindRoute
   LoginRoute: typeof LoginRoute
   ProRoute: typeof ProRoute
+  ProPreviewRoute: typeof ProPreviewRoute
   ApiPatreonWebhookRoute: typeof ApiPatreonWebhookRoute
   ApiProAddRoute: typeof ApiProAddRoute
   ApiProFileIdKindRoute: typeof ApiProFileIdKindRoute
@@ -1471,6 +1484,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pro-preview': {
+      id: '/pro-preview'
+      path: '/pro-preview'
+      fullPath: '/pro-preview'
+      preLoaderRoute: typeof ProPreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/patreon/webhook': {
       id: '/api/patreon/webhook'
       path: '/api/patreon/webhook'
@@ -1718,6 +1738,7 @@ const rootRouteChildren: RootRouteChildren = {
   FindRoute: FindRoute,
   LoginRoute: LoginRoute,
   ProRoute: ProRoute,
+  ProPreviewRoute: ProPreviewRoute,
   ApiPatreonWebhookRoute: ApiPatreonWebhookRoute,
   ApiProAddRoute: ApiProAddRoute,
   ApiProFileIdKindRoute: ApiProFileIdKindRoute,
