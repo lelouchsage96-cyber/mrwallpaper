@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { Bookmark, Check, Lock, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { showActionToast } from "@/components/action-toast";
 import { trackEvent } from "@/lib/analytics";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
@@ -54,7 +55,8 @@ export function SaveToBoardButton({
       >
         <Bookmark className="size-5" strokeWidth={1.75} />
       </button>
-      {open ? <SaveToBoardSheet wallpaperId={wallpaperId} category={category} onClose={() => setOpen(false)} /> : null}
+      {/* Outside the card: one that lifts under the mouse would hold the sheet inside its own edges. */}
+      {open ? createPortal(<SaveToBoardSheet wallpaperId={wallpaperId} category={category} onClose={() => setOpen(false)} />, document.body) : null}
     </>
   );
 }
