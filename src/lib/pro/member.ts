@@ -21,7 +21,15 @@ export type ProMember = {
   confirmedAt: number;
   /** Switched on by an admin, with no payment behind it. */
   gift: boolean;
+  /** Runs the site with its owner. Pro comes with the role and ends with it. */
+  role?: StaffRole | null;
 };
+
+export type StaffRole = "admin" | "moderator";
+
+/** The role that gives Pro, from what the site has on someone. */
+export const staffRole = (role: string, status: string): StaffRole | null =>
+  status === "active" && (role === "admin" || role === "moderator") ? role : null;
 
 const DAY = 24 * 60 * 60_000;
 /** A membership nobody could confirm for this long stops counting. */
@@ -33,7 +41,12 @@ export type ProAccess = { pro: boolean; until: number | null };
 
 export function proAccess(member: ProMember | null, now: number): ProAccess {
   if (!member) return { pro: false, until: null };
-  if (member.gift) return { pro: true, until: null };
+  if (member.gift || member.role) return { pro: true, until: null };
+  return paidAccess(member, now);
+}
+
+/** What Patreon alone gives. */
+export function paidAccess(member: ProMember, now: number): ProAccess {
   if (member.active) return { pro: now - member.confirmedAt < TRUST_FOR, until: null };
   if (member.paidUntil !== null && member.paidUntil > now) return { pro: true, until: member.paidUntil };
   return { pro: false, until: null };
@@ -86,7 +99,7 @@ export function addMonths(from: number, months: number): number {
   return date.getTime();
 }
 
-function givesPro(member: PatreonMember, catalog: Pick<ProCatalog, "proTierIds">): boolean {
+function givesPro(member: PatreonMember, catalog: Pick<ProCatalog, "proTierIds" | "tiers">): boolean {
   const tiers = (member.relationships?.currently_entitled_tiers?.data ?? []).flatMap((tier) => tier?.id ?? []);
   if (catalog.proTierIds.length > 0) return tiers.some((id) => catalog.proTierIds.includes(id));
   return tiers.length > 0 && (member.attributes?.currently_entitled_amount_cents ?? 0) > 0;
@@ -99,7 +112,7 @@ function givesPro(member: PatreonMember, catalog: Pick<ProCatalog, "proTierIds">
 export function readMembership(
   before: ProMember,
   answer: PatreonMember | null,
-  catalog: Pick<ProCatalog, "proTierIds">,
+  catalog: Pick<ProCatalog, "proTierIds" | "tiers">,
   now: number,
 ): ProMember {
   const after: ProMember = { ...before, active: false, paidUntil: null, confirmedAt: now };
@@ -111,9 +124,12 @@ export function readMembership(
     return { ...after, active: entitled, status: status === "declined_patron" ? "declined" : entitled ? "active" : "none" };
   }
   // Cancelled. What was paid for is kept to its end; a refund ends it at once.
-  const hadPro = entitled || proAccess(before, now).pro;
+  // Patreon no longer says which tier it was. Someone who joined, cancelled and only then connected
+  // has paid for Pro all the same when the page sells nothing else.
+  const onlyPro = catalog.tiers.length > 0 && catalog.tiers.every((tier) => catalog.proTierIds.includes(tier.id));
+  const hadPro = entitled || onlyPro || paidAccess(before, now).pro;
   const paidOn = charged ? Date.parse(charged) : Number.NaN;
-  if (hadPro && !before.gift && last_charge_status === "Paid" && Number.isFinite(paidOn)) {
+  if (hadPro && last_charge_status === "Paid" && Number.isFinite(paidOn)) {
     const months = pledge_cadence && pledge_cadence > 0 ? pledge_cadence : 1;
     after.paidUntil = addMonths(paidOn, months);
   }

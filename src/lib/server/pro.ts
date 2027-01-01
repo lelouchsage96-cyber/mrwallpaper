@@ -24,7 +24,7 @@ import {
   type ProTeasers,
 } from "@/lib/pro/catalog";
 import { PRIVATE_DOCUMENT_CACHE } from "@/lib/cache-headers";
-import { newMember, proAccess, type ProMember } from "@/lib/pro/member";
+import { newMember, paidAccess, proAccess, type ProMember, type StaffRole } from "@/lib/pro/member";
 import { inOwnWords, toShow, typed, withNames, withOwnWords } from "@/lib/pro/naming";
 import { optionalAuthMiddleware } from "@/lib/server/optional-auth";
 
@@ -81,7 +81,7 @@ export type MyPro = {
   status: ProMember["status"];
   gift: boolean;
   /** The role here that Pro comes with. */
-  role: "admin" | "moderator" | null;
+  role: StaffRole | null;
   /** Clear pictures of the locked designs, for someone who has Pro. */
   pictures: Record<string, string>;
 };
@@ -107,7 +107,7 @@ export const getMyPro = createServerFn({ method: "GET" })
       until,
       status: member?.status ?? "none",
       gift: member?.gift ?? false,
-      role: null,
+      role: member?.role ?? null,
       pictures,
     };
   });
@@ -146,7 +146,7 @@ export const disconnectPatreon = createServerFn({ method: "POST" })
     const member = await store?.member(context.userId);
     if (!store || !member) return { ok: false };
     await store.forget(context.userId);
-    if (member.gift) await store.saveMember({ ...newMember(context.userId, Date.now()), gift: true });
+    if (member.gift || member.role) await store.saveMember({ ...newMember(context.userId, Date.now()), gift: member.gift, role: member.role });
     return { ok: true };
   });
 
@@ -209,7 +209,8 @@ export const getProAdmin = createServerFn({ method: "GET" })
       connected: owner !== null,
       messages: Boolean(owner?.webhookSecret),
       lastCheck,
-      members: members.filter((member) => proAccess(member, now).pro).length,
+      // Admins and moderators have it with their role, which says nothing about how Pro is doing.
+      members: members.filter((member) => proAccess({ ...member, role: null }, now).pro).length,
     };
   });
 
@@ -441,7 +442,12 @@ export const setWeeklyFree = createServerFn({ method: "POST" })
     })),
   );
 
-export type ProPerson = { userId: string; until: number | null; gift: boolean };
+export type ProPerson = { userId: string; until: number | null; gift: boolean; /** Pro comes with this role. */ role: StaffRole | null; /** Pays on Patreon. */ paid: boolean };
+
+const personOf = (member: ProMember, now: number): ProPerson | null => {
+  const access = proAccess(member, now);
+  return access.pro ? { userId: member.userId, until: access.until, gift: member.gift, role: member.role ?? null, paid: paidAccess(member, now).pro } : null;
+};
 
 /** Who has Pro now, for the Users page. */
 export const listProMembers = createServerFn({ method: "GET" })
@@ -450,10 +456,7 @@ export const listProMembers = createServerFn({ method: "GET" })
     const store = await adminStore(context.userId);
     const now = Date.now();
     return {
-      people: (await store.members()).flatMap((member) => {
-        const access = proAccess(member, now);
-        return access.pro ? [{ userId: member.userId, until: access.until, gift: member.gift }] : [];
-      }),
+      people: (await store.members()).flatMap((member) => personOf(member, now) ?? []),
     };
   });
 
@@ -465,8 +468,7 @@ export const giftPro = createServerFn({ method: "POST" })
     const store = await adminStore(context.userId);
     const now = Date.now();
     const member = { ...((await store.member(data.userId)) ?? newMember(data.userId, now)), gift: data.on };
-    if (!data.on && !member.patreonId) await store.forget(data.userId);
+    if (!data.on && !member.patreonId && !member.role) await store.forget(data.userId);
     else await store.saveMember(member);
-    const access = proAccess(member, now);
-    return { ok: true, person: access.pro ? { userId: data.userId, until: access.until, gift: data.on } : null };
+    return { ok: true, person: personOf(member, now) };
   });

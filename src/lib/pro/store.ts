@@ -1,5 +1,5 @@
 import { EMPTY_CATALOG, type ProCatalog } from "./catalog.ts";
-import type { ProMember } from "./member.ts";
+import { newMember, type ProMember, type StaffRole } from "./member.ts";
 import { seal, unseal } from "./secrets.ts";
 
 /**
@@ -181,6 +181,17 @@ export class ProStore {
       cursor = page.truncated ? page.cursor : undefined;
     } while (cursor);
     return found;
+  }
+
+  /**
+   * Notes the role someone has on the site, so that asking for Pro never asks
+   * the database. Writes only when it changed.
+   */
+  async setRole(userId: string, role: StaffRole | null, now: number): Promise<void> {
+    const member = await this.member(userId);
+    if ((member?.role ?? null) === role) return;
+    if (member && !role && !member.patreonId && !member.gift) return this.forget(userId);
+    await this.saveMember({ ...(member ?? newMember(userId, now)), role });
   }
 
   /** The site account a Patreon person connected, if any. */

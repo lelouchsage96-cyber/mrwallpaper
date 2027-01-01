@@ -41,12 +41,15 @@ function OpsUsersPage() {
         void listMockupAccess()
           .then((r) => setMockups(new Set(r.userIds)))
           .catch(() => setMockups(null));
-        void listProMembers()
-          .then((r) => setPro(new Map(r.people.map((person) => [person.userId, person]))))
-          .catch(() => setPro(null));
+        void loadPro();
       })
       .catch(() => setError(true));
   }
+
+  const loadPro = () =>
+    listProMembers()
+      .then((r) => setPro(new Map(r.people.map((person) => [person.userId, person]))))
+      .catch(() => setPro(null));
 
   useEffect(() => {
     load();
@@ -73,6 +76,8 @@ function OpsUsersPage() {
       return;
     }
     setUsers((prev) => (prev ? prev.map((x) => (x.userId === userId ? { ...x, role } : x)) : prev));
+    // Admins and moderators have Pro with their role.
+    void loadPro();
     if (role === "moderator" || !mockups?.has(userId)) return;
     setMockups((prev) => (prev ? new Set([...prev].filter((id) => id !== userId)) : prev));
     if (role === "user") {
@@ -86,6 +91,7 @@ function OpsUsersPage() {
   async function changeStatus(userId: string, status: "active" | "suspended") {
     await updateOpsUser({ data: { userId, status } });
     setUsers((prev) => (prev ? prev.map((x) => (x.userId === userId ? { ...x, status } : x)) : prev));
+    void loadPro();
   }
 
   async function changeMockups(userId: string, allowed: boolean) {

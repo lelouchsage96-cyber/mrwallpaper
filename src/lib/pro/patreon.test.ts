@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CAMPAIGN, FakePatreon, MemoryBucket, PRO_TIER } from "./fake-patreon.testkit.ts";
-import { addMonths, proAccess, TRUST_FOR } from "./member.ts";
+import { addMonths, newMember, proAccess, staffRole, TRUST_FOR } from "./member.ts";
 import { authorizeUrl, checkEveryone, connectMember, connectOwner, hearFromPatreon, keyFault, keysRefused, type PatreonApp } from "./patreon.ts";
 import { fileSignatureOk, openStep, packStep, seal, signFile, unseal } from "./secrets.ts";
 import { ProStore } from "./store.ts";
@@ -203,6 +203,54 @@ test("a gift stays on whatever Patreon says", async () => {
   patreon.change("ana", { patron_status: "former_patron", last_charge_status: "Refunded" });
   await tell("ana");
   assert.equal((await pro("user-ana")).pro, true);
+});
+
+test("admins and moderators have Pro with the role, and only as long as they hold it", async () => {
+  const { app, patreon, pro, bucket } = await setUp();
+  const key = "pro/members/user-ana.json";
+  assert.deepEqual([staffRole("admin", "active"), staffRole("moderator", "active"), staffRole("user", "active"), staffRole("admin", "suspended")], ["admin", "moderator", null, null]);
+  await app.store.setRole("user-ana", null, START);
+  assert.equal(bucket.files.has(key), false, "nothing is kept about a plain member");
+  await app.store.setRole("user-ana", "moderator", START);
+  assert.equal((await pro("user-ana")).pro, true);
+  await app.store.setRole("user-ana", null, START);
+  assert.equal((await pro("user-ana")).pro, false);
+  assert.equal(bucket.files.has(key), false);
+
+  // The role goes, what they pay for or were given stays.
+  patreon.join("ana", START);
+  await connectMember(app, "user-ana", "code-ana");
+  await app.store.setRole("user-ana", "admin", START);
+  await checkEveryone(app, true);
+  assert.equal((await app.store.member("user-ana"))!.role, "admin", "Patreon's daily check leaves the role alone");
+  await app.store.setRole("user-ana", null, START);
+  assert.equal((await pro("user-ana")).pro, true);
+  await app.store.saveMember({ ...newMember("user-ben", START), gift: true });
+  await app.store.setRole("user-ben", "moderator", START);
+  await app.store.setRole("user-ben", null, START);
+  assert.equal((await pro("user-ben")).pro, true);
+
+  // A role is no payment: cancelling a membership that gave nothing leaves no paid time behind.
+  await app.store.setRole("user-cy", "admin", START);
+  patreon.join("cy", START);
+  patreon.change("cy", { patron_status: "former_patron", last_charge_status: "Paid" });
+  await connectMember(app, "user-cy", "code-cy");
+  await app.store.setRole("user-cy", null, START);
+  assert.equal((await pro("user-cy")).pro, false);
+});
+
+test("someone who cancelled before connecting keeps the time they paid for", async () => {
+  const { app, patreon, pro } = await setUp();
+  patreon.join("ana", START);
+  patreon.cancel("ana");
+  await connectMember(app, "user-ana", "code-ana");
+  assert.equal((await pro("user-ana")).pro, false, "another tier is for sale, so it may have been that one");
+  await app.store.changeCatalog((catalog) => ({ ...catalog, tiers: catalog.tiers.filter((tier) => catalog.proTierIds.includes(tier.id)) }));
+  await connectMember(app, "user-ana", "code-ana");
+  assert.deepEqual(await pro("user-ana"), { pro: true, until: addMonths(START, 1) });
+  patreon.change("ana", { last_charge_status: "Refunded" });
+  await connectMember(app, "user-ana", "code-ana");
+  assert.equal((await pro("user-ana")).pro, false);
 });
 
 test("the site's own keys are renewed in time and stored locked", async () => {

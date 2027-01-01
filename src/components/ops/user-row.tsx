@@ -63,8 +63,9 @@ export function UserRow({
         {u.role !== "admin" && mockups !== undefined ? (
           <PersonSwitch label="Mockup studio" who={who} on={mockups} onChange={onMockups} />
         ) : null}
+        {/* An admin or moderator has Pro anyway. The switch stays where it was on, to keep Pro after the role. */}
         {onGift && (!pro || pro.gift) ? (
-          <PersonSwitch label="Free Pro" who={who} on={Boolean(pro)} onChange={onGift} />
+          <PersonSwitch label="Free Pro" who={who} on={Boolean(pro?.gift)} onChange={onGift} />
         ) : null}
       </div>
     </li>
@@ -76,9 +77,11 @@ function ProLabel({ person }: { person: ProPerson | undefined }) {
   if (!person) return null;
   const until = person.until
     ? ` until ${new Date(person.until).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
-    : person.gift
-      ? " · free"
-      : "";
+    : person.paid
+      ? ""
+      : person.role
+        ? ` · with the ${person.role} role`
+        : " · free";
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-[#cdb9ff] px-2 py-0.5 text-[11px] font-semibold text-[#2e1065]">
       <Sparkles className="size-3" aria-hidden="true" />

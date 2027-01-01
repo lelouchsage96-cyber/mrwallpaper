@@ -3,7 +3,7 @@ import { brand } from "@/lib/brand";
 import type { ProCatalog } from "@/lib/pro/catalog";
 import { dueToOpen } from "@/lib/pro/gallery";
 import { oldForNo, type Held } from "@/lib/pro/held";
-import { CHECK_EVERY, proAccess, type ProAccess, type ProMember } from "@/lib/pro/member";
+import { CHECK_EVERY, proAccess, staffRole, type ProAccess, type ProMember } from "@/lib/pro/member";
 import { checkEveryone, type PatreonApp } from "@/lib/pro/patreon";
 import { signFile } from "@/lib/pro/secrets";
 import { ProStore, type FileKind, type ProBucket } from "@/lib/pro/store";
@@ -118,6 +118,22 @@ export function fileLink(itemId: string, kind: FileKind, minutes: number): strin
   const step = 10 * 60_000;
   const expires = Math.ceil((Date.now() + minutes * 60_000) / step) * step;
   return `/api/pro/file/${itemId}/${kind}?${signFile(siteSecret(), `${itemId}/${kind}`, expires)}`;
+}
+
+/** Keeps Pro in step with someone's role. Called where the role was just read or changed, so it costs no look of its own. */
+export async function keepRole(userId: string, role: string, status: string): Promise<void> {
+  await (await proStore())?.setRole(userId, staffRole(role, status), Date.now());
+}
+
+/** The same for the whole list on the Users page, where most people have no role and nothing to change. */
+export async function keepRoles(people: Array<{ userId: string; role: string; status: string }>): Promise<void> {
+  const store = await proStore();
+  if (!store) return;
+  const noted = new Map((await store.members()).map((member) => [member.userId, member.role ?? null]));
+  for (const { userId, role, status } of people) {
+    const now = staffRole(role, status);
+    if ((noted.get(userId) ?? null) !== now) await store.setRole(userId, now, Date.now());
+  }
 }
 
 export async function isAdmin(userId: string): Promise<boolean> {

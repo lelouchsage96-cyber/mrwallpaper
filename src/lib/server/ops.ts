@@ -161,9 +161,10 @@ async function loadRoleAndTools(userId: string): Promise<{ role: OpsRole; status
 }
 
 /** What Profile shows about Pro. Read from the site's storage, not the database. */
-async function proBadge(userId: string): Promise<Pick<OpsSession, "pro">> {
+async function proBadge(userId: string, role: OpsRole, status: string): Promise<Pick<OpsSession, "pro">> {
   try {
-    const { viewerAccess, visitorCatalog } = await import("./pro.server");
+    const { keepRole, viewerAccess, visitorCatalog } = await import("./pro.server");
+    await keepRole(userId, role, status);
     const catalog = await visitorCatalog();
     if (!catalog?.open) return {};
     const { member, pro, until } = await viewerAccess(userId);
@@ -188,7 +189,7 @@ export const getOpsSession = createServerFn({ method: "GET" })
       canAdmin: active && role === "admin",
       // A member can have the mockup page too, with none of the rights above.
       ...(mayOpenMockups({ role, status, granted }) ? { tools: [MOCKUP_LINK] } : {}),
-      ...(await proBadge(context.userId)),
+      ...(await proBadge(context.userId, role, status)),
     };
   });
 
@@ -1040,6 +1041,8 @@ export const listOpsUsers = createServerFn({ method: "GET" })
        order by u."createdAt" desc
        limit 500`,
     );
+    const { keepRoles } = await import("./pro.server");
+    await keepRoles(rows.map((r) => ({ userId: r.user_id, role: r.role, status: r.status }))).catch((error) => console.error("[pro] roles", error));
     return {
       items: rows.map((r) => ({
         userId: r.user_id,
@@ -1068,9 +1071,10 @@ export const updateOpsUser = createServerFn({ method: "POST" })
     }
     const sql = await getSql();
     await ensureProfileRow(data.userId);
+    let after: { role: string; status: string } | undefined;
     if (data.role) {
-      await sql.query(
-        `update profiles set role = $1, updated_at = now() where user_id = $2`,
+      [after] = await sql.query<{ role: string; status: string }>(
+        `update profiles set role = $1, updated_at = now() where user_id = $2 returning role, status`,
         [data.role, data.userId],
       );
       // Taking someone's moderator role away also ends access to the private mockup page;
@@ -1082,10 +1086,15 @@ export const updateOpsUser = createServerFn({ method: "POST" })
       }
     }
     if (data.status) {
-      await sql.query(
-        `update profiles set status = $1, updated_at = now() where user_id = $2`,
+      [after] = await sql.query<{ role: string; status: string }>(
+        `update profiles set status = $1, updated_at = now() where user_id = $2 returning role, status`,
         [data.status, data.userId],
       );
+    }
+    if (after) {
+      const { keepRole } = await import("./pro.server");
+      // The role itself is saved. The Users page puts Pro right the next time it opens if this fails.
+      await keepRole(data.userId, after.role, after.status).catch((error) => console.error("[pro] role", error));
     }
     return { ok: true as const };
   });
