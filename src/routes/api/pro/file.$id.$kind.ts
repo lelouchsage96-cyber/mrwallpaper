@@ -44,7 +44,8 @@ export const Route = createFileRoute("/api/pro/file/$id/$kind")({
           });
         } catch (error) {
           console.error("[pro] file", error);
-          return missing();
+          // It's there, the storage just didn't answer.
+          return new Response("Try again", { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "2" } });
         }
       },
     },

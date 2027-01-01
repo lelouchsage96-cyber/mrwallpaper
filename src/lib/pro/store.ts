@@ -59,6 +59,19 @@ const safe = (id: string): string => {
   return id;
 };
 
+/** The storage now and then answers with a passing internal error, which must not cost anyone a picture. */
+export async function steadyGet(bucket: ProBucket, key: string, pause = 150): Promise<StoredObject | null> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await bucket.get(key);
+    } catch (error) {
+      if (attempt === 4) throw error;
+      // Not all at the same moment again: a page asks for several pictures at once.
+      await new Promise((resolve) => setTimeout(resolve, pause * attempt * (0.6 + Math.random() * 0.8)));
+    }
+  }
+}
+
 export class ProStore {
   private readonly bucket: ProBucket;
   private readonly secret: string;
@@ -77,12 +90,16 @@ export class ProStore {
     return `${this.root}/${path}`;
   }
 
+  private get(key: string): Promise<StoredObject | null> {
+    return steadyGet(this.bucket, key, this.pause / 2);
+  }
+
   /** The same shelf for files that aren't designs. */
   shelf(): ProBucket {
     const at = (key: string) => this.key(key);
     const { bucket } = this;
     return {
-      get: (key) => bucket.get(at(key)),
+      get: (key) => this.get(at(key)),
       put: (key, value, options) => bucket.put(at(key), value, options),
       delete: (key) => bucket.delete(typeof key === "string" ? at(key) : key.map(at)),
       list: (options) => bucket.list({ ...options, prefix: at(options.prefix) }),
@@ -94,7 +111,7 @@ export class ProStore {
   }
 
   private async catalogFile(): Promise<{ catalog: ProCatalog; etag: string | null }> {
-    const file = await this.bucket.get(this.key("catalog.json"));
+    const file = await this.get(this.key("catalog.json"));
     if (!file) return { catalog: EMPTY_CATALOG, etag: null };
     return { catalog: { ...EMPTY_CATALOG, ...(JSON.parse(await file.text()) as ProCatalog) }, etag: file.etag };
   }
@@ -123,7 +140,7 @@ export class ProStore {
   }
 
   file(itemId: string, kind: FileKind): Promise<StoredObject | null> {
-    return this.bucket.get(this.key(`items/${safe(itemId)}/${kind}`));
+    return this.get(this.key(`items/${safe(itemId)}/${kind}`));
   }
 
   async saveFiles(itemId: string, files: Record<FileKind, { bytes: ArrayBuffer | Uint8Array; mime: string }>): Promise<void> {
@@ -141,7 +158,7 @@ export class ProStore {
   }
 
   async member(userId: string): Promise<ProMember | null> {
-    const file = await this.bucket.get(this.key(`members/${safe(userId)}.json`));
+    const file = await this.get(this.key(`members/${safe(userId)}.json`));
     return file ? (JSON.parse(await file.text()) as ProMember) : null;
   }
 
@@ -168,7 +185,7 @@ export class ProStore {
 
   /** The site account a Patreon person connected, if any. */
   async accountFor(patreonId: string): Promise<string | null> {
-    const file = await this.bucket.get(this.key(`patreon/${safe(patreonId)}`));
+    const file = await this.get(this.key(`patreon/${safe(patreonId)}`));
     return file ? await file.text() : null;
   }
 
@@ -187,7 +204,7 @@ export class ProStore {
   }
 
   async owner(): Promise<OwnerKeys | null> {
-    const file = await this.bucket.get(this.key("owner"));
+    const file = await this.get(this.key("owner"));
     return file ? unseal<OwnerKeys>(this.secret, await file.text()) : null;
   }
 
@@ -202,14 +219,14 @@ export class ProStore {
 
   async claim(job: string, now: number, every: number): Promise<boolean> {
     const key = this.key(job);
-    const file = await this.bucket.get(key);
+    const file = await this.get(key);
     if (file && now - Number(await file.text()) < every) return false;
     const saved = await this.bucket.put(key, String(now), file ? { onlyIf: { etagMatches: file.etag } } : undefined);
     return saved !== null;
   }
 
   async lastCheck(): Promise<number | null> {
-    const file = await this.bucket.get(this.key("last-check"));
+    const file = await this.get(this.key("last-check"));
     return file ? Number(await file.text()) : null;
   }
 }

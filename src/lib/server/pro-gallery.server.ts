@@ -1,7 +1,7 @@
 import { getSql } from "@/lib/db";
 import { findItem, sniffImage, type ProCatalog, type ProItem, type ProOrigin } from "@/lib/pro/catalog";
 import { addEarly, dropItems, dueForMove, dueToOpen, noteOpened, returnToGallery, settleGallery, type Gallery } from "@/lib/pro/gallery";
-import type { FileKind, ProBucket, ProStore } from "@/lib/pro/store";
+import { steadyGet, type FileKind, type ProBucket, type ProStore } from "@/lib/pro/store";
 import { holdCatalog, proStore } from "./pro.server";
 import { invalidatePublicContent } from "./public-cache";
 
@@ -176,7 +176,7 @@ export async function showLeftOut(wallpaperId: string): Promise<boolean> {
 /** The file of an early wallpaper, from the bucket it waits in. */
 export async function earlyFile(from: ProOrigin, kind: FileKind) {
   const key = from.files[kind === "full" ? 0 : 1];
-  return key ? (await publicBucket()).get(key) : null;
+  return key ? steadyGet(await publicBucket(), key) : null;
 }
 
 /** What publishing does for any other wallpaper, now that everyone can see it. */
