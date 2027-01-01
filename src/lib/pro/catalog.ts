@@ -196,7 +196,11 @@ const peek = (item: ProItem): ProPeek => ({
   opensAt: item.opensAt ?? null,
 });
 
-export type ProTeasers = { free: ProFree; locked: ProPeek[] };
+/** What the sheet over a locked design says about joining. */
+export type ProOffer = { price: string; joinUrl: string };
+
+/** `pack` is the name of the pack a design is in. */
+export type ProTeasers = ProOffer & { free: ProFree & { pack: string }; locked: Array<ProPeek & { pack: string }> };
 
 function freeDesign(catalog: ProCatalog, now: number): ProFree | null {
   const item = weeklyItem(catalog, now);
@@ -208,6 +212,7 @@ export function proTeasers(catalog: ProCatalog | null, now: number, limit = 3): 
   if (!catalog?.open) return null;
   const free = freeDesign(catalog, now);
   if (!free) return null;
+  const packName = (id: string) => findItem(catalog, id)!.pack.title;
   // Tall ones only: the gallery's tiles are phone shaped.
   const fits = (item: ProItem) => item.id !== free.id && item.height > item.width;
   const early = earlyItems(catalog).filter(fits);
@@ -220,13 +225,11 @@ export function proTeasers(catalog: ProCatalog | null, now: number, limit = 3): 
     .flat()
     .filter((item) => item !== undefined)
     .slice(0, limit)
-    .map(peek);
-  return { free, locked };
+    .map((item) => ({ ...peek(item), pack: packName(item.id) }));
+  return { price: catalog.price, joinUrl: safeJoinUrl(catalog.joinUrl), free: { ...free, pack: packName(free.id) }, locked };
 }
 
-export type ProPageData = {
-  price: string;
-  joinUrl: string;
+export type ProPageData = ProOffer & {
   free: ProFree;
   earlyDays: number;
   /** `total` counts the designs beyond the ones sent along. */
@@ -264,7 +267,8 @@ export function onePeek(catalog: ProCatalog | null, id: string): { item: ProPeek
 }
 
 /** A wallpaper's own page while only members have it: what Google and a shared link find. */
-export type EarlyPage = ProPeek & {
+export type EarlyPage = ProPeek & ProOffer & {
+  pack: string;
   path: string;
   about: string;
   alt: string;
@@ -272,7 +276,6 @@ export type EarlyPage = ProPeek & {
   keyword: string;
   device: string;
   category: { id: string; name: string; slug: string };
-  price: string;
   addedAt: number;
   /** Everyone has it by now, and the gallery will show it any moment. */
   opening: boolean;
@@ -282,9 +285,10 @@ export type EarlyPage = ProPeek & {
 export function earlyPages(catalog: ProCatalog | null): EarlyPage[] {
   if (!catalog) return [];
   const waiting = isShowing(catalog) ? earlyItems(catalog) : [];
+  const offer = { price: catalog.price, joinUrl: safeJoinUrl(catalog.joinUrl), pack: emptyEarlyPack().title };
   return [...waiting, ...(catalog.opened ?? [])].flatMap((item) =>
     item.page && item.from && item.opensAt !== undefined
-      ? [{ ...peek(item), ...item.page, path: item.from.path, price: catalog.price, addedAt: item.addedAt, opening: "openedAt" in item }]
+      ? [{ ...peek(item), ...item.page, ...offer, path: item.from.path, addedAt: item.addedAt, opening: "openedAt" in item }]
       : [],
   );
 }

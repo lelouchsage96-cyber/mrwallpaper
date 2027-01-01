@@ -1,7 +1,7 @@
 import { Clock3, Sparkles } from "lucide-react";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { HomeButton } from "@/components/item-nav";
-import { LocalDay, LockBadge, MarkedPicture } from "@/components/pro-tile";
+import { DesignLink, LocalDay, LockBadge, MarkedPicture } from "@/components/pro-tile";
 import { SoftLink } from "@/components/soft-link";
 import { WallpaperGrid } from "@/components/wallpaper-grid";
 import { HOME_PATH } from "@/lib/brand";
@@ -90,14 +90,14 @@ export function EarlyWallpaper({ page, related }: { page: EarlyPage; related: Wa
                 <p className="mt-1 text-sm leading-relaxed text-muted">
                   Pro members have it now, with every pack and unlimited downloads. It’s {page.price}.
                 </p>
-                <SoftLink
-                  href={`/pro?design=${page.id}`}
-                  rel="nofollow"
+                <DesignLink
+                  item={page}
+                  offer={page}
                   className="mw-chrome-btn mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-[14px] px-6 text-[15px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] sm:w-fit"
                 >
                   <Sparkles className="size-4" aria-hidden="true" />
                   Get it today with Pro
-                </SoftLink>
+                </DesignLink>
               </>
             )}
           </div>

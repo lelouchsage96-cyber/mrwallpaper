@@ -1,22 +1,16 @@
-import { ArrowDownToLine, BadgeCheck, Check, ExternalLink, Link2, Sparkles, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowDownToLine, BadgeCheck, Check, Sparkles } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { showActionToast } from "@/components/action-toast";
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
 import { Breadcrumbs } from "@/components/breadcrumbs";
+import { JoinButtons, PRIMARY, SECONDARY, useSave, Viewer, type OpenFile } from "@/components/pro-sheet";
 import { BlurredPicture, freePicture, LocalDay, LockBadge, MarkedPicture, OpensLine, ProPicture, ProTag } from "@/components/pro-tile";
 import { SiteFooter } from "@/components/site-footer";
 import { HOME_PATH } from "@/lib/brand";
 import { qualityLabel } from "@/lib/download-sizes";
 import { EARLY_PACK, FREE_A_DAY, type ProFree, type ProPageData, type ProPeek } from "@/lib/pro/catalog";
-import { savePicture } from "@/lib/save-picture";
-import { disconnectPatreon, getMoreEarly, getProDesign, type MyPro, type ProDownload } from "@/lib/server/pro";
+import { disconnectPatreon, getMoreEarly, getProDesign, type MyPro } from "@/lib/server/pro";
 import { cn, formatBytes } from "@/lib/utils";
-
-type OpenFile = (id: string) => Promise<ProDownload>;
-
-const CONNECT = "/auth/patreon/start";
-const PRIMARY = "mw-chrome-btn inline-flex min-h-12 items-center justify-center gap-2 rounded-[14px] px-6 text-[15px] font-semibold outline-none active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60";
-const SECONDARY = "mw-glass-button inline-flex min-h-12 items-center justify-center gap-2 rounded-[14px] px-5 text-[15px] font-medium text-fg outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const day = (time: number, options: Intl.DateTimeFormatOptions = { month: "long", day: "numeric" }) =>
   new Date(time).toLocaleDateString("en-US", options);
@@ -78,7 +72,7 @@ export function ProView({
   const opened = shown ?? (linked && linked.item.id === design ? linked : undefined);
   const open = onDesign;
   const pictureOf = (item: ProPeek) => (item.id === page.free.id ? freePicture(page.free, "card") : me?.pictures[item.id]);
-  const join = <JoinButtons page={page} me={me} waiting={waiting} onJoin={onJoin} />;
+  const join = <JoinButtons offer={page} me={me} waiting={waiting} onJoin={onJoin} />;
 
   return (
     <>
@@ -159,39 +153,6 @@ export function ProView({
   );
 }
 
-/** What someone without Pro can do next. Which button leads depends on how far they are. */
-function JoinButtons({ page, me, waiting, onJoin }: { page: ProPageData; me: MyPro | null; waiting: boolean; onJoin: () => void }) {
-  const joined = waiting && !me?.connected;
-  const joinLink = page.joinUrl ? (
-    <a href={page.joinUrl} target="_blank" rel="noopener" onClick={onJoin} className={joined ? SECONDARY : PRIMARY}>
-      Join for {page.price}
-      <ExternalLink className="size-4" aria-hidden="true" />
-    </a>
-  ) : null;
-  // A full page load on purpose: this address answers with a trip to Patreon.
-  const connect = (
-    <a href={CONNECT} className={joined || !joinLink ? PRIMARY : SECONDARY}>
-      <Link2 className="size-4" aria-hidden="true" />
-      {joined ? "I’ve joined, connect my Patreon" : me?.connected ? "Check my membership" : "Connect Patreon"}
-    </a>
-  );
-  return (
-    <div>
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
-        {joined ? connect : joinLink}
-        {joined ? joinLink : connect}
-      </div>
-      <p className="mt-3 text-[13px] leading-relaxed text-muted">
-        {me?.declined
-          ? "Patreon couldn’t take your last payment. Update your card there and Pro comes back by itself."
-          : me?.connected
-            ? "Your Patreon is connected. Pro switches on here by itself once you join."
-            : "You pay on Patreon and can cancel there any time. Already a member? Connect once and your packs open."}
-      </p>
-    </div>
-  );
-}
-
 function Hero({ page, join, me }: { page: ProPageData; join: ReactNode; me: MyPro | null }) {
   const locked = page.packs.flatMap((pack) => pack.items).filter((item) => item.id !== page.free.id && item.height > item.width);
   const [left, right] = [locked[0], locked[1] ?? locked[0]];
@@ -264,19 +225,6 @@ function MemberCard({ me }: { me: MyPro }) {
       </div>
     </section>
   );
-}
-
-function useSave() {
-  const [state, setState] = useState<"idle" | "busy" | "tap">("idle");
-  async function save(find: () => Promise<{ url: string; filename: string } | null>) {
-    setState("busy");
-    const file = await find().catch(() => null);
-    const saved = file ? await savePicture(file.url, file.filename) : "failed";
-    setState(saved === "tap" ? "tap" : "idle");
-    if (saved === "saved") showActionToast("Saved to your device");
-    if (saved === "failed") showActionToast(navigator.onLine ? "That didn’t download. Please try again." : "You’re offline. Connect and try again.");
-  }
-  return { save, busy: state === "busy", label: state === "busy" ? "Getting the file…" : state === "tap" ? "Tap to save it" : null };
 }
 
 function FreeDesign({ item }: { item: ProFree }) {
@@ -394,120 +342,5 @@ function Disconnect({ onDone }: { onDone: () => void }) {
         {sure ? "Yes, disconnect" : "Disconnect"}
       </button>
     </p>
-  );
-}
-
-function Viewer({
-  item,
-  pack,
-  mode,
-  free,
-  price,
-  join,
-  openFile,
-  onClose,
-}: {
-  item: ProPeek;
-  pack: string;
-  mode: "locked" | "member" | "free";
-  /** The week's free design, when this is the one. */
-  free: ProFree | null;
-  price: string;
-  join: ReactNode;
-  openFile: OpenFile;
-  onClose: () => void;
-}) {
-  const [file, setFile] = useState<{ url: string; preview: string; filename: string } | null>(null);
-  const [failed, setFailed] = useState(false);
-  const { save, busy, label } = useSave();
-  const closeRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    closeRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = overflow;
-      window.removeEventListener("keydown", onKey);
-      before?.focus?.();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    if (mode === "locked") return;
-    if (free) {
-      setFile({ url: freePicture(free, "full"), preview: freePicture(free, "preview"), filename: free.filename });
-      return;
-    }
-    void openFile(item.id)
-      .then((answer) => (answer.ok ? setFile(answer) : setFailed(true)))
-      .catch(() => setFailed(true));
-  }, [item, mode, free, openFile]);
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
-      <button type="button" tabIndex={-1} aria-label="Close" className="mw-backdrop absolute inset-0 bg-bg/80" onClick={onClose} />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="pro-viewer-title"
-        className="mw-sheet relative flex max-h-[94dvh] w-full max-w-md flex-col overflow-y-auto rounded-t-[26px] bg-surface shadow-[var(--shadow-border)] sm:max-w-3xl sm:flex-row sm:overflow-hidden sm:rounded-[26px]"
-      >
-        <div className="relative mx-auto mt-5 h-[48dvh] shrink-0 overflow-hidden rounded-[20px] sm:m-0 sm:h-[min(78dvh,620px)] sm:rounded-none" style={{ aspectRatio: item.width > item.height ? "16 / 10" : "9 / 16" }}>
-          <MarkedPicture item={item} eager />
-          {file ? <img src={file.preview} alt={item.title} className="absolute inset-0 size-full object-cover" /> : null}
-          {mode === "locked" ? <LockBadge className="absolute left-3 top-3" /> : null}
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col justify-center p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-8">
-          <p className="text-sm text-muted">{pack}</p>
-          <h2 id="pro-viewer-title" className="mt-1 font-display text-3xl leading-tight text-fg sm:text-4xl">{item.title}</h2>
-          <p className="mt-1.5 text-sm text-muted">
-            {qualityLabel(item.width, item.height)} · {item.width} × {item.height}
-          </p>
-          {mode === "locked" ? (
-            <>
-              <p className="mt-4 text-[15px] leading-relaxed text-fg">
-                {item.opensAt ? (
-                  <>
-                    Members have this one now. It opens to everyone on <LocalDay at={item.opensAt} weekday="long" month="long" day="numeric" />. Join Pro
-                    to save it today, together with every pack. It’s {price}.
-                  </>
-                ) : (
-                  <>This is a small preview with our mark. Join Pro for the clean, full-size file, together with every other pack. It’s {price}.</>
-                )}
-              </p>
-              <div className="mt-5">{join}</div>
-            </>
-          ) : failed ? (
-            <p className="mt-4 text-[15px] leading-relaxed text-fg">This design didn’t open. Close it and try once more.</p>
-          ) : (
-            <button
-              type="button"
-              disabled={!file || busy}
-              onClick={() => void save(async () => file)}
-              className={cn(PRIMARY, "mt-6")}
-            >
-              <ArrowDownToLine className="size-4" aria-hidden="true" />
-              {label ?? "Save full size"}
-            </button>
-          )}
-        </div>
-        <button
-          ref={closeRef}
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="absolute right-3 top-3 grid size-11 place-items-center rounded-full bg-bg/60 text-fg outline-none backdrop-blur-sm focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <X className="size-5" aria-hidden="true" />
-        </button>
-      </div>
-    </div>
   );
 }

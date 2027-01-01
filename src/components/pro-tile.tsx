@@ -1,8 +1,10 @@
 import { ArrowRight, Clock3, Gift, Lock, Sparkles } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
-import { SoftLink } from "@/components/soft-link";
-import type { ProFree, ProPeek, ProTeasers } from "@/lib/pro/catalog";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { isPlainClick, SoftLink } from "@/components/soft-link";
+import type { ProFree, ProOffer, ProPeek, ProTeasers } from "@/lib/pro/catalog";
 import { getMyPro, type MyPro } from "@/lib/server/pro";
+import { openSheet } from "@/lib/sheet-history";
+import { useSheet } from "@/lib/use-sheet";
 import { cn } from "@/lib/utils";
 
 /** Set in this browser once Pro was seen here, so only members ever ask for their clear pictures. */
@@ -152,12 +154,63 @@ export function ProPicture({ item, picture, line }: { item: ProPeek; picture?: s
   );
 }
 
-function GalleryLocked({ item }: { item: ProPeek }) {
+const loadSheet = () => import("@/components/pro-sheet");
+const ProSheet = lazy(() => loadSheet().then((code) => ({ default: code.ProSheet })));
+
+/**
+ * Leads to a Pro design. A tap opens it over the page you are on, and closing
+ * it leaves you where you were. The address is for a new tab.
+ */
+export function DesignLink({
+  item,
+  free = null,
+  offer,
+  className,
+  children,
+  "aria-label": label,
+}: {
+  item: ProPeek & { pack: string };
+  free?: ProFree | null;
+  offer: ProOffer;
+  className: string;
+  children: ReactNode;
+  "aria-label"?: string;
+}) {
+  const open = useSheet() === item.id;
+  // The sheet's code comes with the first touch, not with the page.
+  const ready = () => void loadSheet().catch(() => undefined);
+  return (
+    <>
+      <SoftLink
+        href={free ? "/pro#free" : `/pro?design=${item.id}`}
+        rel="nofollow"
+        aria-label={label}
+        className={className}
+        onPointerEnter={ready}
+        onFocus={ready}
+        onClick={(event) => {
+          if (!isPlainClick(event)) return;
+          event.preventDefault();
+          openSheet(item.id);
+        }}
+      >
+        {children}
+      </SoftLink>
+      {open ? (
+        <Suspense fallback={null}>
+          <ProSheet item={item} free={free} offer={offer} />
+        </Suspense>
+      ) : null}
+    </>
+  );
+}
+
+function GalleryLocked({ item, offer }: { item: ProTeasers["locked"][number]; offer: ProOffer }) {
   const picture = useMemberPictures()?.[item.id];
   return (
-    <SoftLink
-      href={`/pro?design=${item.id}`}
-      rel="nofollow"
+    <DesignLink
+      item={item}
+      offer={offer}
       aria-label={picture ? `${item.title}, a Pro design` : `${item.title}, a locked Pro design. See MrWallpaper Pro`}
       className={cn(TILE, "ring-brand/45 lg:hover:shadow-[0_16px_40px_-12px_rgb(139_92_246_/_0.6)]")}
     >
@@ -170,17 +223,18 @@ function GalleryLocked({ item }: { item: ProPeek }) {
         {item.opensAt ? <Clock3 className="size-3" aria-hidden="true" /> : <Sparkles className="size-3" aria-hidden="true" />}
         {item.opensAt ? "Early access" : "Pro"}
       </ProTag>
-    </SoftLink>
+    </DesignLink>
   );
 }
 
 export const freePicture = (item: Pick<ProFree, "id" | "links">, kind: "card" | "preview" | "full") => item.links?.[kind] ?? `/api/pro/file/${item.id}/${kind}`;
 
-function GalleryFree({ item }: { item: ProFree }) {
+function GalleryFree({ item, offer }: { item: ProTeasers["free"]; offer: ProOffer }) {
   return (
-    <SoftLink
-      href="/pro#free"
-      rel="nofollow"
+    <DesignLink
+      item={item}
+      free={item}
+      offer={offer}
       aria-label={`${item.title}, a Pro design that is free this week`}
       className={cn(TILE, "ring-amber-400/60 lg:hover:shadow-[0_16px_40px_-12px_rgb(251_191_36_/_0.45)]")}
     >
@@ -189,7 +243,7 @@ function GalleryFree({ item }: { item: ProFree }) {
         <Gift className="size-3" aria-hidden="true" />
         Free this week
       </ProTag>
-    </SoftLink>
+    </DesignLink>
   );
 }
 
@@ -219,8 +273,8 @@ export function proInserts(pro: ProTeasers | null | undefined, places: { free?: 
   if (!pro) return [];
   const inserts: GridInsert[] = (places.locked ?? []).flatMap((at, index) => {
     const item = pro.locked[index];
-    return item ? [{ at, id: `pro-${item.id}`, node: <GalleryLocked item={item} /> }] : [];
+    return item ? [{ at, id: `pro-${item.id}`, node: <GalleryLocked item={item} offer={pro} /> }] : [];
   });
-  if (places.free !== undefined) inserts.push({ at: places.free, id: `pro-${pro.free.id}`, node: <GalleryFree item={pro.free} /> });
+  if (places.free !== undefined) inserts.push({ at: places.free, id: `pro-${pro.free.id}`, node: <GalleryFree item={pro.free} offer={pro} /> });
   return inserts;
 }
